@@ -15,19 +15,28 @@ import {type Metrics} from '#/analytics/metrics'
 import {OAUTH_SCOPE} from './oauth-config'
 import {emitOauthLifecycleEvent} from './oauth-lifecycle'
 
-const LOCAL_OAUTH_HANDLE_RESOLVER =
+const LOCAL_OAUTH_HANDLE_RESOLVER: string | undefined =
   process.env.EXPO_PUBLIC_OAUTH_HANDLE_RESOLVER
-const LOCAL_OAUTH_PLC_DIRECTORY_URL =
+const LOCAL_OAUTH_PLC_DIRECTORY_URL: string | undefined =
   process.env.EXPO_PUBLIC_OAUTH_PLC_DIRECTORY_URL
+// Development builds may resolve against a local network over plain http;
+// release builds accept the overrides only over https.
 const USE_LOCAL_OAUTH_RESOLUTION =
-  __DEV__ && !!LOCAL_OAUTH_HANDLE_RESOLVER && !!LOCAL_OAUTH_PLC_DIRECTORY_URL
+  !!LOCAL_OAUTH_HANDLE_RESOLVER &&
+  !!LOCAL_OAUTH_PLC_DIRECTORY_URL &&
+  (__DEV__ ||
+    (LOCAL_OAUTH_HANDLE_RESOLVER.startsWith('https://') &&
+      LOCAL_OAUTH_PLC_DIRECTORY_URL.startsWith('https://')))
 
 const oauthResolutionOptions = {
   handleResolver: USE_LOCAL_OAUTH_RESOLUTION
     ? LOCAL_OAUTH_HANDLE_RESOLVER
     : 'https://blacksky.app',
   ...(USE_LOCAL_OAUTH_RESOLUTION
-    ? {plcDirectoryUrl: LOCAL_OAUTH_PLC_DIRECTORY_URL, allowHttp: true}
+    ? {
+        plcDirectoryUrl: LOCAL_OAUTH_PLC_DIRECTORY_URL,
+        ...(__DEV__ ? {allowHttp: true} : {}),
+      }
     : {}),
 }
 
