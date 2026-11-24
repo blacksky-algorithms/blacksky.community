@@ -2,6 +2,7 @@ import {type Client} from '@atproto/lex'
 import {type AtUriString} from '@atproto/syntax'
 
 import {PROD_DEFAULT_FEED} from '#/lib/constants'
+import {logger} from '#/logger'
 import {type app} from '#/lexicons'
 import {CustomFeedAPI} from './custom'
 import {FollowingFeedAPI} from './following'
@@ -101,9 +102,19 @@ export class HomeFeedAPI implements FeedAPI {
     }
 
     if (this.usingDiscover && !__DEV__) {
-      const res = await this.discover.fetch({cursor, limit})
-      returnCursor = res.cursor
-      posts = posts.concat(res.feed)
+      try {
+        const res = await this.discover.fetch({cursor, limit})
+        returnCursor = res.cursor
+        posts = posts.concat(res.feed)
+      } catch (e) {
+        /*
+         * Discover can be unreachable (e.g. on a network that can't resolve its
+         * feed generator). Following then simply ends here.
+         */
+        logger.warn('Home could not fall back to Discover', {safeMessage: e})
+        returnCursor = undefined
+        posts = posts.filter(p => p !== FALLBACK_MARKER_POST)
+      }
     }
 
     return {
