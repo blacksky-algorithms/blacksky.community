@@ -245,6 +245,7 @@ export const EMOJI_REACTION_LIMIT = 5
 export const PUBLIC_BSKY_API = 'https://public.api.bsky.app'
 export const PUBLIC_APPVIEW = 'https://next.api.blacksky.community'
 export const PUBLIC_APPVIEW_DID = 'did:web:next.api.blacksky.community'
+export const RAW_APPVIEW_PROFILE_COUNTS = true
 export const PUBLIC_STAGING_APPVIEW_DID = 'did:web:api.staging.bsky.dev'
 
 export const APPVIEW_STATUS_URL = `${PUBLIC_APPVIEW}/status/indexer`

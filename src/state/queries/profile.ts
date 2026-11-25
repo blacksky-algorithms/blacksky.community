@@ -20,7 +20,7 @@ import {
 import {uploadBlob} from '#/lib/api'
 import {upsertProfile} from '#/lib/api/upsert-profile'
 import {until} from '#/lib/async/until'
-import {PUBLIC_BSKY_API} from '#/lib/constants'
+import {PUBLIC_BSKY_API, RAW_APPVIEW_PROFILE_COUNTS} from '#/lib/constants'
 import {BLUESKY_APPVIEW_PINNED_OPTS} from '#/lib/constants'
 import {useToggleMutationQueue} from '#/lib/hooks/useToggleMutationQueue'
 import {updateProfileShadow} from '#/state/cache/profile-shadow'
@@ -90,7 +90,7 @@ export function useProfileQuery({
           .call(app.bsky.actor.getProfile, {actor}, BLUESKY_APPVIEW_PINNED_OPTS)
           .catch(() => null),
       ])
-      if (!bskyProfile) return profile
+      if (!bskyProfile || RAW_APPVIEW_PROFILE_COUNTS) return profile
 
       // Prefer Bluesky's counts and known followers to avoid flickering
       // between our appview's counts and Bluesky's
@@ -205,7 +205,7 @@ export function usePrefetchProfileQuery() {
               )
               .catch(() => null),
           ])
-          if (!bskyProfile) return profile
+          if (!bskyProfile || RAW_APPVIEW_PROFILE_COUNTS) return profile
 
           // Prefer Bluesky's counts and known followers to avoid flickering
           // between our appview's counts and Bluesky's
