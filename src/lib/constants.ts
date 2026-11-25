@@ -12,7 +12,7 @@ export const BSKY_SERVICE = 'https://blacksky.app'
 export const BSKY_SERVICE_DID = 'did:web:bsky.social'
 export const PUBLIC_BSKY_SERVICE =
   (__DEV__ && process.env.EXPO_PUBLIC_APPVIEW_URL) ||
-  'https://api.blacksky.community'
+  'https://next.api.blacksky.community'
 export const DEFAULT_SERVICE = BSKY_SERVICE
 
 // Handle suffixes that identify a Latinsky-community account living on the shared
@@ -243,8 +243,8 @@ export type SupportedMimeTypes = (typeof SUPPORTED_MIME_TYPES)[number]
 export const EMOJI_REACTION_LIMIT = 5
 
 export const PUBLIC_BSKY_API = 'https://public.api.bsky.app'
-export const PUBLIC_APPVIEW = 'https://api.blacksky.community'
-export const PUBLIC_APPVIEW_DID = 'did:web:api.blacksky.community'
+export const PUBLIC_APPVIEW = 'https://next.api.blacksky.community'
+export const PUBLIC_APPVIEW_DID = 'did:web:next.api.blacksky.community'
 export const PUBLIC_STAGING_APPVIEW_DID = 'did:web:api.staging.bsky.dev'
 
 export const APPVIEW_STATUS_URL = `${PUBLIC_APPVIEW}/status/indexer`
