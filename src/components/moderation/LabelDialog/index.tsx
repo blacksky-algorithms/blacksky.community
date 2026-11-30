@@ -43,7 +43,7 @@ export type LabelDialogProps = {
 
 export function LabelDialog(props: LabelDialogProps) {
   return (
-    <Dialog.Outer control={props.control}>
+    <Dialog.Outer control={props.control} nativeOptions={{fullHeight: true}}>
       <Dialog.Handle />
       {props.subject ? <Inner {...props} subject={props.subject} /> : null}
     </Dialog.Outer>
