@@ -37,7 +37,7 @@ export type Events = {
 
   'appviewFallback:changed': {
     active: boolean
-    trigger: 'auto' | 'force-fallback' | 'force-primary'
+    target?: string
   }
   'appviewFallback:probe': {
     result: 'eligible' | 'ineligible' | 'unknown'
