@@ -1,17 +1,13 @@
 import {type Agent, type Service} from '@atproto/lex'
 import {type QueryClient} from '@tanstack/react-query'
 
-import {
-  BLUESKY_FALLBACK_PROXY_HEADER,
-  BLUESKY_PROXY_HEADER,
-  HOME_PROXY_HEADER,
-} from '#/lib/constants'
+import {BLUESKY_PROXY_HEADER, HOME_PROXY_HEADER} from '#/lib/constants'
 import {buildAppviewClient} from '#/state/session/clients'
 import {app} from '#/lexicons'
 import {
   fallbackTargetHeader,
   isFallbackActive,
-  setFallbackActive,
+  setFallbackTarget,
   subscribe,
 } from '../appview-fallback'
 
@@ -21,7 +17,8 @@ jest.mock('#/analytics/identifiers', () => ({
   getSessionId: jest.fn(),
 }))
 
-const OTHER_TARGET = 'did:web:appview.example#bsky_appview' as Service
+const TARGET = 'did:web:appview.example#bsky_appview' as Service
+const OTHER_TARGET = 'did:web:other.example#bsky_appview' as Service
 
 function mocks() {
   const resetQueries = jest.fn().mockResolvedValue(undefined)
@@ -56,90 +53,65 @@ function liveClient() {
 
 describe('appview fallback state', () => {
   afterEach(() => {
-    setFallbackActive(false, mocks().queryClient)
+    setFallbackTarget(null, mocks().queryClient)
     BLUESKY_PROXY_HEADER.set(HOME_PROXY_HEADER)
   })
 
-  it('activating flips the global header and resets the cache', () => {
+  it('setting a target moves the global header and resets the cache', () => {
     const {queryClient, resetQueries} = mocks()
 
-    setFallbackActive(true, queryClient)
+    setFallbackTarget(TARGET, queryClient)
 
     expect(isFallbackActive()).toBe(true)
-    expect(BLUESKY_PROXY_HEADER.get()).toBe(BLUESKY_FALLBACK_PROXY_HEADER)
+    expect(BLUESKY_PROXY_HEADER.get()).toBe(TARGET)
     expect(resetQueries).toHaveBeenCalledTimes(1)
   })
 
-  it('deactivating restores the home appview header', () => {
-    setFallbackActive(true, mocks().queryClient)
-    setFallbackActive(false, mocks().queryClient)
+  it('clearing the target restores the home appview header', () => {
+    setFallbackTarget(TARGET, mocks().queryClient)
+    setFallbackTarget(null, mocks().queryClient)
 
     expect(isFallbackActive()).toBe(false)
     expect(BLUESKY_PROXY_HEADER.get()).toBe(HOME_PROXY_HEADER)
   })
 
-  it('setting the same value skips the reset', () => {
+  it('an unchanged target skips the reset', () => {
     const {queryClient, resetQueries} = mocks()
 
-    setFallbackActive(false, queryClient)
-
-    expect(BLUESKY_PROXY_HEADER.get()).toBe(HOME_PROXY_HEADER)
+    setFallbackTarget(null, queryClient)
     expect(resetQueries).not.toHaveBeenCalled()
-  })
 
-  it('moves a live appview client with each flip', async () => {
-    const {proxyOf} = liveClient()
-    expect(await proxyOf()).toBe(HOME_PROXY_HEADER)
-
-    setFallbackActive(true, mocks().queryClient)
-    expect(await proxyOf()).toBe(BLUESKY_FALLBACK_PROXY_HEADER)
-
-    setFallbackActive(false, mocks().queryClient)
-    expect(await proxyOf()).toBe(HOME_PROXY_HEADER)
-  })
-
-  it('a client built after activation targets the fallback appview', async () => {
-    setFallbackActive(true, mocks().queryClient)
-
-    expect(await liveClient().proxyOf()).toBe(BLUESKY_FALLBACK_PROXY_HEADER)
-  })
-
-  it('activates against a given target', async () => {
-    const {proxyOf} = liveClient()
-
-    setFallbackActive(true, mocks().queryClient, 'auto', OTHER_TARGET)
-
-    expect(await proxyOf()).toBe(OTHER_TARGET)
-  })
-
-  it('a target change while active moves the header and resets the cache', async () => {
-    const {proxyOf} = liveClient()
-    const {queryClient, resetQueries} = mocks()
-    setFallbackActive(true, queryClient)
-
-    setFallbackActive(true, queryClient, 'auto', OTHER_TARGET)
-
-    expect(isFallbackActive()).toBe(true)
-    expect(await proxyOf()).toBe(OTHER_TARGET)
-    expect(resetQueries).toHaveBeenCalledTimes(2)
-  })
-
-  it('an unchanged target while active skips the reset', () => {
-    const {queryClient, resetQueries} = mocks()
-    setFallbackActive(true, queryClient, 'auto', OTHER_TARGET)
-
-    setFallbackActive(true, queryClient, 'auto', OTHER_TARGET)
-
+    setFallbackTarget(TARGET, queryClient)
+    setFallbackTarget(TARGET, queryClient)
     expect(resetQueries).toHaveBeenCalledTimes(1)
   })
 
-  it('a target change while inactive leaves the home header alone', () => {
+  it('a change between targets moves the header and resets the cache', () => {
     const {queryClient, resetQueries} = mocks()
+    setFallbackTarget(TARGET, queryClient)
 
-    setFallbackActive(false, queryClient, 'auto', OTHER_TARGET)
+    setFallbackTarget(OTHER_TARGET, queryClient)
 
-    expect(BLUESKY_PROXY_HEADER.get()).toBe(HOME_PROXY_HEADER)
-    expect(resetQueries).not.toHaveBeenCalled()
+    expect(isFallbackActive()).toBe(true)
+    expect(BLUESKY_PROXY_HEADER.get()).toBe(OTHER_TARGET)
+    expect(resetQueries).toHaveBeenCalledTimes(2)
+  })
+
+  it('moves a live appview client with each change', async () => {
+    const {proxyOf} = liveClient()
+    expect(await proxyOf()).toBe(HOME_PROXY_HEADER)
+
+    setFallbackTarget(TARGET, mocks().queryClient)
+    expect(await proxyOf()).toBe(TARGET)
+
+    setFallbackTarget(null, mocks().queryClient)
+    expect(await proxyOf()).toBe(HOME_PROXY_HEADER)
+  })
+
+  it('a client built after a target is set uses that appview', async () => {
+    setFallbackTarget(TARGET, mocks().queryClient)
+
+    expect(await liveClient().proxyOf()).toBe(TARGET)
   })
 
   it('notifies subscribers on change and stops after unsubscribe', () => {
@@ -147,18 +119,18 @@ describe('appview fallback state', () => {
     const fn = jest.fn()
     const unsub = subscribe(fn)
 
-    setFallbackActive(true, queryClient)
+    setFallbackTarget(TARGET, queryClient)
     expect(fn).toHaveBeenCalledTimes(1)
 
     unsub()
-    setFallbackActive(false, queryClient)
+    setFallbackTarget(null, queryClient)
     expect(fn).toHaveBeenCalledTimes(1)
   })
 })
 
 describe('fallbackTargetHeader', () => {
   it('builds the proxy header from a service DID', () => {
-    expect(fallbackTargetHeader('did:web:appview.example')).toBe(OTHER_TARGET)
+    expect(fallbackTargetHeader('did:web:appview.example')).toBe(TARGET)
   })
 
   it.each([
@@ -170,7 +142,8 @@ describe('fallbackTargetHeader', () => {
     ['a DID with whitespace', 'did:web:appview.example '],
     ['a DID with a line break', 'did:web:appview.example\r\nx-evil: 1'],
     ['a non-string', {did: 'did:web:appview.example'}],
-  ])('falls back to the default on %s', (_name, value) => {
-    expect(fallbackTargetHeader(value)).toBe(BLUESKY_FALLBACK_PROXY_HEADER)
+    ['the home appview', HOME_PROXY_HEADER.split('#')[0]],
+  ])('gives no target on %s', (_name, value) => {
+    expect(fallbackTargetHeader(value)).toBeNull()
   })
 })

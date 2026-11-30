@@ -28,9 +28,7 @@ export enum Features {
   ImageUploadsWebCompressionEnable = 'image_uploads:web_compression:enable',
 
   // values
-  AppviewFallbackMode = 'appview_fallback:mode',
   AppviewFallbackTarget = 'appview_fallback:target',
-  AppviewFallbackThresholds = 'appview_fallback:thresholds',
   SearchAppviewRoute = 'search_appview:route',
   StreamplaceWatchEnable = 'streamplace:watch:enable',
   PollsEnable = 'polls:enable',
