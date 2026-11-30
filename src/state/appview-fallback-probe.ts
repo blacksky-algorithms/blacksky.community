@@ -1,6 +1,5 @@
-import {type Client} from '@atproto/lex'
+import {type Client, type Service} from '@atproto/lex'
 
-import {BLUESKY_APPVIEW_PINNED_OPTS} from '#/lib/constants'
 import {getErrorName, getErrorStatus} from '#/lib/xrpc-error'
 import {metrics} from '#/analytics/metrics'
 import {app} from '#/lexicons'
@@ -20,11 +19,13 @@ const INELIGIBLE_MESSAGE_FRAGMENTS = ['suspended', 'taken down', 'deactivated']
 // PROBE_TTL_MS so a status change is picked up within the hour.
 export async function probeFallbackEligibility(
   client: Client,
+  target: Service,
 ): Promise<ProbeResult> {
   const did = client.did
   if (!did) return 'unknown'
 
-  const cached = cache.get(did)
+  const key = `${target} ${did}`
+  const cached = cache.get(key)
   if (
     cached &&
     cached.result !== 'unknown' &&
@@ -40,7 +41,7 @@ export async function probeFallbackEligibility(
     await client.call(
       app.bsky.actor.getProfile,
       {actor: did},
-      BLUESKY_APPVIEW_PINNED_OPTS,
+      {service: target},
     )
     result = 'eligible'
   } catch (e) {
@@ -49,9 +50,9 @@ export async function probeFallbackEligibility(
     result = classifyProbeError(e)
   }
 
-  cache.set(did, {result, at: Date.now()})
-  if (lastTracked.get(did) !== result) {
-    lastTracked.set(did, result)
+  cache.set(key, {result, at: Date.now()})
+  if (lastTracked.get(key) !== result) {
+    lastTracked.set(key, result)
     metrics.track('appviewFallback:probe', {result, errorName, status})
   }
   return result
