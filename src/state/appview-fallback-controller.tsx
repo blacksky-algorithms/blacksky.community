@@ -1,8 +1,13 @@
 import {useCallback, useEffect, useRef} from 'react'
 import {AppState} from 'react-native'
+import {type Service} from '@atproto/lex'
 import {useQueryClient} from '@tanstack/react-query'
 
-import {type FallbackMode, setFallbackActive} from '#/state/appview-fallback'
+import {
+  type FallbackMode,
+  fallbackTargetHeader,
+  setFallbackActive,
+} from '#/state/appview-fallback'
 import {probeFallbackEligibility} from '#/state/appview-fallback-probe'
 import {
   isHomeAppviewOutage,
@@ -39,9 +44,9 @@ export function AppviewFallbackController() {
     // Only the newest run may apply a result: a stale run resolving late would
     // otherwise overwrite a fresher decision with an outdated one.
     const epoch = ++epochRef.current
-    const apply = (next: boolean, trigger?: FallbackMode) => {
+    const apply = (next: boolean, trigger?: FallbackMode, target?: Service) => {
       if (epoch !== epochRef.current) return
-      setFallbackActive(next, queryClient, trigger)
+      setFallbackActive(next, queryClient, trigger, target)
     }
 
     // The flag defaults to 'auto' until GrowthBook has loaded; acting on that
@@ -75,8 +80,11 @@ export function AppviewFallbackController() {
       return
     }
 
-    const eligibility = await probeFallbackEligibility(client)
-    apply(eligibility === 'eligible', mode)
+    const target = fallbackTargetHeader(
+      features.getFeatureValue(Features.AppviewFallbackTarget, ''),
+    )
+    const eligibility = await probeFallbackEligibility(client, target)
+    apply(eligibility === 'eligible', mode, target)
   }, [client, queryClient, hasSession])
 
   useEffect(() => {

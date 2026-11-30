@@ -29,6 +29,7 @@ export enum Features {
 
   // values
   AppviewFallbackMode = 'appview_fallback:mode',
+  AppviewFallbackTarget = 'appview_fallback:target',
   AppviewFallbackThresholds = 'appview_fallback:thresholds',
   SearchAppviewRoute = 'search_appview:route',
   StreamplaceWatchEnable = 'streamplace:watch:enable',

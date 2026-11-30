@@ -1,6 +1,6 @@
-import {type Client, XrpcResponseError} from '@atproto/lex'
+import {type Client, type Service, XrpcResponseError} from '@atproto/lex'
 
-import {BLUESKY_APPVIEW_PINNED_OPTS} from '#/lib/constants'
+import {BLUESKY_FALLBACK_PROXY_HEADER as TARGET} from '#/lib/constants'
 import {app} from '#/lexicons'
 import {
   probeFallbackEligibility,
@@ -30,13 +30,13 @@ describe('probeFallbackEligibility', () => {
 
   it('eligible when the fallback appview serves the profile', async () => {
     const getProfile = jest.fn().mockResolvedValue({})
-    expect(await probeFallbackEligibility(clientWith(getProfile))).toBe(
+    expect(await probeFallbackEligibility(clientWith(getProfile), TARGET)).toBe(
       'eligible',
     )
     expect(getProfile).toHaveBeenCalledWith(
       app.bsky.actor.getProfile,
       {actor: 'did:plc:test123'},
-      BLUESKY_APPVIEW_PINNED_OPTS,
+      {service: TARGET},
     )
   })
 
@@ -49,7 +49,7 @@ describe('probeFallbackEligibility', () => {
     ['taken down message', new Error('this account was taken down')],
   ])('ineligible on %s', async (_name, error) => {
     const getProfile = jest.fn().mockRejectedValue(error)
-    expect(await probeFallbackEligibility(clientWith(getProfile))).toBe(
+    expect(await probeFallbackEligibility(clientWith(getProfile), TARGET)).toBe(
       'ineligible',
     )
   })
@@ -61,17 +61,36 @@ describe('probeFallbackEligibility', () => {
       .mockResolvedValueOnce({})
     const client = clientWith(getProfile)
 
-    expect(await probeFallbackEligibility(client)).toBe('unknown')
-    expect(await probeFallbackEligibility(client)).toBe('eligible')
+    expect(await probeFallbackEligibility(client, TARGET)).toBe('unknown')
+    expect(await probeFallbackEligibility(client, TARGET)).toBe('eligible')
   })
 
   it('caches a definitive result per DID', async () => {
     const getProfile = jest.fn().mockResolvedValue({})
     const client = clientWith(getProfile)
 
-    await probeFallbackEligibility(client)
-    await probeFallbackEligibility(client)
+    await probeFallbackEligibility(client, TARGET)
+    await probeFallbackEligibility(client, TARGET)
     expect(getProfile).toHaveBeenCalledTimes(1)
+  })
+
+  it('probes the given target, cached separately per target', async () => {
+    const other = 'did:web:appview.example#bsky_appview' as Service
+    const getProfile = jest
+      .fn()
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(xrpcError(400, 'AccountTakedown'))
+    const client = clientWith(getProfile)
+
+    expect(await probeFallbackEligibility(client, TARGET)).toBe('eligible')
+    expect(await probeFallbackEligibility(client, other)).toBe('ineligible')
+    expect(getProfile).toHaveBeenLastCalledWith(
+      app.bsky.actor.getProfile,
+      {actor: 'did:plc:test123'},
+      {service: other},
+    )
+    expect(await probeFallbackEligibility(client, TARGET)).toBe('eligible')
+    expect(getProfile).toHaveBeenCalledTimes(2)
   })
 
   it('re-probes after the cache TTL expires', async () => {
@@ -83,10 +102,10 @@ describe('probeFallbackEligibility', () => {
     const nowSpy = jest.spyOn(Date, 'now')
 
     nowSpy.mockReturnValue(1_000_000)
-    expect(await probeFallbackEligibility(client)).toBe('eligible')
+    expect(await probeFallbackEligibility(client, TARGET)).toBe('eligible')
 
     nowSpy.mockReturnValue(1_000_000 + 61 * 60e3)
-    expect(await probeFallbackEligibility(client)).toBe('ineligible')
+    expect(await probeFallbackEligibility(client, TARGET)).toBe('ineligible')
     expect(getProfile).toHaveBeenCalledTimes(2)
 
     nowSpy.mockRestore()
@@ -95,7 +114,7 @@ describe('probeFallbackEligibility', () => {
   it('unknown without a session', async () => {
     const getProfile = jest.fn()
     const client = {did: undefined, call: getProfile} as unknown as Client
-    expect(await probeFallbackEligibility(client)).toBe('unknown')
+    expect(await probeFallbackEligibility(client, TARGET)).toBe('unknown')
     expect(getProfile).not.toHaveBeenCalled()
   })
 })
