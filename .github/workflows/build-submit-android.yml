@@ -106,7 +106,7 @@ jobs:
           echo "EXPO_PUBLIC_GCP_PROJECT_ID=${{ secrets.EXPO_PUBLIC_GCP_PROJECT_ID }}" >> .env
           echo "EXPO_PUBLIC_METRICS_API_HOST=${{ secrets.EXPO_PUBLIC_METRICS_API_HOST }}" >> .env
           echo "EXPO_PUBLIC_GROWTHBOOK_API_HOST=${{ secrets.EXPO_PUBLIC_GROWTHBOOK_API_HOST }}" >> .env
-          echo "EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY=${{ secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY }}" >> .env
+          echo "EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY=${{ (inputs.profile || 'testflight-android') == 'testflight-android' && secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY_STAGING || secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY }}" >> .env
           echo "$json" > google-services.json
 
       - name: 🏗️ EAS Build
