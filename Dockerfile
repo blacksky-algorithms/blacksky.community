@@ -144,6 +144,15 @@ RUN apt-get update && apt-get install --yes \
   dumb-init \
   ca-certificates
 
+# bskyweb embeds a GrowthBook snapshot that the web bundle only accepts when
+# host and key match its own, so the server gets the values the bundle was
+# built with.
+ARG EXPO_PUBLIC_METRICS_API_HOST
+ARG EXPO_PUBLIC_GROWTHBOOK_API_HOST
+ARG EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY
+ENV EXPO_PUBLIC_GROWTHBOOK_API_HOST=${EXPO_PUBLIC_GROWTHBOOK_API_HOST:-${EXPO_PUBLIC_METRICS_API_HOST:-https://events.bsky.app}/gb}
+ENV EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY=${EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY:-sdk-7gkUkGy9wguUjyFe}
+
 ENTRYPOINT ["dumb-init", "--"]
 
 WORKDIR /bskyweb
