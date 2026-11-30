@@ -39,6 +39,11 @@ export type Events = {
     active: boolean
     target?: string
   }
+  'appviewFallback:probe': {
+    result: 'eligible' | 'ineligible' | 'unknown'
+    errorName?: string
+    status?: number
+  }
   'appviewFallback:outage': {
     active: boolean
   }
