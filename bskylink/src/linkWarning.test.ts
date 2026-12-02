@@ -26,7 +26,7 @@ for (const type of ['block', 'warn'] as const) {
       ),
     )
     assert.doesNotMatch(html, /<script|&amp;lt;/)
-    assert.match(html, /href="https:\/\/bsky.app"/)
+    assert.match(html, /href="https:\/\/blacksky.community"/)
     if (type === 'warn') {
       assert.ok(html.includes(`href="${escapedLink}"`))
       assert.match(html, /Continue Anyway/)

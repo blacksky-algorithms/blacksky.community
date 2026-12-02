@@ -78,16 +78,16 @@ export function linkWarningLayout(
         <meta http-equiv="Pragma" content="no-cache" />
         <meta http-equiv="Expires" content="0" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <link rel="apple-touch-icon" sizes="180x180" href="https://web-cdn.bsky.app/static/apple-touch-icon.png">
-        <link rel="icon" type="image/png" sizes="32x32" href="https://web-cdn.bsky.app/static/favicon-32x32.png">
-        <link rel="icon" type="image/png" sizes="16x16" href="https://web-cdn.bsky.app/static/favicon-16x16.png">
-        <link rel="mask-icon" href="https://web-cdn.bsky.app/static/safari-pinned-tab.svg" color="#1185fe">
+        <link rel="apple-touch-icon" sizes="180x180" href="https://blacksky.community/static/apple-touch-icon.png">
+        <link rel="icon" type="image/png" sizes="32x32" href="https://blacksky.community/static/favicon-32x32.png">
+        <link rel="icon" type="image/png" sizes="16x16" href="https://blacksky.community/static/favicon-16x16.png">
+        <link rel="mask-icon" href="https://blacksky.community/static/safari-pinned-tab.svg" color="#6060E9">
         <meta name="theme-color">
-        <meta name="application-name" content="Bluesky">
+        <meta name="application-name" content="Blacksky">
         <meta name="generator" content="bskyweb">
-        <meta property="og:site_name" content="Bluesky Social">
-        <meta property="og:logo" content="https://web-cdn.bsky.app/static/favicon.png">
-        <meta name="twitter:site" content="@bluesky" />
+        <meta property="og:site_name" content="Blacksky">
+        <meta property="og:logo" content="https://blacksky.community/static/favicon.png">
+        <meta name="twitter:site" content="@blacksky" />
 
         <title>${escapeHTML(title)}</title>
         <style>${stylesheet}</style>
