@@ -53,10 +53,10 @@ export function linkWarningContents(
       },
       opts.type === 'warn'
         ? req.__(
-            `This link may violate Bluesky's Community Guidelines. Proceed with caution.`,
+            `This link may violate Blacksky's Community Guidelines. Proceed with caution.`,
           )
         : req.__(
-            `This link has been disabled because it violates Bluesky’s Community Guidelines.`,
+            `This link has been disabled because it violates Blacksky’s Community Guidelines.`,
           ),
     ),
     h(
@@ -94,13 +94,13 @@ export function linkWarningContents(
           class: css({
             ...button,
             ...t.atoms.text_inverted,
-            backgroundColor: t.palette.primary_500,
-            '&:hover': {backgroundColor: t.palette.primary_600},
-            '&:active': {backgroundColor: t.palette.primary_700},
+            backgroundColor: '#6060E9',
+            '&:hover': {backgroundColor: '#5252C3'},
+            '&:active': {backgroundColor: '#4545A8'},
           }),
-          href: 'https://bsky.app',
+          href: 'https://blacksky.community',
         },
-        req.__('Return to Bluesky'),
+        req.__('Return to Blacksky'),
       ),
       opts.type === 'warn' &&
         h(
