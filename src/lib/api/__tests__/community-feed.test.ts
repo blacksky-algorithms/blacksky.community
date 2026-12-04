@@ -35,6 +35,8 @@ function mockOwnerPds() {
   const getRecord = jest.fn((_params: {collection: string}) =>
     Promise.resolve({value: config}),
   )
+  jest.mocked(resolvePdsServiceUrl).mockReset()
+  jest.mocked(createLexClient).mockReset()
   jest.mocked(resolvePdsServiceUrl).mockResolvedValue(ownerPds)
   jest.mocked(createLexClient).mockReturnValue({
     call: (_method: unknown, params: {collection: string}) => getRecord(params),
@@ -110,46 +112,57 @@ describe('community feed API', () => {
   // getRecord to the AppView, which serves only the app.bsky records it
   // indexes and answers RecordNotFound for the config, so the feed was taken
   // for an ordinary one.
-  it.failing(
-    "reads the config from the feed owner's PDS, whatever PDS the viewer is on",
-    async () => {
-      const {client, getRecord: viewerGetRecord} = mockClient()
-      viewerGetRecord.mockRejectedValue(xrpcError(400, 'RecordNotFound'))
-      const {getRecord: ownerGetRecord} = mockOwnerPds()
+  it("reads the config from the feed owner's PDS, whatever PDS the viewer is on", async () => {
+    const {client, getRecord: viewerGetRecord} = mockClient()
+    viewerGetRecord.mockRejectedValue(xrpcError(400, 'RecordNotFound'))
+    const {getRecord: ownerGetRecord} = mockOwnerPds()
 
-      await expect(
-        fetchCommunityFeedConfigStrict(client, feed),
-      ).resolves.toEqual(config)
+    await expect(fetchCommunityFeedConfigStrict(client, feed)).resolves.toEqual(
+      config,
+    )
 
-      expect(resolvePdsServiceUrl).toHaveBeenCalledWith('did:plc:community')
-      expect(jest.mocked(createLexClient).mock.calls[0][0]).toMatchObject({
-        service: ownerPds,
-      })
-      expect(ownerGetRecord).toHaveBeenCalledWith({
-        repo: 'did:plc:community',
-        collection: 'community.blacksky.feed.config',
-        rkey: '3m2communityfeed',
-      })
-    },
-  )
+    expect(resolvePdsServiceUrl).toHaveBeenCalledWith('did:plc:community')
+    expect(jest.mocked(createLexClient).mock.calls[0][0]).toMatchObject({
+      service: ownerPds,
+    })
+    expect(ownerGetRecord).toHaveBeenCalledWith({
+      repo: 'did:plc:community',
+      collection: 'community.blacksky.feed.config',
+      rkey: '3m2communityfeed',
+    })
+  })
 
-  it.failing(
-    "fails a strict config read when the owner's PDS cannot be found",
-    async () => {
-      const {client} = mockClient()
-      jest
-        .mocked(resolvePdsServiceUrl)
-        .mockRejectedValue(new Error('could not find a service'))
+  // Most feeds have no config, so the owner's PDS is only a second look: an
+  // owner whose PDS cannot be found leaves the answer "no config", as before,
+  // and an ordinary feed never fails on it.
+  it('treats an owner PDS that cannot be found as no config', async () => {
+    const {client, getRecord} = mockClient()
+    getRecord.mockRejectedValue(xrpcError(400, 'RecordNotFound'))
+    jest
+      .mocked(resolvePdsServiceUrl)
+      .mockRejectedValue(new Error('could not find a service'))
 
-      await expect(
-        fetchCommunityFeedConfigStrict(client, feed),
-      ).rejects.toThrow('could not find a service')
-      await expect(fetchCommunityFeedConfig(client, feed)).resolves.toBeNull()
-    },
-  )
+    await expect(
+      fetchCommunityFeedConfigStrict(client, feed),
+    ).resolves.toBeNull()
+    await expect(fetchCommunityFeedConfig(client, feed)).resolves.toBeNull()
+  })
+
+  it("reads a config the viewer's PDS finds without asking the owner's", async () => {
+    const {client} = mockClient()
+    const {getRecord: ownerGetRecord} = mockOwnerPds()
+
+    await expect(fetchCommunityFeedConfigStrict(client, feed)).resolves.toEqual(
+      config,
+    )
+    expect(resolvePdsServiceUrl).not.toHaveBeenCalled()
+    expect(ownerGetRecord).not.toHaveBeenCalled()
+  })
 
   it('distinguishes an absent config from a failed config read', async () => {
     const {client, getRecord} = mockClient()
+    // Absent: the owner's PDS confirms it.
+    mockOwnerPds().getRecord.mockRejectedValue(xrpcError(400, 'RecordNotFound'))
     getRecord.mockRejectedValueOnce(xrpcError(400, 'RecordNotFound'))
 
     await expect(

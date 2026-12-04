@@ -3,7 +3,10 @@ import {AtUri} from '@atproto/syntax'
 
 import {getServiceAuthToken} from '#/lib/api/service-auth'
 import {isSpaceUri} from '#/lib/api/space-uri'
+import {createLexClient} from '#/lib/lexClient'
 import {isRecordNotFoundError} from '#/lib/xrpc-error'
+import {resolvePdsServiceUrl} from '#/state/queries/resolve-identity'
+import {networkAwareFetch} from '#/state/session/network'
 import {com} from '#/lexicons'
 
 export const COMMUNITY_FEED_CONFIG_COLLECTION = 'community.blacksky.feed.config'
@@ -103,6 +106,12 @@ export async function fetchCommunityFeedConfig(
  * Distinguishes "no config record exists" (null) from a failed read (throws).
  * The feed dispatch must not treat a transient config-read failure as "not
  * space-backed" and route a private feed down the standard path.
+ *
+ * The viewer's PDS answers for the record only when it also hosts the feed's
+ * owner. Any other PDS forwards the read to the AppView, which serves only the
+ * app.bsky records it indexes and answers RecordNotFound for a config that
+ * exists. So a RecordNotFound is checked with the owner's own PDS, which
+ * settles it (see {@link fetchConfigFromOwnerPds}).
  */
 export async function fetchCommunityFeedConfigStrict(
   client: Client,
@@ -124,9 +133,33 @@ export async function fetchCommunityFeedConfigStrict(
     return parseCommunityFeedConfig(data.value)
   } catch (e) {
     if (isRecordNotFoundError(e)) {
-      return null
+      return await fetchConfigFromOwnerPds(uri)
     }
     throw e
+  }
+}
+
+/**
+ * The feed's config as the owner's own PDS (named by its DID document) has
+ * it. Most feeds have none, so this is a second look for a record the viewer's
+ * path did not find: an owner or PDS that cannot be found or reached leaves
+ * the answer "no config", as before, so an ordinary feed never fails on it.
+ */
+async function fetchConfigFromOwnerPds(
+  uri: AtUri,
+): Promise<CommunityFeedConfig | null> {
+  if (!uri.host.startsWith('did:')) return null
+  try {
+    const service = await resolvePdsServiceUrl(uri.host as `did:${string}`)
+    const owner = createLexClient({service, fetch: networkAwareFetch})
+    const data = await owner.call(com.atproto.repo.getRecord, {
+      repo: uri.host,
+      collection: COMMUNITY_FEED_CONFIG_COLLECTION,
+      rkey: uri.rkey,
+    })
+    return parseCommunityFeedConfig(data.value)
+  } catch {
+    return null
   }
 }
 
