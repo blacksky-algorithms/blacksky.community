@@ -80,7 +80,7 @@ function isTransientHttpStatus(status: number): boolean {
  * submitting the password to the default service during, e.g., a plc.directory
  * blip.
  */
-async function resolveDidDoc(
+export async function resolveDidDoc(
   did: string,
   signal?: AbortSignal,
 ): Promise<DidDocument | null> {
