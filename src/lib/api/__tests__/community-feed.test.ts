@@ -2,7 +2,6 @@ import {type Client, XrpcResponseError} from '@atproto/lex'
 
 import {createLexClient, createServiceClient} from '#/lib/lexClient'
 import {resolveDidDoc} from '#/state/queries/pds-detection'
-import {resolvePdsServiceUrl} from '#/state/queries/resolve-identity'
 import {com} from '#/lexicons'
 import {
   ADMIT_FEED_POST,
@@ -26,9 +25,6 @@ jest.mock('#/lib/lexClient', () => ({
 jest.mock('#/state/queries/pds-detection', () => ({
   resolveDidDoc: jest.fn(),
 }))
-jest.mock('#/state/queries/resolve-identity', () => ({
-  resolvePdsServiceUrl: jest.fn(),
-}))
 
 const ownerPds = 'https://pds.community.example'
 
@@ -40,10 +36,21 @@ function mockOwnerPds() {
   const getRecord = jest.fn((_params: {collection: string}) =>
     Promise.resolve({value: config}),
   )
-  jest.mocked(resolvePdsServiceUrl).mockReset()
-  jest.mocked(createLexClient).mockReset()
-  jest.mocked(resolvePdsServiceUrl).mockResolvedValue(ownerPds)
-  jest.mocked(createLexClient).mockReturnValue({
+  jest.mocked(resolveDidDoc).mockReset()
+  jest.mocked(createServiceClient).mockReset()
+  jest.mocked(resolveDidDoc).mockImplementation(did =>
+    Promise.resolve({
+      id: did,
+      service: [
+        {
+          id: '#atproto_pds',
+          type: 'AtprotoPersonalDataServer',
+          serviceEndpoint: ownerPds,
+        },
+      ],
+    }),
+  )
+  jest.mocked(createServiceClient).mockReturnValue({
     call: (_method: unknown, params: {collection: string}) => getRecord(params),
   } as unknown as Client)
   return {getRecord}
@@ -91,6 +98,8 @@ describe('community feed API', () => {
   beforeEach(() => {
     jest.mocked(getServiceAuthToken).mockReset()
     jest.mocked(getServiceAuthToken).mockResolvedValue('service-token')
+    jest.mocked(resolveDidDoc).mockReset()
+    jest.mocked(createServiceClient).mockReset()
   })
 
   it('loads config and generator records from the feed owner at the same rkey', async () => {
@@ -121,17 +130,20 @@ describe('community feed API', () => {
     const {client, getRecord: viewerGetRecord} = mockClient()
     viewerGetRecord.mockRejectedValue(xrpcError(400, 'RecordNotFound'))
     const {getRecord: ownerGetRecord} = mockOwnerPds()
+    const ownersFeed =
+      'at://did:plc:owneranyviewer/app.bsky.feed.generator/3m2communityfeed'
 
-    await expect(fetchCommunityFeedConfigStrict(client, feed)).resolves.toEqual(
-      config,
+    await expect(
+      fetchCommunityFeedConfigStrict(client, ownersFeed),
+    ).resolves.toEqual(config)
+
+    expect(resolveDidDoc).toHaveBeenCalledWith(
+      'did:plc:owneranyviewer',
+      expect.any(AbortSignal),
     )
-
-    expect(resolvePdsServiceUrl).toHaveBeenCalledWith('did:plc:community')
-    expect(jest.mocked(createLexClient).mock.calls[0][0]).toMatchObject({
-      service: ownerPds,
-    })
+    expect(createServiceClient).toHaveBeenCalledWith(ownerPds)
     expect(ownerGetRecord).toHaveBeenCalledWith({
-      repo: 'did:plc:community',
+      repo: 'did:plc:owneranyviewer',
       collection: 'community.blacksky.feed.config',
       rkey: '3m2communityfeed',
     })
@@ -143,14 +155,17 @@ describe('community feed API', () => {
   it('treats an owner PDS that cannot be found as no config', async () => {
     const {client, getRecord} = mockClient()
     getRecord.mockRejectedValue(xrpcError(400, 'RecordNotFound'))
-    jest
-      .mocked(resolvePdsServiceUrl)
-      .mockRejectedValue(new Error('could not find a service'))
+    jest.mocked(resolveDidDoc).mockResolvedValue(null)
+    const ownersFeed =
+      'at://did:plc:ownernotfound/app.bsky.feed.generator/3m2communityfeed'
 
     await expect(
-      fetchCommunityFeedConfigStrict(client, feed),
+      fetchCommunityFeedConfigStrict(client, ownersFeed),
     ).resolves.toBeNull()
-    await expect(fetchCommunityFeedConfig(client, feed)).resolves.toBeNull()
+    await expect(
+      fetchCommunityFeedConfig(client, ownersFeed),
+    ).resolves.toBeNull()
+    expect(createServiceClient).not.toHaveBeenCalled()
   })
 
   it("reads a config the viewer's PDS finds without asking the owner's", async () => {
@@ -160,7 +175,7 @@ describe('community feed API', () => {
     await expect(fetchCommunityFeedConfigStrict(client, feed)).resolves.toEqual(
       config,
     )
-    expect(resolvePdsServiceUrl).not.toHaveBeenCalled()
+    expect(resolveDidDoc).not.toHaveBeenCalled()
     expect(ownerGetRecord).not.toHaveBeenCalled()
   })
 
@@ -319,17 +334,13 @@ describe('community feed API', () => {
       return client
     }
 
-    beforeEach(() => {
-      jest.mocked(resolveDidDoc).mockReset()
-    })
-
     afterEach(() => {
       jest.useRealTimers()
     })
 
     // Plain fetch, so an owner's dead PDS is not reported as the app losing
     // the network, and no moderation authorities sent to a PDS.
-    it.failing('reads it with a service client', async () => {
+    it('reads it with a service client', async () => {
       const did = 'did:plc:ownerservice'
       jest
         .mocked(resolveDidDoc)
@@ -346,7 +357,7 @@ describe('community feed API', () => {
       expect(createLexClient).not.toHaveBeenCalled()
     })
 
-    it.failing("finds it as the DID document's #atproto_pds", async () => {
+    it("finds it as the DID document's #atproto_pds", async () => {
       const did = 'did:plc:ownerendpoint'
       jest.mocked(resolveDidDoc).mockResolvedValue(
         didDoc(did, [
@@ -372,7 +383,7 @@ describe('community feed API', () => {
       )
     })
 
-    it.failing('looks each owner up once', async () => {
+    it('looks each owner up once', async () => {
       const did = 'did:plc:owneronce'
       jest
         .mocked(resolveDidDoc)
@@ -392,55 +403,42 @@ describe('community feed API', () => {
 
     // A feed's first page waits for its config, so a lookup that hangs must
     // not hold it: past the time limit the answer is "no config".
-    it.failing(
-      'gives up on a DID lookup that does not answer in time',
-      async () => {
-        jest.useFakeTimers()
-        const did = 'did:plc:ownerslowdid'
-        jest
-          .mocked(resolveDidDoc)
-          .mockImplementation((_did, signal) => untilAborted(signal))
-        jest
-          .mocked(resolvePdsServiceUrl)
-          .mockImplementation(() => new Promise(() => {}))
-        mockOwnerServiceClient(() => Promise.resolve({value: config}))
+    it('gives up on a DID lookup that does not answer in time', async () => {
+      jest.useFakeTimers()
+      const did = 'did:plc:ownerslowdid'
+      jest
+        .mocked(resolveDidDoc)
+        .mockImplementation((_did, signal) => untilAborted(signal))
+      mockOwnerServiceClient(() => Promise.resolve({value: config}))
 
-        let answer: unknown = 'pending'
-        void fetchCommunityFeedConfigStrict(
-          viewerWithoutTheConfig(),
-          feedOwnedBy(did),
-        ).then(value => {
-          answer = value
-        })
-        await jest.advanceTimersByTimeAsync(timeLimit)
-        expect(answer).toBeNull()
-      },
-    )
+      let answer: unknown = 'pending'
+      void fetchCommunityFeedConfigStrict(
+        viewerWithoutTheConfig(),
+        feedOwnedBy(did),
+      ).then(value => {
+        answer = value
+      })
+      await jest.advanceTimersByTimeAsync(timeLimit)
+      expect(answer).toBeNull()
+    })
 
-    it.failing(
-      'gives up on an owner PDS that does not answer in time',
-      async () => {
-        jest.useFakeTimers()
-        const did = 'did:plc:ownerslowpds'
-        jest
-          .mocked(resolveDidDoc)
-          .mockResolvedValue(didDoc(did, [atprotoPds]) as never)
-        mockOwnerServiceClient(signal => untilAborted(signal))
-        jest.mocked(resolvePdsServiceUrl).mockResolvedValue(ownerPds)
-        jest.mocked(createLexClient).mockReturnValue({
-          call: () => new Promise(() => {}),
-        } as unknown as Client)
+    it('gives up on an owner PDS that does not answer in time', async () => {
+      jest.useFakeTimers()
+      const did = 'did:plc:ownerslowpds'
+      jest
+        .mocked(resolveDidDoc)
+        .mockResolvedValue(didDoc(did, [atprotoPds]) as never)
+      mockOwnerServiceClient(signal => untilAborted(signal))
 
-        let answer: unknown = 'pending'
-        void fetchCommunityFeedConfigStrict(
-          viewerWithoutTheConfig(),
-          feedOwnedBy(did),
-        ).then(value => {
-          answer = value
-        })
-        await jest.advanceTimersByTimeAsync(timeLimit)
-        expect(answer).toBeNull()
-      },
-    )
+      let answer: unknown = 'pending'
+      void fetchCommunityFeedConfigStrict(
+        viewerWithoutTheConfig(),
+        feedOwnedBy(did),
+      ).then(value => {
+        answer = value
+      })
+      await jest.advanceTimersByTimeAsync(timeLimit)
+      expect(answer).toBeNull()
+    })
   })
 })

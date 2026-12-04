@@ -1,12 +1,13 @@
+import {getPdsEndpoint} from '@atproto/common-web'
 import {type Client} from '@atproto/lex'
 import {AtUri} from '@atproto/syntax'
 
 import {getServiceAuthToken} from '#/lib/api/service-auth'
 import {isSpaceUri} from '#/lib/api/space-uri'
-import {createLexClient} from '#/lib/lexClient'
+import {createServiceClient} from '#/lib/lexClient'
 import {isRecordNotFoundError} from '#/lib/xrpc-error'
-import {resolvePdsServiceUrl} from '#/state/queries/resolve-identity'
-import {networkAwareFetch} from '#/state/session/network'
+import {LRU} from '#/state/queries/direct-fetch-record'
+import {resolveDidDoc} from '#/state/queries/pds-detection'
 import {com} from '#/lexicons'
 
 export const COMMUNITY_FEED_CONFIG_COLLECTION = 'community.blacksky.feed.config'
@@ -140,26 +141,61 @@ export async function fetchCommunityFeedConfigStrict(
 }
 
 /**
- * The feed's config as the owner's own PDS (named by its DID document) has
- * it. Most feeds have none, so this is a second look for a record the viewer's
- * path did not find: an owner or PDS that cannot be found or reached leaves
- * the answer "no config", as before, so an ordinary feed never fails on it.
+ * How long the second look at an owner's PDS may take, DID lookup included.
+ * A feed's first page waits for its config, so past this the answer is "no
+ * config", as it was before there was a second look.
+ */
+const OWNER_PDS_TIME_LIMIT = 3_000
+
+/**
+ * Each owner's PDS, from its DID document (`null` when it names none). A
+ * lookup in flight is shared, and a failed one is not kept, so Explore and
+ * saved-feed samples, which read many feeds at once, look each owner up once.
+ */
+const ownerPdsCache = new LRU<string, string | null>()
+
+function ownerPds(did: string, signal: AbortSignal): Promise<string | null> {
+  return ownerPdsCache.getOrTryInsertWith(did, async () => {
+    const doc = await resolveDidDoc(did, signal)
+    return (doc && getPdsEndpoint(doc)) ?? null
+  })
+}
+
+/**
+ * The feed's config as the owner's own PDS (its DID document's
+ * `#atproto_pds`) has it. Most feeds have none, so this is a second look for a
+ * record the viewer's path did not find: an owner or PDS that cannot be found,
+ * reached, or does not answer within {@link OWNER_PDS_TIME_LIMIT} leaves the
+ * answer "no config", as before, so an ordinary feed never fails or waits
+ * long on it.
+ *
+ * The owner's PDS is a host the app does not control, so it is read with a
+ * service client: plain fetch, so a dead PDS is not reported as the app losing
+ * the network, and no moderation authorities sent to it.
  */
 async function fetchConfigFromOwnerPds(
   uri: AtUri,
 ): Promise<CommunityFeedConfig | null> {
   if (!uri.host.startsWith('did:')) return null
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), OWNER_PDS_TIME_LIMIT)
   try {
-    const service = await resolvePdsServiceUrl(uri.host as `did:${string}`)
-    const owner = createLexClient({service, fetch: networkAwareFetch})
-    const data = await owner.call(com.atproto.repo.getRecord, {
-      repo: uri.host,
-      collection: COMMUNITY_FEED_CONFIG_COLLECTION,
-      rkey: uri.rkey,
-    })
+    const service = await ownerPds(uri.host, controller.signal)
+    if (!service) return null
+    const data = await createServiceClient(service).call(
+      com.atproto.repo.getRecord,
+      {
+        repo: uri.host,
+        collection: COMMUNITY_FEED_CONFIG_COLLECTION,
+        rkey: uri.rkey,
+      },
+      {signal: controller.signal},
+    )
     return parseCommunityFeedConfig(data.value)
   } catch {
     return null
+  } finally {
+    clearTimeout(timer)
   }
 }
 
