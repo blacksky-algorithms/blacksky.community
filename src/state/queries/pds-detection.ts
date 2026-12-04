@@ -9,6 +9,7 @@ import {isNetworkError} from '#/lib/strings/errors'
 import {logger} from '#/logger'
 import {STALE} from '#/state/queries'
 import {getPublicAppviewClient} from '#/state/session/clients'
+import {PLC_DIRECTORY_URL} from '#/env'
 import {com} from '#/lexicons'
 
 const RQKEY_ROOT = 'pds-detection'
@@ -85,7 +86,7 @@ async function resolveDidDoc(
   signal?: AbortSignal,
 ): Promise<DidDocument | null> {
   if (did.startsWith('did:plc:')) {
-    const res = await fetch(`https://plc.directory/${did}`, {signal})
+    const res = await fetch(`${PLC_DIRECTORY_URL}/${did}`, {signal})
     if (!res.ok) {
       logger.debug('pds-detection: plc.directory returned non-ok status', {
         did,

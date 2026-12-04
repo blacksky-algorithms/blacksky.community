@@ -78,6 +78,13 @@ export const BLUESKY_PROXY_DID: DidString =
 export const ALT_PROXY_DID: DidString = 'did:web:api.bsky.app'
 
 /**
+ * The PLC directory that resolves did:plc identities. A self-contained
+ * network with its own PLC (a test deployment, say) points this elsewhere.
+ */
+export const PLC_DIRECTORY_URL: string =
+  process.env.EXPO_PUBLIC_OAUTH_PLC_DIRECTORY_URL || 'https://plc.directory'
+
+/**
  * The DID of the chat service to proxy to
  */
 export const CHAT_PROXY_DID: DidString =
