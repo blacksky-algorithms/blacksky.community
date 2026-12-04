@@ -1,5 +1,7 @@
 import {type Client, XrpcResponseError} from '@atproto/lex'
 
+import {createLexClient, createServiceClient} from '#/lib/lexClient'
+import {resolveDidDoc} from '#/state/queries/pds-detection'
 import {com} from '#/lexicons'
 import {
   ADMIT_FEED_POST,
@@ -16,6 +18,43 @@ import {getServiceAuthToken} from '../service-auth'
 jest.mock('../service-auth', () => ({
   getServiceAuthToken: jest.fn(),
 }))
+jest.mock('#/lib/lexClient', () => ({
+  createLexClient: jest.fn(),
+  createServiceClient: jest.fn(),
+}))
+jest.mock('#/state/queries/pds-detection', () => ({
+  resolveDidDoc: jest.fn(),
+}))
+
+const ownerPds = 'https://pds.community.example'
+
+/**
+ * The feed owner's own PDS, where its config record lives. A viewer whose PDS
+ * does not host the owner reaches it only this way.
+ */
+function mockOwnerPds() {
+  const getRecord = jest.fn((_params: {collection: string}) =>
+    Promise.resolve({value: config}),
+  )
+  jest.mocked(resolveDidDoc).mockReset()
+  jest.mocked(createServiceClient).mockReset()
+  jest.mocked(resolveDidDoc).mockImplementation(did =>
+    Promise.resolve({
+      id: did,
+      service: [
+        {
+          id: '#atproto_pds',
+          type: 'AtprotoPersonalDataServer',
+          serviceEndpoint: ownerPds,
+        },
+      ],
+    }),
+  )
+  jest.mocked(createServiceClient).mockReturnValue({
+    call: (_method: unknown, params: {collection: string}) => getRecord(params),
+  } as unknown as Client)
+  return {getRecord}
+}
 
 const feed = 'at://did:plc:community/app.bsky.feed.generator/3m2communityfeed'
 const serviceDid = 'did:web:feeds.example.com'
@@ -59,6 +98,8 @@ describe('community feed API', () => {
   beforeEach(() => {
     jest.mocked(getServiceAuthToken).mockReset()
     jest.mocked(getServiceAuthToken).mockResolvedValue('service-token')
+    jest.mocked(resolveDidDoc).mockReset()
+    jest.mocked(createServiceClient).mockReset()
   })
 
   it('loads config and generator records from the feed owner at the same rkey', async () => {
@@ -81,8 +122,67 @@ describe('community feed API', () => {
     })
   })
 
+  // A viewer whose PDS does not host the feed owner: that PDS forwards
+  // getRecord to the AppView, which serves only the app.bsky records it
+  // indexes and answers RecordNotFound for the config, so the feed was taken
+  // for an ordinary one.
+  it("reads the config from the feed owner's PDS, whatever PDS the viewer is on", async () => {
+    const {client, getRecord: viewerGetRecord} = mockClient()
+    viewerGetRecord.mockRejectedValue(xrpcError(400, 'RecordNotFound'))
+    const {getRecord: ownerGetRecord} = mockOwnerPds()
+    const ownersFeed =
+      'at://did:plc:owneranyviewer/app.bsky.feed.generator/3m2communityfeed'
+
+    await expect(
+      fetchCommunityFeedConfigStrict(client, ownersFeed),
+    ).resolves.toEqual(config)
+
+    expect(resolveDidDoc).toHaveBeenCalledWith(
+      'did:plc:owneranyviewer',
+      expect.any(AbortSignal),
+    )
+    expect(createServiceClient).toHaveBeenCalledWith(ownerPds)
+    expect(ownerGetRecord).toHaveBeenCalledWith({
+      repo: 'did:plc:owneranyviewer',
+      collection: 'community.blacksky.feed.config',
+      rkey: '3m2communityfeed',
+    })
+  })
+
+  // Most feeds have no config, so the owner's PDS is only a second look: an
+  // owner whose PDS cannot be found leaves the answer "no config", as before,
+  // and an ordinary feed never fails on it.
+  it('treats an owner PDS that cannot be found as no config', async () => {
+    const {client, getRecord} = mockClient()
+    getRecord.mockRejectedValue(xrpcError(400, 'RecordNotFound'))
+    jest.mocked(resolveDidDoc).mockResolvedValue(null)
+    const ownersFeed =
+      'at://did:plc:ownernotfound/app.bsky.feed.generator/3m2communityfeed'
+
+    await expect(
+      fetchCommunityFeedConfigStrict(client, ownersFeed),
+    ).resolves.toBeNull()
+    await expect(
+      fetchCommunityFeedConfig(client, ownersFeed),
+    ).resolves.toBeNull()
+    expect(createServiceClient).not.toHaveBeenCalled()
+  })
+
+  it("reads a config the viewer's PDS finds without asking the owner's", async () => {
+    const {client} = mockClient()
+    const {getRecord: ownerGetRecord} = mockOwnerPds()
+
+    await expect(fetchCommunityFeedConfigStrict(client, feed)).resolves.toEqual(
+      config,
+    )
+    expect(resolveDidDoc).not.toHaveBeenCalled()
+    expect(ownerGetRecord).not.toHaveBeenCalled()
+  })
+
   it('distinguishes an absent config from a failed config read', async () => {
     const {client, getRecord} = mockClient()
+    // Absent: the owner's PDS confirms it.
+    mockOwnerPds().getRecord.mockRejectedValue(xrpcError(400, 'RecordNotFound'))
     getRecord.mockRejectedValueOnce(xrpcError(400, 'RecordNotFound'))
 
     await expect(
@@ -180,6 +280,165 @@ describe('community feed API', () => {
         'atproto-proxy': `${serviceDid}#bsky_fg`,
       },
       body: JSON.stringify({feed, post, cid: 'bafyrecordcid'}),
+    })
+  })
+
+  describe("the second look at the owner's PDS", () => {
+    // The time limit the second look is given, DID lookup included.
+    const timeLimit = 3_000
+
+    // A feed owned by `did`; each test has its own owner, so a per-DID
+    // lookup cache does not carry over between tests.
+    const feedOwnedBy = (did: string) =>
+      `at://${did}/app.bsky.feed.generator/3m2communityfeed`
+
+    const didDoc = (did: string, service: unknown[]) => ({
+      id: did,
+      service,
+    })
+    const atprotoPds = {
+      id: '#atproto_pds',
+      type: 'AtprotoPersonalDataServer',
+      serviceEndpoint: ownerPds,
+    }
+
+    // A request that stays pending until it is aborted.
+    const untilAborted = (signal?: AbortSignal) =>
+      new Promise<never>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(new Error('aborted')))
+      })
+
+    // The owner's PDS, reached through a service client.
+    function mockOwnerServiceClient(
+      answer: (signal?: AbortSignal) => Promise<unknown>,
+    ) {
+      const getRecord = jest.fn(
+        (_params: unknown, options?: {signal?: AbortSignal}) =>
+          answer(options?.signal),
+      )
+      jest.mocked(createServiceClient).mockReset()
+      jest.mocked(createServiceClient).mockReturnValue({
+        call: (
+          _method: unknown,
+          params: unknown,
+          options?: {signal?: AbortSignal},
+        ) => getRecord(params, options),
+      } as unknown as Client)
+      return {getRecord}
+    }
+
+    // A viewer whose PDS does not host the owner.
+    function viewerWithoutTheConfig() {
+      const {client, getRecord} = mockClient()
+      getRecord.mockRejectedValue(xrpcError(400, 'RecordNotFound'))
+      return client
+    }
+
+    afterEach(() => {
+      jest.useRealTimers()
+    })
+
+    // Plain fetch, so an owner's dead PDS is not reported as the app losing
+    // the network, and no moderation authorities sent to a PDS.
+    it('reads it with a service client', async () => {
+      const did = 'did:plc:ownerservice'
+      jest
+        .mocked(resolveDidDoc)
+        .mockResolvedValue(didDoc(did, [atprotoPds]) as never)
+      mockOwnerServiceClient(() => Promise.resolve({value: config}))
+
+      await expect(
+        fetchCommunityFeedConfigStrict(
+          viewerWithoutTheConfig(),
+          feedOwnedBy(did),
+        ),
+      ).resolves.toEqual(config)
+      expect(createServiceClient).toHaveBeenCalledWith(ownerPds)
+      expect(createLexClient).not.toHaveBeenCalled()
+    })
+
+    it("finds it as the DID document's #atproto_pds", async () => {
+      const did = 'did:plc:ownerendpoint'
+      jest.mocked(resolveDidDoc).mockResolvedValue(
+        didDoc(did, [
+          {
+            id: '#not_the_pds',
+            type: 'AtprotoPersonalDataServer',
+            serviceEndpoint: 'https://not-the-pds.example',
+          },
+          atprotoPds,
+        ]) as never,
+      )
+      mockOwnerServiceClient(() => Promise.resolve({value: config}))
+
+      await expect(
+        fetchCommunityFeedConfigStrict(
+          viewerWithoutTheConfig(),
+          feedOwnedBy(did),
+        ),
+      ).resolves.toEqual(config)
+      expect(createServiceClient).toHaveBeenCalledWith(ownerPds)
+      expect(createServiceClient).not.toHaveBeenCalledWith(
+        'https://not-the-pds.example',
+      )
+    })
+
+    it('looks each owner up once', async () => {
+      const did = 'did:plc:owneronce'
+      jest
+        .mocked(resolveDidDoc)
+        .mockResolvedValue(didDoc(did, [atprotoPds]) as never)
+      mockOwnerServiceClient(() => Promise.resolve({value: config}))
+
+      await fetchCommunityFeedConfigStrict(
+        viewerWithoutTheConfig(),
+        feedOwnedBy(did),
+      )
+      await fetchCommunityFeedConfigStrict(
+        viewerWithoutTheConfig(),
+        feedOwnedBy(did),
+      )
+      expect(resolveDidDoc).toHaveBeenCalledTimes(1)
+    })
+
+    // A feed's first page waits for its config, so a lookup that hangs must
+    // not hold it: past the time limit the answer is "no config".
+    it('gives up on a DID lookup that does not answer in time', async () => {
+      jest.useFakeTimers()
+      const did = 'did:plc:ownerslowdid'
+      jest
+        .mocked(resolveDidDoc)
+        .mockImplementation((_did, signal) => untilAborted(signal))
+      mockOwnerServiceClient(() => Promise.resolve({value: config}))
+
+      let answer: unknown = 'pending'
+      void fetchCommunityFeedConfigStrict(
+        viewerWithoutTheConfig(),
+        feedOwnedBy(did),
+      ).then(value => {
+        answer = value
+      })
+      await jest.advanceTimersByTimeAsync(timeLimit)
+      expect(answer).toBeNull()
+    })
+
+    it('gives up on an owner PDS that does not answer in time', async () => {
+      jest.useFakeTimers()
+      const did = 'did:plc:ownerslowpds'
+      jest
+        .mocked(resolveDidDoc)
+        .mockResolvedValue(didDoc(did, [atprotoPds]) as never)
+      mockOwnerServiceClient(signal => untilAborted(signal))
+
+      let answer: unknown = 'pending'
+      void fetchCommunityFeedConfigStrict(
+        viewerWithoutTheConfig(),
+        feedOwnedBy(did),
+      ).then(value => {
+        answer = value
+      })
+      await jest.advanceTimersByTimeAsync(timeLimit)
+      expect(answer).toBeNull()
     })
   })
 })
