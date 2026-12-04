@@ -1,5 +1,7 @@
 import {type Client, XrpcResponseError} from '@atproto/lex'
 
+import {createLexClient} from '#/lib/lexClient'
+import {resolvePdsServiceUrl} from '#/state/queries/resolve-identity'
 import {com} from '#/lexicons'
 import {
   ADMIT_FEED_POST,
@@ -16,6 +18,29 @@ import {getServiceAuthToken} from '../service-auth'
 jest.mock('../service-auth', () => ({
   getServiceAuthToken: jest.fn(),
 }))
+jest.mock('#/lib/lexClient', () => ({
+  createLexClient: jest.fn(),
+}))
+jest.mock('#/state/queries/resolve-identity', () => ({
+  resolvePdsServiceUrl: jest.fn(),
+}))
+
+const ownerPds = 'https://pds.community.example'
+
+/**
+ * The feed owner's own PDS, where its config record lives. A viewer whose PDS
+ * does not host the owner reaches it only this way.
+ */
+function mockOwnerPds() {
+  const getRecord = jest.fn((_params: {collection: string}) =>
+    Promise.resolve({value: config}),
+  )
+  jest.mocked(resolvePdsServiceUrl).mockResolvedValue(ownerPds)
+  jest.mocked(createLexClient).mockReturnValue({
+    call: (_method: unknown, params: {collection: string}) => getRecord(params),
+  } as unknown as Client)
+  return {getRecord}
+}
 
 const feed = 'at://did:plc:community/app.bsky.feed.generator/3m2communityfeed'
 const serviceDid = 'did:web:feeds.example.com'
@@ -80,6 +105,48 @@ describe('community feed API', () => {
       rkey: '3m2communityfeed',
     })
   })
+
+  // A viewer whose PDS does not host the feed owner: that PDS forwards
+  // getRecord to the AppView, which serves only the app.bsky records it
+  // indexes and answers RecordNotFound for the config, so the feed was taken
+  // for an ordinary one.
+  it.failing(
+    "reads the config from the feed owner's PDS, whatever PDS the viewer is on",
+    async () => {
+      const {client, getRecord: viewerGetRecord} = mockClient()
+      viewerGetRecord.mockRejectedValue(xrpcError(400, 'RecordNotFound'))
+      const {getRecord: ownerGetRecord} = mockOwnerPds()
+
+      await expect(
+        fetchCommunityFeedConfigStrict(client, feed),
+      ).resolves.toEqual(config)
+
+      expect(resolvePdsServiceUrl).toHaveBeenCalledWith('did:plc:community')
+      expect(jest.mocked(createLexClient).mock.calls[0][0]).toMatchObject({
+        service: ownerPds,
+      })
+      expect(ownerGetRecord).toHaveBeenCalledWith({
+        repo: 'did:plc:community',
+        collection: 'community.blacksky.feed.config',
+        rkey: '3m2communityfeed',
+      })
+    },
+  )
+
+  it.failing(
+    "fails a strict config read when the owner's PDS cannot be found",
+    async () => {
+      const {client} = mockClient()
+      jest
+        .mocked(resolvePdsServiceUrl)
+        .mockRejectedValue(new Error('could not find a service'))
+
+      await expect(
+        fetchCommunityFeedConfigStrict(client, feed),
+      ).rejects.toThrow('could not find a service')
+      await expect(fetchCommunityFeedConfig(client, feed)).resolves.toBeNull()
+    },
+  )
 
   it('distinguishes an absent config from a failed config read', async () => {
     const {client, getRecord} = mockClient()
