@@ -11,10 +11,7 @@ import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
-import {
-  getCommunitySpaceUri,
-  isPeerModLabelableUri,
-} from '#/lib/api/community-post'
+import {isPeerModLabelableUri} from '#/lib/api/community-post'
 import {postUriAuthor} from '#/lib/api/space-permalink'
 import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {useBrand} from '#/lib/community'
@@ -181,9 +178,7 @@ let PostMenuItems = ({
   const isReply = Boolean(record.reply)
   const {data: peerModPerms} = useMyPeerModPermissions()
   const canLabelPost =
-    !!peerModPerms?.isPeerMod &&
-    isPeerModLabelableUri(postUri) &&
-    !getCommunitySpaceUri(post)
+    !!peerModPerms?.isPeerMod && isPeerModLabelableUri(postUri)
   const [isThreadMuted, muteThread, unmuteThread] = useThreadMuteMutationQueue(
     post,
     rootUri,

@@ -1,6 +1,8 @@
 // The repo-wide stub of this module rejects the CID in a legacy blob reference.
 jest.unmock('multiformats/cid')
 
+import {BLACKSKY_SPACE_URI} from '#/lib/api/blacksky-only'
+import {BLACKSKY_COMMUNITY_DID} from '#/lib/constants'
 import {
   getCommunitySpaceUri,
   isPeerModLabelableUri,
@@ -39,6 +41,7 @@ describe(isPeerModLabelableUri, () => {
   it.each([
     'at://did:plc:a/app.bsky.feed.post/3k',
     'at://did:plc:a/community.blacksky.feed.post/3k',
+    `${BLACKSKY_SPACE_URI}/did:plc:a/app.bsky.feed.post/3k`,
   ])('accepts %s', uri => {
     expect(isPeerModLabelableUri(uri)).toBe(true)
   })
@@ -47,6 +50,10 @@ describe(isPeerModLabelableUri, () => {
     'at://did:plc:a/app.bsky.feed.generator/3k',
     'at://did:plc:a/app.bsky.feed.repost/3k',
     'at:space/did:plc:c/community.blacksky.feed/main/did:plc:a/app.bsky.feed.post/3k',
+    `at:space/${BLACKSKY_COMMUNITY_DID}/community.blacksky.feed/other/did:plc:a/app.bsky.feed.post/3k`,
+    `${BLACKSKY_SPACE_URI}/did:plc:a/app.bsky.feed.like/3k`,
+    `${BLACKSKY_SPACE_URI}/did:plc:a/com.atproto.label.record/3k`,
+    BLACKSKY_SPACE_URI,
   ])('rejects %s', uri => {
     expect(isPeerModLabelableUri(uri)).toBe(false)
   })
