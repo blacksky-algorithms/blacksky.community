@@ -34,6 +34,7 @@ jest.mock('#/state/queries/post', () => ({
 }))
 jest.mock('#/state/queries/post-feed', () => ({RQKEY_ROOT: 'post-feed'}))
 
+import {BLACKSKY_LABELER} from '#/state/session/additional-moderation-authorities'
 import {
   useApplyLabelMutation,
   usePostBlackskyLabelsQuery,
@@ -238,5 +239,106 @@ describe('peer-mod label reconciliation', () => {
 
     expect(mockQueryLabels).toHaveBeenCalledTimes(2)
     expectRenderCachesInvalidated(invalidate, 1)
+  })
+})
+
+describe('peer-mod label reconciliation on a space post', () => {
+  const SPACE_URI =
+    'at:space/did:plc:community/community.blacksky.feed/blacksky/did:plc:author/app.bsky.feed.post/3kspace'
+
+  const communityPost = (labels: {val: string; src: string; neg?: boolean}[]) =>
+    Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          post: {
+            $type: 'community.blacksky.feed.defs#spacePostView',
+            uri: SPACE_URI,
+            cid: CID,
+            labels: labels.map(l => ({...l, uri: SPACE_URI, cts: ''})),
+          },
+        }),
+    })
+
+  const reads = () =>
+    mockCommunityXrpc.mock.calls.filter(
+      ([, method]) => method === 'community.blacksky.feed.getCommunityPost',
+    )
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+    jest.clearAllMocks()
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  it('reads Blacksky labels from the gated post view, never the public query', async () => {
+    const {wrapper} = setup()
+    mockCommunityXrpc.mockImplementation((_client, method) =>
+      method === 'community.blacksky.feed.getCommunityPost'
+        ? communityPost([
+            {val: 'porn', src: BLACKSKY_LABELER},
+            {val: 'spam', src: BLACKSKY_LABELER, neg: true},
+            {val: 'rude', src: 'did:plc:other'},
+          ])
+        : Promise.resolve({ok: true}),
+    )
+
+    const {result} = renderHook(() => usePostBlackskyLabelsQuery(SPACE_URI), {
+      wrapper,
+    })
+
+    await waitFor(() => expect(result.current.data).toEqual(['porn']))
+    expect(mockCommunityXrpc).toHaveBeenCalledWith(
+      mockClient,
+      'community.blacksky.feed.getCommunityPost',
+      expect.objectContaining({params: {uri: SPACE_URI}}),
+    )
+    expect(mockQueryLabels).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['apply', true],
+    ['remove', false],
+  ])('converges a %s through the gated post view', async (_n, applying) => {
+    const {invalidate, wrapper} = setup()
+    let synced = false
+    mockCommunityXrpc.mockImplementation((_client, method) => {
+      if (method !== 'community.blacksky.feed.getCommunityPost') {
+        return Promise.resolve({ok: true})
+      }
+      const present = synced === applying
+      synced = true
+      return communityPost(
+        present ? [{val: 'porn', src: BLACKSKY_LABELER}] : [],
+      )
+    })
+    const {result} = renderHook(
+      () => (applying ? useApplyLabelMutation() : useRemoveLabelMutation()),
+      {wrapper},
+    )
+
+    await act(async () => {
+      await result.current.mutateAsync({
+        subjectUri: SPACE_URI,
+        subjectCid: CID,
+        val: 'porn',
+      })
+    })
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(INTERVAL)
+    })
+
+    expect(reads()).toHaveLength(2)
+    expect(mockQueryLabels).not.toHaveBeenCalled()
+    expect(mockWarn).not.toHaveBeenCalled()
+    expect(
+      invalidatedKeys(invalidate).some(
+        k => JSON.stringify(k) === JSON.stringify(['post', SPACE_URI]),
+      ),
+    ).toBe(true)
   })
 })

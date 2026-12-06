@@ -7,6 +7,8 @@ import {
 } from '@tanstack/react-query'
 
 import {communityXrpc} from '#/lib/api/community'
+import {fetchCommunityPostView} from '#/lib/api/community-post'
+import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {timeout} from '#/lib/async/timeout'
 import {HOME_APPVIEW_PINNED_OPTS} from '#/lib/constants'
 import {logger} from '#/logger'
@@ -107,6 +109,13 @@ async function fetchBlackskyLabelVals(
   subjectUri: string,
   signal?: AbortSignal,
 ): Promise<string[]> {
+  // Public label queries must never carry a private space URI.
+  if (isSpaceRecordUri(subjectUri)) {
+    const post = await fetchCommunityPostView(client, subjectUri, signal)
+    return (post.labels ?? [])
+      .filter(l => l.src === BLACKSKY_LABELER && !l.neg)
+      .map(l => l.val)
+  }
   const res = await client.call(
     com.atproto.label.queryLabels,
     {uriPatterns: [subjectUri], sources: [BLACKSKY_LABELER]},

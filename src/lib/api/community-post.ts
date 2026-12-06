@@ -110,8 +110,12 @@ export class CommunityPostError extends Error {
 export async function fetchCommunityPostView(
   client: Client,
   uri: string,
+  signal?: AbortSignal,
 ): Promise<app.bsky.feed.defs.PostView> {
-  const res = await communityXrpc(client, GET_COMMUNITY_POST, {params: {uri}})
+  const res = await communityXrpc(client, GET_COMMUNITY_POST, {
+    params: {uri},
+    signal,
+  })
   if (!res.ok) {
     const body = (await res.json().catch(() => ({}))) as {
       message?: string

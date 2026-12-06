@@ -33,6 +33,7 @@ export async function communityXrpc(
     >
     body?: unknown
     serviceDid?: string
+    signal?: AbortSignal
   },
 ): Promise<Response> {
   const searchParams = new URLSearchParams()
@@ -60,6 +61,7 @@ export async function communityXrpc(
   const init: RequestInit = {
     method: opts?.body ? 'POST' : 'GET',
     headers,
+    signal: opts?.signal,
   }
   if (opts?.body) {
     headers['Content-Type'] = 'application/json'
