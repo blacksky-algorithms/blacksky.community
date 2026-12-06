@@ -16,7 +16,10 @@ const PEER_MOD_LABELABLE_COLLECTIONS = [
 ]
 
 export function isPeerModLabelableUri(uri: string): boolean {
-  return PEER_MOD_LABELABLE_COLLECTIONS.includes(new AtUri(uri).collection)
+  return (
+    !isSpaceRecordUri(uri) &&
+    PEER_MOD_LABELABLE_COLLECTIONS.includes(new AtUri(uri).collection)
+  )
 }
 
 /**

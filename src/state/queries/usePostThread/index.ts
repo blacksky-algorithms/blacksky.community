@@ -94,7 +94,7 @@ export function usePostThread({anchor}: {anchor?: string}) {
       // endpoint answers with the same item shape.
       const data = isSpaceRecordUri(anchor)
         ? ((await fetchCommunityThread(client, {
-            anchor: anchor!,
+            anchor,
             branchingFactor,
             below,
           })) as app.bsky.unspecced.getPostThreadV2.$OutputBody)

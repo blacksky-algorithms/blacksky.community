@@ -122,7 +122,7 @@
     "@atproto/oauth-client": "0.8.3",
     "@atproto/oauth-client-browser": "0.5.3",
     "@atproto/oauth-client-expo": "0.1.12",
-    "@atproto/syntax": "0.7.5",
+    "@atproto/syntax": "0.8.0",
     "@bitdrift/react-native": "^0.6.8",
     "@braintree/sanitize-url": "^6.0.2",
     "@bsky.app/alf": "^0.2.2",

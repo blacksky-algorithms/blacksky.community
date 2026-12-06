@@ -7,7 +7,7 @@ import {spaceCreateRecord} from '../space-write'
 
 jest.mock('../index', () => ({
   quotedSpace: jest.fn((uri?: string) =>
-    uri?.includes('/space/') ? uri.split('/did:plc:author/')[0] : null,
+    uri?.startsWith('at:space/') ? uri.split('/did:plc:author/')[0] : null,
   ),
   resolveEmbed: jest.fn(),
   resolveReply: jest.fn(),
@@ -24,8 +24,8 @@ jest.mock('../space-write', () => ({
   ),
 }))
 
-const SPACE = 'at://did:plc:space/space/community.blacksky.feed/private'
-const OTHER = 'at://did:plc:other/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:space/community.blacksky.feed/private'
+const OTHER = 'at:space/did:plc:other/community.blacksky.feed/private'
 const client = {} as Client
 const clients = {
   appviewClient: client,

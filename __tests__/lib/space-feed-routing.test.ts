@@ -1,11 +1,11 @@
 import {type Client} from '@atproto/lex'
 
 import {CustomFeedAPI} from '#/lib/api/feed/custom'
-import {com} from '#/lexicons'
 import {toPostView, toSpaceFeedPage} from '#/lib/api/space-views'
+import {com} from '#/lexicons'
 
 const FEED = 'at://did:plc:community/app.bsky.feed.generator/private'
-const SPACE = 'at://did:plc:community/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:community/community.blacksky.feed/private'
 const POST = `${SPACE}/did:plc:alice/app.bsky.feed.post/3kaaa`
 
 const config = {

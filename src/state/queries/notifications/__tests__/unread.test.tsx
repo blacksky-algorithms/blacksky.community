@@ -83,7 +83,7 @@ const page: FeedPage = {
 }
 
 const unreadNotification = {
-  uri: 'at://did:plc:tenant/space/community.blacksky.feed/private/did:plc:alice/app.bsky.feed.post/3kprivate',
+  uri: 'at:space/did:plc:tenant/community.blacksky.feed/private/did:plc:alice/app.bsky.feed.post/3kprivate',
   cid: 'bafyreiacsg6vsw7ppwbnowzsdgstulhrwftirtcnvkcbnfgvhwjrnzfmsu',
   author: {did: 'did:plc:alice', handle: 'alice.test'},
   reason: 'mention',

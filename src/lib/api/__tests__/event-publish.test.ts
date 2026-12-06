@@ -40,7 +40,7 @@ const COVER_BLOB = {
 }
 
 const queryClient = {invalidateQueries: jest.fn()} as unknown as QueryClient
-const SPACE = 'at://did:plc:community/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:community/community.blacksky.feed/private'
 
 const event: EventDraft = {
   step: 'done',

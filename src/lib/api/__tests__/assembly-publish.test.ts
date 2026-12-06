@@ -46,7 +46,7 @@ jest.mock('../resolve', () => ({imageToThumb: jest.fn()}))
 jest.mock('../space-post', () => ({postToSpace: jest.fn()}))
 jest.mock('../upload-blob', () => ({uploadBlob: jest.fn()}))
 
-const SPACE = 'at://did:plc:community/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:community/community.blacksky.feed/private'
 const FEED = 'at://did:plc:community/app.bsky.feed.generator/3m2feed'
 const PUBLIC_PARENT = 'at://did:plc:bob/app.bsky.feed.post/3kparent'
 const COMMUNITY_PARENT =

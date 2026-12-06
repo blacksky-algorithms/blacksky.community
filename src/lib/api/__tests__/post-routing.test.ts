@@ -35,7 +35,7 @@ jest.mock('../space-post', () => ({
   postToSpace: jest.fn(() => Promise.resolve({uris: ['at://space/post']})),
 }))
 
-const SPACE = 'at://did:plc:community/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:community/community.blacksky.feed/private'
 
 const feedConfig = (space?: string) => ({
   $type: 'community.blacksky.feed.config',
@@ -202,7 +202,7 @@ describe('quoting a space post from outside the space', () => {
 })
 
 describe('quotedSpace', () => {
-  const OTHER = 'at://did:plc:community/space/community.blacksky.feed/other'
+  const OTHER = 'at:space/did:plc:community/community.blacksky.feed/other'
 
   it('reads the space out of either form', () => {
     expect(quotedSpace(`${SPACE}/did:plc:bob/app.bsky.feed.post/3kabc`)).toBe(

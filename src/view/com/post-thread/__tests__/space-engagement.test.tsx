@@ -44,7 +44,7 @@ import {PostLikedBy} from '../PostLikedBy'
 import {PostQuotes} from '../PostQuotes'
 
 const SPACE_POST =
-  'at://did:plc:space/space/community.blacksky.feed/test/did:plc:alice/app.bsky.feed.post/3kspace'
+  'at:space/did:plc:space/community.blacksky.feed/test/did:plc:alice/app.bsky.feed.post/3kspace'
 
 function wrapper({children}: {children: ReactNode}) {
   const queryClient = new QueryClient({

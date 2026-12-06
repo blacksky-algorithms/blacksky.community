@@ -14,7 +14,7 @@ jest.mock('#/lib/api/community-post', () => ({
   fetchCommunityPostView: jest.fn(),
 }))
 
-const SPACE = 'at://did:plc:tenant/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:tenant/community.blacksky.feed/private'
 const PUBLIC = 'at://did:plc:alice/app.bsky.feed.post/3kpub'
 const PRIVATE = `${SPACE}/did:plc:alice/app.bsky.feed.post/3kprivate`
 const COMMUNITY = 'at://did:plc:alice/community.blacksky.feed.post/3kcomm'

@@ -49,7 +49,7 @@ const spaceTarget = {
     $type: 'community.blacksky.feed.config' as const,
     contentType: 'communityRecord' as const,
     visibility: 'gated' as const,
-    space: 'at://did:plc:test/space/community.blacksky.feed/private',
+    space: 'at:space/did:plc:test/community.blacksky.feed/private',
     group: 'members',
     createdAt: '2026-08-30T00:00:00.000Z',
   },
@@ -73,7 +73,7 @@ const publicRecordTarget = {
   },
 }
 
-const SPACE = 'at://did:plc:test/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:test/community.blacksky.feed/private'
 const SPACE_POST = `${SPACE}/did:plc:author/app.bsky.feed.post/3kabc`
 const COMMUNITY_POST = 'at://did:plc:author/community.blacksky.feed.post/3kabc'
 const PUBLIC_POST = 'at://did:plc:author/app.bsky.feed.post/3kabc'

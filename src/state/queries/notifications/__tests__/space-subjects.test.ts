@@ -11,7 +11,7 @@ import {app} from '#/lexicons'
 import {type FeedNotification} from '../types'
 import {fetchSubjects} from '../util'
 
-const SPACE = 'at://did:plc:space/space/community.blacksky.feed/test'
+const SPACE = 'at:space/did:plc:space/community.blacksky.feed/test'
 
 const subject = (rkey: string): FeedNotification => {
   const uri = `${SPACE}/did:plc:alice/app.bsky.feed.post/${rkey}`

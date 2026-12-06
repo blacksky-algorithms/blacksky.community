@@ -17,7 +17,7 @@ import {
   SpaceUnsupportedError,
 } from '#/lib/api/space-write'
 
-const SPACE = 'at://did:plc:tenant/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:tenant/community.blacksky.feed/private'
 const SUBJECT = {
   uri: `${SPACE}/did:plc:alice/app.bsky.feed.post/3kabc`,
   cid: 'bafyreisubject',

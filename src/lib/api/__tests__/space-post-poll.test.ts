@@ -16,7 +16,7 @@ jest.mock('../space-write', () => ({
   spaceCreateRecord: jest.fn(),
 }))
 
-const SPACE = 'at://did:plc:community/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:community/community.blacksky.feed/private'
 
 const draft = (embed: Record<string, unknown>) => ({
   richtext: {text: 'hi', facets: []},

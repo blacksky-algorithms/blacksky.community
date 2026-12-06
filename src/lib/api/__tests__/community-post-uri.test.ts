@@ -1,6 +1,6 @@
 import {isCommunityPostUri} from '../community-post'
 
-const SPACE = 'at://did:plc:community/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:community/community.blacksky.feed/private'
 
 describe(isCommunityPostUri, () => {
   it.each([

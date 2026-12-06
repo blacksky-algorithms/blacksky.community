@@ -1,9 +1,9 @@
 import {AtUri} from '@atproto/syntax'
 
 import {
+  isSpaceRecordUri,
   parseSpaceUri,
   spaceRecordAuthor,
-  spaceRecordUri,
 } from '#/lib/api/space-uri'
 import {POST_COLLECTION} from '#/lib/api/space-write'
 
@@ -43,10 +43,10 @@ export function spacePostUriFromRoute(
   rkey: string,
   collection: string = POST_COLLECTION,
 ): string | null {
-  if (!space) return null
   const ref = parseSpaceUri(space)
-  if (!ref || !author.startsWith('did:')) return null
-  return spaceRecordUri({...ref, authorDid: author, collection, rkey})
+  if (!ref) return null
+  const uri = `${ref.toString()}/${author}/${collection}/${rkey}`
+  return isSpaceRecordUri(uri) ? uri : null
 }
 
 /** Read the author from either an ordinary post URI or a space record URI. */

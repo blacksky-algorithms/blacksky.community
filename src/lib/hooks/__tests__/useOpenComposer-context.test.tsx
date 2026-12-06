@@ -34,7 +34,7 @@ const PRIVATE_TARGET = {
     $type: 'community.blacksky.feed.config',
     contentType: 'communityRecord',
     visibility: 'gated',
-    space: 'at://did:plc:test/space/community.blacksky.feed/private',
+    space: 'at:space/did:plc:test/community.blacksky.feed/private',
     group: 'members',
     createdAt: '2026-08-29T00:00:00.000Z',
   },

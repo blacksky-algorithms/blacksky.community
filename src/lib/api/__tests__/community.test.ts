@@ -15,7 +15,7 @@ import {
   getSpacePostQuotes,
 } from '../community'
 
-const SPACE = 'at://did:plc:space/space/community.blacksky.feed/test'
+const SPACE = 'at:space/did:plc:space/community.blacksky.feed/test'
 const SPACE_POST = `${SPACE}/did:plc:alice/app.bsky.feed.post/3kpost`
 
 describe('communityXrpc', () => {

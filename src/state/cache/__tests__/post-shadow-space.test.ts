@@ -24,7 +24,7 @@ import {RQKEY_ROOT as POST_FEED_QUERY_KEY_ROOT} from '#/state/queries/post-feed'
 const PUBLIC_POST = 'at://did:plc:alice/app.bsky.feed.post/3kpublic'
 const LEGACY_POST = 'at://did:plc:alice/community.blacksky.feed.post/3klegacy'
 const SPACE_POST =
-  'at://did:plc:space/space/community.blacksky.feed/test/did:plc:alice/app.bsky.feed.post/3kspace'
+  'at:space/did:plc:space/community.blacksky.feed/test/did:plc:alice/app.bsky.feed.post/3kspace'
 
 function post(uri: string): app.bsky.feed.defs.PostView {
   return {

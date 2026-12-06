@@ -2,7 +2,7 @@ import {type Client} from '@atproto/lex'
 import {AtUri} from '@atproto/syntax'
 
 import {getServiceAuthToken} from '#/lib/api/service-auth'
-import {isSpaceUri} from '#/lib/api/space-uri'
+import {parseSpaceUri} from '#/lib/api/space-uri'
 import {isRecordNotFoundError} from '#/lib/xrpc-error'
 import {com} from '#/lexicons'
 
@@ -52,7 +52,7 @@ export type CommunityFeedConfig = {
 export function isSpaceBackedFeed(
   config: CommunityFeedConfig | null | undefined,
 ): config is CommunityFeedConfig & {space: string} {
-  return !!config?.space && isSpaceUri(config.space)
+  return !!parseSpaceUri(config?.space)
 }
 
 export type CommunityFeedTarget = {

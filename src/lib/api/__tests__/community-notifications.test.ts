@@ -13,7 +13,7 @@ import {
   listNotifications,
 } from '../community-notifications'
 
-const SPACE = 'at://did:plc:tenant/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:tenant/community.blacksky.feed/private'
 const PRIVATE_URI = `${SPACE}/did:plc:alice/app.bsky.feed.post/3kprivate`
 const PUBLIC_URI = 'at://did:plc:alice/app.bsky.feed.post/3kpublic'
 const CID = 'bafyreiacsg6vsw7ppwbnowzsdgstulhrwftirtcnvkcbnfgvhwjrnzfmsu'

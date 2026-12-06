@@ -10,7 +10,7 @@ jest.mock('#/state/queries/profile', () => ({precacheProfile: jest.fn()}))
 
 import {fetchPage} from '../util'
 
-const SPACE = 'at://did:plc:tenant/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:tenant/community.blacksky.feed/private'
 const PRIVATE_URI = `${SPACE}/did:plc:alice/app.bsky.feed.post/3kprivate`
 
 describe(fetchPage, () => {

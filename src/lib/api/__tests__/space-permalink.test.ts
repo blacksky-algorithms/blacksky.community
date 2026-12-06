@@ -6,7 +6,7 @@ import {
   spacePostUriFromRoute,
 } from '../space-permalink'
 
-const SPACE = 'at://did:plc:community/space/community.blacksky.feed/private'
+const SPACE = 'at:space/did:plc:community/community.blacksky.feed/private'
 const AUTHOR = {did: 'did:plc:alice', handle: 'alice.test'}
 const SPACE_POST = `${SPACE}/did:plc:alice/app.bsky.feed.post/3kabc`
 
@@ -48,7 +48,12 @@ describe('space permalinks', () => {
     ['no space', undefined, 'did:plc:alice'],
     [
       'a malformed space',
-      'at://did:plc:community/space/onlythree',
+      'at:space/did:plc:community/onlythree',
+      'did:plc:alice',
+    ],
+    [
+      'the legacy space form',
+      'at://did:plc:community/space/community.blacksky.feed/private',
       'did:plc:alice',
     ],
     // A handle cannot stand in for the author: the URI form admits only DIDs,

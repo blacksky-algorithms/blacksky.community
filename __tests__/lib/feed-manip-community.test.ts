@@ -1,5 +1,5 @@
-import {type app} from '#/lexicons'
 import {FeedTuner, FeedViewPostsSlice} from '#/lib/api/feed-manip'
+import {type app} from '#/lexicons'
 
 // The repo-wide manual mock stubs CID.parse away, which makes every
 // cid-format validation fail; these tests exercise real record validation.
@@ -16,7 +16,7 @@ const MEMBER_DID = 'did:plc:member'
 const COLLECTION = 'community.blacksky.feed.post'
 const CID = 'bafyreihhl5mpvjkrhnnagen2fomozzhnhhdq2jr6cego2nzbvmwewv5rd4'
 const SPACE_URI =
-  'at://did:plc:community/space/community.blacksky.feed/aabbcc/did:plc:member/app.bsky.feed.post/root'
+  'at:space/did:plc:community/community.blacksky.feed/aabbcc/did:plc:member/app.bsky.feed.post/root'
 
 function author(
   did: string,
@@ -77,7 +77,7 @@ describe('FeedTuner with merged community posts', () => {
   it('keeps a space quote whose embedded record uses a space URI', () => {
     const post = communityPost({rkey: 'quote'})
     post.uri =
-      'at://did:plc:community/space/community.blacksky.feed/aabbcc/did:plc:member/app.bsky.feed.post/quote'
+      'at:space/did:plc:community/community.blacksky.feed/aabbcc/did:plc:member/app.bsky.feed.post/quote'
     post.record = {
       $type: 'app.bsky.feed.post',
       text: 'quoted',
