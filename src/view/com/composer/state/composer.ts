@@ -36,6 +36,7 @@ import {
   type LinkFacetMatch,
   suggestLinkCardUri,
 } from '#/view/com/composer/text-input/text-input-util'
+import {Features, features} from '#/analytics/features'
 import {
   createEventDraft,
   type EventDraft,
@@ -253,10 +254,19 @@ export type ComposerAction =
       draftId: string
     }
 
-function hasSpaceVideoTarget(thread: ThreadDraft): boolean {
+export function spaceTargetOf(thread: ThreadDraft): string | undefined {
+  const config = thread.communityFeed?.config
   return (
-    !!thread.communitySpaceUri ||
-    isSpaceBackedFeed(thread.communityFeed?.config)
+    thread.communitySpaceUri ??
+    (isSpaceBackedFeed(config) ? config.space : undefined)
+  )
+}
+
+/** Whether a video attached now must be uploaded private. */
+export function hasSpaceVideoTarget(thread: ThreadDraft): boolean {
+  return (
+    !!spaceTargetOf(thread) ||
+    (thread.blackskyOnly && features.isOn(Features.BlackskyOnlyMigration))
   )
 }
 

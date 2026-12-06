@@ -12,6 +12,7 @@ import {
 import {
   deleteBlackskySpacePostRow,
   deleteLegacyBlackskyOnlyPost,
+  isBlackskySpaceRecordUri,
   LEGACY_POST_COLLECTION,
 } from '#/lib/api/blacksky-only'
 import {fetchCommunityPostView} from '#/lib/api/community-post'
@@ -20,6 +21,7 @@ import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {
   spaceDeleteIfSpace,
   spaceLikeIfSpace,
+  spaceRepostIfSpace,
   spaceUnlikeIfSpace,
 } from '#/lib/api/space-write'
 import {useToggleMutationQueue} from '#/lib/hooks/useToggleMutationQueue'
@@ -358,7 +360,7 @@ function usePostRepostMutation(
     {uri: string; cid: string; via?: {uri: string; cid: string}} // the post's uri and cid, and the repost uri/cid if present
   >({
     mutationFn: ({uri, cid, via}) => {
-      if (isSpaceRecordUri(uri)) {
+      if (isSpaceRecordUri(uri) && !isBlackskySpaceRecordUri(uri)) {
         throw new Error('A post in a private space cannot be reposted')
       }
       ax.metric('post:repost', {
@@ -367,11 +369,18 @@ function usePostRepostMutation(
         logContext,
         feedDescriptor,
       })
-      return pdsClient.call(repost, {
-        uri: uri as AtUriString,
-        cid: cid,
-        via: via ? {uri: via.uri as AtUriString, cid: via.cid} : undefined,
-      })
+      // Like likes: a public repost naming a space URI would announce the
+      // private post.
+      return (
+        (spaceRepostIfSpace(pdsClient, uri, cid) as Promise<{
+          uri: AtUriString
+        }> | null) ??
+        pdsClient.call(repost, {
+          uri: uri as AtUriString,
+          cid: cid,
+          via: via ? {uri: via.uri as AtUriString, cid: via.cid} : undefined,
+        })
+      )
     },
   })
 }
@@ -391,7 +400,10 @@ function usePostUnrepostMutation(
         logContext,
         feedDescriptor,
       })
-      return pdsClient.call(deleteRepost, repostUri as AtUriString)
+      return (
+        spaceDeleteIfSpace(pdsClient, repostUri) ??
+        pdsClient.call(deleteRepost, repostUri as AtUriString)
+      )
     },
   })
 }

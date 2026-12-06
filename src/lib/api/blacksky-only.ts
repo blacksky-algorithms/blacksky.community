@@ -23,6 +23,9 @@ export const BLACKSKY_SPACE_URI = spaceUriOf({
 
 export const LEGACY_POST_COLLECTION = 'community.blacksky.feed.post'
 
+export const isBlackskySpaceRecordUri = (uri: unknown): boolean =>
+  spaceOfRecordUri(uri) === BLACKSKY_SPACE_URI
+
 type ScopedAccount = Pick<SessionAccount, 'isOauthSession' | 'oauthScope'>
 
 // Single-valued params follow the oauth-scopes grammar: a repeated one makes
@@ -128,7 +131,7 @@ export async function deleteBlackskySpacePostRow(
   pdsClient: Client,
   uri: string,
 ) {
-  if (spaceOfRecordUri(uri) !== BLACKSKY_SPACE_URI) return
+  if (!isBlackskySpaceRecordUri(uri)) return
   await deleteAppviewPost(pdsClient, uri)
 }
 

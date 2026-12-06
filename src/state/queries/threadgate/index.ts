@@ -2,7 +2,12 @@ import {type Client} from '@atproto/lex'
 import {AtUri, type HandleString} from '@atproto/syntax'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 
-import {isSpaceRecordUri} from '#/lib/api/space-uri'
+import {
+  parseSpaceRecordUri,
+  spaceOfRecordUri,
+  spaceUriOf,
+} from '#/lib/api/space-uri'
+import {spaceGetRecordValue, spacePutRecord} from '#/lib/api/space-write'
 import {networkRetry, retry} from '#/lib/async/retry'
 import {isRecordNotFoundError} from '#/lib/xrpc-error'
 import {STALE} from '#/state/queries'
@@ -27,6 +32,8 @@ export * from '#/state/queries/threadgate/util'
  * Must match the threadgate lexicon record definition.
  */
 export const MAX_HIDDEN_REPLIES = 300
+
+const THREADGATE_COLLECTION = 'app.bsky.feed.threadgate'
 
 export const threadgateRecordQueryKeyRoot = 'threadgate-record'
 export const createThreadgateRecordQueryKey = (uri: string) => [
@@ -90,6 +97,19 @@ export async function getThreadgateRecord({
   pdsClient: Client
   postUri: string
 }): Promise<app.bsky.feed.threadgate.Main | null> {
+  const ref = parseSpaceRecordUri(postUri)
+  if (ref) {
+    const value = await spaceGetRecordValue(
+      pdsClient,
+      spaceUriOf(ref),
+      ref.authorDid,
+      THREADGATE_COLLECTION,
+      ref.rkey,
+    )
+    return bsky.matches(app.bsky.feed.threadgate, value, {strict: false})
+      ? value
+      : null
+  }
   const urip = new AtUri(postUri)
 
   if (!urip.host.startsWith('did:')) {
@@ -156,20 +176,33 @@ export async function writeThreadgateRecord({
   postUri: string
   threadgate: app.bsky.feed.threadgate.Main
 }) {
-  // A threadgate is public, so a space URI in it would publish that the
-  // private post exists.
-  if (
-    isSpaceRecordUri(postUri) ||
-    threadgate.hiddenReplies?.some(isSpaceRecordUri)
-  ) {
-    throw new Error('A threadgate cannot reference a post in a private space')
+  // A gate lives where its post does: a public one naming a space post would
+  // publish that it exists, and one in a space must not name another space's.
+  const space = spaceOfRecordUri(postUri)
+  if (threadgate.hiddenReplies?.some(uri => spaceOfRecordUri(uri) !== space)) {
+    throw new Error(
+      'A threadgate cannot mix posts from a private space with posts outside it',
+    )
   }
-  const postUrip = new AtUri(postUri)
   const record = createThreadgateRecord({
     post: postUri,
     allow: threadgate.allow, // can/should be undefined!
     hiddenReplies: threadgate.hiddenReplies || [],
   })
+  const ref = parseSpaceRecordUri(postUri)
+  if (ref) {
+    await networkRetry(2, () =>
+      spacePutRecord(
+        pdsClient,
+        spaceUriOf(ref),
+        THREADGATE_COLLECTION,
+        ref.rkey,
+        record,
+      ),
+    )
+    return
+  }
+  const postUrip = new AtUri(postUri)
 
   await networkRetry(2, () =>
     pdsClient.call(com.atproto.repo.putRecord, {

@@ -11,9 +11,10 @@ import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
+import {isBlackskySpaceRecordUri} from '#/lib/api/blacksky-only'
 import {isPeerModLabelableUri} from '#/lib/api/community-post'
 import {postUriAuthor} from '#/lib/api/space-permalink'
-import {isSpaceRecordUri} from '#/lib/api/space-uri'
+import {isSpaceRecordUri, spaceOfRecordUri} from '#/lib/api/space-uri'
 import {useBrand} from '#/lib/community'
 import {getCurrentRoute} from '#/lib/routes/helpers'
 import {makeProfileLink, postPermalink} from '#/lib/routes/links'
@@ -196,6 +197,12 @@ let PostMenuItems = ({
   // exists, and who wrote it.
   const isSpacePost = isSpaceRecordUri(postUri)
   const canPin = !isSpacePost
+  // Gates are stored beside their post and only the Blacksky space declares
+  // the gate collections. A gate names posts from its own space, or if public,
+  // only public posts.
+  const canGate = !isSpacePost || isBlackskySpaceRecordUri(postUri)
+  const sharesGatePlace = (uri: string) =>
+    spaceOfRecordUri(uri) === spaceOfRecordUri(postUri)
 
   const {mutateAsync: toggleQuoteDetachment, isPending: isDetachPending} =
     useToggleQuoteDetachmentMutation()
@@ -384,11 +391,18 @@ let PostMenuItems = ({
     }
   }
 
-  // Gate records are public, so they must never name a space post.
   const canHideReplyForEveryone =
-    !isSpacePost && !isAuthor && isRootPostAuthor && !isPostHidden && isReply
+    canGate &&
+    sharesGatePlace(rootUri) &&
+    !isAuthor &&
+    isRootPostAuthor &&
+    !isPostHidden &&
+    isReply
   const canDetachQuote =
-    !isSpacePost && quoteEmbed && quoteEmbed.isOwnedByViewer
+    canGate &&
+    quoteEmbed &&
+    sharesGatePlace(quoteEmbed.uri) &&
+    quoteEmbed.isOwnedByViewer
 
   const onToggleReplyVisibility = async () => {
     // TODO no threadgate?
@@ -778,7 +792,7 @@ let PostMenuItems = ({
 
               {isAuthor && (
                 <>
-                  {!isSpacePost && (
+                  {canGate && (
                     <Menu.Item
                       testID="postDropdownEditPostInteractions"
                       label={l`Edit interaction settings`}

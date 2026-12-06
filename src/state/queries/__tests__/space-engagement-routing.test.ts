@@ -9,6 +9,7 @@ jest.mock('#/state/session', () => ({useAppviewClient: jest.fn()}))
 
 import {type Client} from '@atproto/lex'
 
+import {HOME_APPVIEW_PINNED_OPTS} from '#/lib/constants'
 import {app} from '#/lexicons'
 import {fetchLikedByPage} from '../post-liked-by'
 import {fetchPostQuotesPage} from '../post-quotes'
@@ -95,12 +96,21 @@ describe('post engagement routing', () => {
     })
   })
 
-  it('never calls the standard repost endpoint for a space URI', async () => {
-    const {client, getRepostedBy} = mockClient()
+  it.each([
+    [SPACE_POST, HOME_APPVIEW_PINNED_OPTS],
+    [PUBLIC_POST, undefined],
+  ])(
+    'asks who reposted %s, pinning space posts to the home appview',
+    async (uri, opts) => {
+      const call = jest.fn().mockResolvedValue({uri, repostedBy: []})
 
-    await expect(fetchRepostedByPage(client, SPACE_POST)).rejects.toThrow(
-      'Reposts are not supported for private space posts',
-    )
-    expect(getRepostedBy).not.toHaveBeenCalled()
-  })
+      await fetchRepostedByPage({call} as unknown as Client, uri)
+
+      expect(call).toHaveBeenCalledWith(
+        app.bsky.feed.getRepostedBy,
+        {uri, limit: 30, cursor: undefined},
+        opts,
+      )
+    },
+  )
 })

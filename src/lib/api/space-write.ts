@@ -22,11 +22,13 @@ import {parseSpaceRecordUri, spaceUriOf} from '#/lib/api/space-uri'
 export const SPACE_CREATE_RECORD = 'com.atproto.space.createRecord'
 export const SPACE_DELETE_RECORD = 'com.atproto.space.deleteRecord'
 export const SPACE_GET_RECORD = 'com.atproto.space.getRecord'
+export const SPACE_PUT_RECORD = 'com.atproto.space.putRecord'
 const SPACE_APPLY_WRITES = 'com.atproto.space.applyWrites'
 const SPACE_LIST_RECORDS = 'com.atproto.space.listRecords'
 
 export const POST_COLLECTION = 'app.bsky.feed.post'
 export const LIKE_COLLECTION = 'app.bsky.feed.like'
+export const REPOST_COLLECTION = 'app.bsky.feed.repost'
 
 const LOCAL_SPACE_XRPC_ORIGIN =
   __DEV__ &&
@@ -167,6 +169,52 @@ export async function spaceCreateRecord(
   return {uri: data.uri, cid: data.cid}
 }
 
+/** Create or replace one of the caller's records in `space`. */
+export async function spacePutRecord(
+  client: Client,
+  space: string,
+  collection: string,
+  rkey: string,
+  record: Record<string, unknown>,
+): Promise<SpaceWriteResult> {
+  const repo = authenticatedRepo(client)
+  const response = await spaceXrpc(client, SPACE_PUT_RECORD, {
+    space,
+    repo,
+    collection,
+    rkey,
+    record,
+  })
+  if (!response.ok) return failure(response, await errorBody(response))
+  const data = (await response.json()) as Partial<SpaceWriteResult>
+  if (!data.uri || !data.cid) {
+    throw new Error('Space host returned no record reference')
+  }
+  return {uri: data.uri, cid: data.cid}
+}
+
+/** The value of a record in `space`, or null if absent. */
+export async function spaceGetRecordValue(
+  client: Client,
+  space: string,
+  repo: string,
+  collection: string,
+  rkey: string,
+): Promise<unknown> {
+  const response = await spaceQuery(client, SPACE_GET_RECORD, {
+    space,
+    repo,
+    collection,
+    rkey,
+  })
+  if (response.ok) {
+    return ((await response.json()) as {value?: unknown}).value ?? null
+  }
+  const body = await errorBody(response)
+  if (body.error === 'RecordNotFound') return null
+  return failure(response, body)
+}
+
 /** Delete one of the caller's own records from `space`. */
 export async function spaceDeleteRecord(
   client: Client,
@@ -276,7 +324,7 @@ export async function spaceUnlike(
 }
 
 /*
- * The three interactions below answer `null` for anything that is not a space
+ * The interactions below answer `null` for anything that is not a space
  * record, so a caller reads as `spaceX(...) ?? publicX(...)`. The routing lives
  * here rather than in the mutation hooks so it can be tested without them.
  */
@@ -289,6 +337,25 @@ export function spaceLikeIfSpace(
 ): Promise<SpaceWriteResult> | null {
   const ref = parseSpaceRecordUri(uri)
   return ref ? spaceLike(client, spaceUriOf(ref), {uri, cid}) : null
+}
+
+/**
+ * Repost `uri` in its own space, or null if it is not a space record. Undoing
+ * it is `spaceDeleteIfSpace` on the repost's URI.
+ */
+export function spaceRepostIfSpace(
+  client: Client,
+  uri: string,
+  cid: string,
+): Promise<SpaceWriteResult> | null {
+  const ref = parseSpaceRecordUri(uri)
+  return ref
+    ? spaceCreateRecord(client, spaceUriOf(ref), REPOST_COLLECTION, {
+        $type: REPOST_COLLECTION,
+        subject: {uri, cid},
+        createdAt: new Date().toISOString(),
+      })
+    : null
 }
 
 /** Undo a like held in a space, or null if `likeUri` is not a space record. */

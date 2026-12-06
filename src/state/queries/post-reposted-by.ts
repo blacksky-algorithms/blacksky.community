@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query'
 
 import {isSpaceRecordUri} from '#/lib/api/space-uri'
+import {HOME_APPVIEW_PINNED_OPTS} from '#/lib/constants'
 import {useAppviewClient} from '#/state/session'
 import {app} from '#/lexicons'
 
@@ -23,14 +24,12 @@ export async function fetchRepostedByPage(
   resolvedUri: string,
   cursor?: string,
 ): Promise<app.bsky.feed.getRepostedBy.$OutputBody> {
-  if (isSpaceRecordUri(resolvedUri)) {
-    throw new Error('Reposts are not supported for private space posts')
-  }
-  return await client.call(app.bsky.feed.getRepostedBy, {
-    uri: resolvedUri as AtUriString,
-    limit: PAGE_SIZE,
-    cursor,
-  })
+  // A space URI must never reach the fallback appview.
+  return await client.call(
+    app.bsky.feed.getRepostedBy,
+    {uri: resolvedUri as AtUriString, limit: PAGE_SIZE, cursor},
+    isSpaceRecordUri(resolvedUri) ? HOME_APPVIEW_PINNED_OPTS : undefined,
+  )
 }
 
 export function usePostRepostedByQuery(resolvedUri: string | undefined) {
@@ -48,7 +47,7 @@ export function usePostRepostedByQuery(resolvedUri: string | undefined) {
     },
     initialPageParam: undefined,
     getNextPageParam: lastPage => lastPage.cursor,
-    enabled: !!resolvedUri && !isSpaceRecordUri(resolvedUri),
+    enabled: !!resolvedUri,
   })
 }
 

@@ -4,6 +4,7 @@ import {type RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 
+import {isBlackskySpaceRecordUri} from '#/lib/api/blacksky-only'
 import {
   getCommunitySpaceUri,
   isCommunityPostUri,
@@ -267,7 +268,9 @@ let PostControls = ({
             onQuote={onQuote}
             big={big}
             embeddingDisabled={Boolean(post.viewer?.embeddingDisabled)}
-            repostDisabled={isSpaceRecordUri(post.uri)}
+            repostDisabled={
+              isSpaceRecordUri(post.uri) && !isBlackskySpaceRecordUri(post.uri)
+            }
           />
         </View>
         <View style={[a.flex_1, a.align_start]}>

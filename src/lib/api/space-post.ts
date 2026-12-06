@@ -1,4 +1,9 @@
-import {ensureValidRecordKey} from '@atproto/syntax'
+import {type Client} from '@atproto/lex'
+import {
+  type AtUriString,
+  ensureValidRecordKey,
+  toDatetimeString,
+} from '@atproto/syntax'
 import {t} from '@lingui/core/macro'
 import {type QueryClient} from '@tanstack/react-query'
 
@@ -14,6 +19,13 @@ import {
   resolveRT,
 } from '#/lib/api/index'
 import {POST_COLLECTION, spaceCreateRecord} from '#/lib/api/space-write'
+import {writePostgateRecord} from '#/state/queries/postgate'
+import {
+  createThreadgateRecord,
+  threadgateAllowUISettingToAllowRecordValue,
+  writeThreadgateRecord,
+} from '#/state/queries/threadgate'
+import {type ThreadDraft} from '#/view/com/composer/state/composer'
 
 /**
  * Post a thread into a permissioned space.
@@ -128,6 +140,9 @@ export async function postToSpace(
     )
 
     uris.push(written.uri)
+    if (space === BLACKSKY_SPACE_URI) {
+      await writeSpaceGates(opts.pdsClient, thread, written.uri, index === 0)
+    }
     root ??= written
     parent = written
   }
@@ -135,14 +150,37 @@ export async function postToSpace(
   return {uris}
 }
 
-/**
- * Threadgates and postgates are not written into a space.
- *
- * The public gate records address posts by at-uri and are enforced where
- * public content is hydrated, neither of which applies here. The composer
- * hides the controls; this exists so a caller that still holds gate state
- * knows it is intentionally dropped rather than silently lost.
- */
-export function spacePostsIgnoreGates(): true {
-  return true
+// Only the Blacksky space declares the gate collections; other spaces' posts
+// are written without the composer's gates, which it hides for them.
+async function writeSpaceGates(
+  pdsClient: Client,
+  thread: ThreadDraft,
+  postUri: string,
+  isFirst: boolean,
+) {
+  if (isFirst && thread.threadgate.some(tg => tg.type !== 'everybody')) {
+    await writeThreadgateRecord({
+      pdsClient,
+      postUri,
+      threadgate: createThreadgateRecord({
+        post: postUri,
+        allow: threadgateAllowUISettingToAllowRecordValue(thread.threadgate),
+      }),
+    })
+  }
+  if (
+    thread.postgate.embeddingRules?.length ||
+    thread.postgate.detachedEmbeddingUris?.length
+  ) {
+    await writePostgateRecord({
+      pdsClient,
+      postUri,
+      postgate: {
+        ...thread.postgate,
+        $type: 'app.bsky.feed.postgate',
+        createdAt: toDatetimeString(new Date()),
+        post: postUri as AtUriString,
+      },
+    })
+  }
 }

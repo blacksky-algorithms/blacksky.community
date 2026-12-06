@@ -3,7 +3,12 @@ import {type Client} from '@atproto/lex'
 import {AtUri, type AtUriString, type HandleString} from '@atproto/syntax'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 
-import {isSpaceRecordUri} from '#/lib/api/space-uri'
+import {
+  parseSpaceRecordUri,
+  spaceOfRecordUri,
+  spaceUriOf,
+} from '#/lib/api/space-uri'
+import {spaceGetRecordValue, spacePutRecord} from '#/lib/api/space-write'
 import {networkRetry, retry} from '#/lib/async/retry'
 import {isRecordNotFoundError} from '#/lib/xrpc-error'
 import {logger} from '#/logger'
@@ -27,6 +32,19 @@ export async function getPostgateRecord({
   pdsClient: Client
   postUri: string
 }): Promise<app.bsky.feed.postgate.Main | undefined> {
+  const ref = parseSpaceRecordUri(postUri)
+  if (ref) {
+    const value = await spaceGetRecordValue(
+      pdsClient,
+      spaceUriOf(ref),
+      ref.authorDid,
+      POSTGATE_COLLECTION,
+      ref.rkey,
+    )
+    return bsky.matches(app.bsky.feed.postgate, value, {strict: false})
+      ? value
+      : undefined
+  }
   const urip = new AtUri(postUri)
 
   if (!urip.host.startsWith('did:')) {
@@ -93,14 +111,30 @@ export async function writePostgateRecord({
   postUri: string
   postgate: app.bsky.feed.postgate.Main
 }) {
-  // A postgate is public, so a space URI in it would publish that the private
-  // post exists.
+  // A gate lives where its post does: a public one naming a space post would
+  // publish that it exists, and one in a space must not name another space's.
+  const space = spaceOfRecordUri(postUri)
   if (
-    isSpaceRecordUri(postUri) ||
-    isSpaceRecordUri(postgate.post) ||
-    postgate.detachedEmbeddingUris?.some(isSpaceRecordUri)
+    [postgate.post, ...(postgate.detachedEmbeddingUris ?? [])].some(
+      uri => spaceOfRecordUri(uri) !== space,
+    )
   ) {
-    throw new Error('A postgate cannot reference a post in a private space')
+    throw new Error(
+      'A postgate cannot mix posts from a private space with posts outside it',
+    )
+  }
+  const ref = parseSpaceRecordUri(postUri)
+  if (ref) {
+    await networkRetry(2, () =>
+      spacePutRecord(
+        pdsClient,
+        spaceUriOf(ref),
+        POSTGATE_COLLECTION,
+        ref.rkey,
+        postgate,
+      ),
+    )
+    return
   }
   const postUrip = new AtUri(postUri)
 

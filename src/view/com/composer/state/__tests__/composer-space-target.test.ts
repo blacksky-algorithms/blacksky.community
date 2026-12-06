@@ -1,3 +1,9 @@
+const mockIsOn = jest.fn((_feature: string) => false)
+
+jest.mock('#/analytics/features', () => ({
+  Features: {BlackskyOnlyMigration: 'blacksky_only_migration'},
+  features: {isOn: (feature: string) => mockIsOn(feature)},
+}))
 jest.mock('#/lib/api/community-feed', () => ({
   isSpaceBackedFeed: (config: {space?: string} | undefined) => !!config?.space,
 }))
@@ -17,7 +23,11 @@ jest.mock('#/view/com/composer/text-input/text-input-util', () => ({
   shortenLinks: jest.fn(value => value),
 }))
 
-import {composerReducer, type ComposerState} from '../composer'
+import {
+  composerReducer,
+  type ComposerState,
+  hasSpaceVideoTarget,
+} from '../composer'
 
 const privateTarget = {
   feed: 'at://did:plc:test/app.bsky.feed.generator/private',
@@ -154,5 +164,38 @@ describe('composer target changes', () => {
         }
       ).video.abortController.signal.aborted,
     ).toBe(true)
+  })
+
+  describe('once Blacksky Only posts go into the space', () => {
+    beforeEach(() => mockIsOn.mockReturnValue(true))
+    afterEach(() => mockIsOn.mockReturnValue(false))
+
+    it('uploads a Blacksky Only video as private', () => {
+      const state = stateWithVideo()
+      expect(hasSpaceVideoTarget(state.thread)).toBe(false)
+      state.thread.blackskyOnly = true
+      expect(hasSpaceVideoTarget(state.thread)).toBe(true)
+    })
+
+    it.each([false, true])(
+      'clears and aborts a pending video when toggling Blacksky Only from %s',
+      blackskyOnly => {
+        const state = stateWithVideo()
+        state.thread.blackskyOnly = blackskyOnly
+        const media = state.thread.posts[0].embed.media
+        const next = composerReducer(state, {type: 'toggle_blacksky_only'})
+
+        expect(next.thread.posts[0].embed.media).toBeUndefined()
+        expect(
+          media?.type === 'video' && media.video.abortController.signal.aborted,
+        ).toBe(true)
+      },
+    )
+  })
+
+  it('keeps a legacy Blacksky Only video public before the migration', () => {
+    const state = stateWithVideo()
+    state.thread.blackskyOnly = true
+    expect(hasSpaceVideoTarget(state.thread)).toBe(false)
   })
 })

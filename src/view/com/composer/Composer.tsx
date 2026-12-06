@@ -53,11 +53,11 @@ import {useNavigation} from '@react-navigation/native'
 import {useQueries, useQueryClient} from '@tanstack/react-query'
 
 import {AssemblyError, type AssemblyErrorCode} from '#/lib/api/assembly'
-import {BlackskyOnlyAccessError} from '#/lib/api/blacksky-only'
 import {
-  type CommunityFeedTarget,
-  isSpaceBackedFeed,
-} from '#/lib/api/community-feed'
+  BLACKSKY_SPACE_URI,
+  BlackskyOnlyAccessError,
+} from '#/lib/api/blacksky-only'
+import {type CommunityFeedTarget} from '#/lib/api/community-feed'
 import {
   getCommunitySpaceUri,
   isCommunityPostUri,
@@ -204,6 +204,7 @@ import {
   composerReducer,
   createComposerState,
   type EmbedDraft,
+  hasSpaceVideoTarget,
   isEventAllowed,
   isEventPostable,
   isPollAllowed,
@@ -212,6 +213,7 @@ import {
   type PostAction,
   type PostDraft,
   postHasAttachment,
+  spaceTargetOf,
   type ThreadDraft,
   threadHasEvent,
   threadHasPoll,
@@ -451,12 +453,7 @@ export const ComposePost = ({
   )
 
   const thread = composerState.thread
-  const spaceTarget =
-    thread.communitySpaceUri ??
-    (isSpaceBackedFeed(thread.communityFeed?.config)
-      ? thread.communityFeed.config.space
-      : undefined)
-  const isPrivateVideoTarget = !!spaceTarget
+  const isPrivateVideoTarget = hasSpaceVideoTarget(thread)
 
   // Clear error when composer content changes, but only if all posts are
   // back within the character limit.
@@ -2324,6 +2321,8 @@ function ComposerPills({
   const t = useTheme()
   const {data: isCommunityMember = false} = useCommunityMembership()
   const homeAppviewOutage = useHomeAppviewOutage()
+  const gateSpace = spaceTargetOf(thread)
+  const canGate = !isReply && (!gateSpace || gateSpace === BLACKSKY_SPACE_URI)
 
   return (
     <Animated.View
@@ -2335,7 +2334,7 @@ function ComposerPills({
         bounces={false}
         keyboardShouldPersistTaps="always"
         showsHorizontalScrollIndicator={false}>
-        {isReply || isSpaceBackedFeed(thread.communityFeed?.config) ? null : (
+        {canGate && (
           <ThreadgateBtn
             postgate={thread.postgate}
             onChangePostgate={nextPostgate => {
