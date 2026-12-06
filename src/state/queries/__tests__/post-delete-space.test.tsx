@@ -1,11 +1,18 @@
 // The repo-wide stub of this module cannot encode a space write body.
 jest.unmock('multiformats/cid')
 
-import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
+import {
+  notifyManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query'
 import {act, renderHook} from '@testing-library/react-native'
 
 import {BLACKSKY_SPACE_URI} from '#/lib/api/blacksky-only'
 import {usePostDeleteMutation} from '../post'
+
+// Flush mutation state inside act rather than on a timer after it.
+notifyManager.setScheduler(fn => fn())
 
 type Reply = {status: number; body?: unknown}
 
@@ -83,18 +90,22 @@ describe('usePostDeleteMutation on a space post', () => {
     mockDeletePostReply = {status: 400, body: {error: 'PostNotFound'}}
     const result = setup()
 
-    await expect(
-      act(() => result.current.mutateAsync({uri: BLACKSKY_POST})),
-    ).resolves.toBeUndefined()
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({uri: BLACKSKY_POST}),
+      ).resolves.toBeUndefined()
+    })
   })
 
   it('surfaces any other AppView failure so the delete can be retried', async () => {
     mockDeletePostReply = {status: 500, body: {error: 'InternalServerError'}}
     const result = setup()
 
-    await expect(
-      act(() => result.current.mutateAsync({uri: BLACKSKY_POST})),
-    ).rejects.toThrow('InternalServerError')
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({uri: BLACKSKY_POST}),
+      ).rejects.toThrow('InternalServerError')
+    })
   })
 
   it('leaves the Blacksky AppView alone for another space', async () => {
