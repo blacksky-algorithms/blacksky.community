@@ -10,12 +10,14 @@ import {Pressable, type ScrollView, View} from 'react-native'
 import {api} from '@bsky/sdk'
 import {Trans, useLingui} from '@lingui/react/macro'
 
+import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {wait} from '#/lib/async/wait'
 import {formatTime} from '#/lib/media/video/formatTime'
 import {getLabelingServiceTitle} from '#/lib/moderation'
 import {useCallOnce} from '#/lib/once'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {useMyLabelersQuery} from '#/state/queries/preferences'
+import {BLACKSKY_LABELER} from '#/state/session/additional-moderation-authorities'
 import {CharProgress} from '#/view/com/composer/char-progress/CharProgress'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useGutters, useTheme, web} from '#/alf'
@@ -193,12 +195,20 @@ function Inner(
   const isBskyOnlySubject = BSKY_LABELER_ONLY_SUBJECT_TYPES.has(
     props.subject.type,
   )
+  // Space post reports go to Blacksky moderation and nowhere else.
+  const isSpaceSubject =
+    props.subject.type === 'post' && isSpaceRecordUri(props.subject.uri)
 
   /**
    * Labelers that support this `subject` and its NSID collection
    */
   const supportedLabelers = useMemo(() => {
     if (!allLabelers) return []
+    if (isSpaceSubject) {
+      return state.selectedOption
+        ? allLabelers.filter(l => l.creator.did === BLACKSKY_LABELER)
+        : []
+    }
     return allLabelers
       .filter(l => {
         const subjectTypes: string[] | undefined = l.subjectTypes
@@ -247,6 +257,7 @@ function Inner(
     state.selectedOption,
     isBskyOnlyReason,
     isBskyOnlySubject,
+    isSpaceSubject,
   ])
   const hasSupportedLabelers = !!supportedLabelers.length
   const hasSingleSupportedLabeler = supportedLabelers.length === 1
@@ -254,11 +265,12 @@ function Inner(
   /**
    * We skip the select labeler step if there's only one possible labeler, and
    * that labeler is Bluesky (which is the case for chat reports and certain
-   * reason types). We'll use this below to adjust the indexing and skip the
-   * step in the UI.
+   * reason types) or, for space posts, Blacksky. We'll use this below to
+   * adjust the indexing and skip the step in the UI.
    */
   const isAlwaysBskyLabeler =
-    hasSingleSupportedLabeler && (isBskyOnlyReason || isBskyOnlySubject)
+    hasSingleSupportedLabeler &&
+    (isBskyOnlyReason || isBskyOnlySubject || isSpaceSubject)
 
   const onSubmit = useCallback(async () => {
     dispatch({type: 'clearError'})

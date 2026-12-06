@@ -1,9 +1,12 @@
+import {type Client} from '@atproto/lex'
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import {api} from '@bsky/sdk'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {useMutation} from '@tanstack/react-query'
 
+import {communityXrpc} from '#/lib/api/community'
+import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {logger} from '#/logger'
 import {useAppviewClient} from '#/state/session'
 import {com} from '#/lexicons'
@@ -12,6 +15,14 @@ import {type ReportState} from './state'
 import {type ParsedReportSubject} from './types'
 
 type ReportInput = com.atproto.moderation.createReport.$InputBody
+
+const CREATE_SPACE_REPORT = 'community.blacksky.moderation.createSpaceReport'
+
+type SpaceReportInput = {
+  subject: {uri: string; cid: string}
+  reasonType: string
+  reason?: string
+}
 
 export function useSubmitReportMutation() {
   const {_} = useLingui()
@@ -56,6 +67,16 @@ export function useSubmitReportMutation() {
        */
       if (supportsOldReasonType && !supportsNewReasonType) {
         reasonType = backwardsCompatibleReasonType
+      }
+
+      // Ozone rejects space URIs, and must never see private ones.
+      if (subject.type === 'post' && isSpaceRecordUri(subject.uri)) {
+        await submitSpaceReport(client, {
+          subject: {uri: subject.uri, cid: subject.cid},
+          reasonType,
+          reason: state.details,
+        })
+        return
       }
 
       let report: ReportInput
@@ -165,6 +186,16 @@ export function useSubmitReportMutation() {
       }
     },
   })
+}
+
+async function submitSpaceReport(client: Client, input: SpaceReportInput) {
+  const res = await communityXrpc(client, CREATE_SPACE_REPORT, {body: input})
+  if (res.ok) return
+  const body = (await res.json().catch(() => ({}))) as {
+    message?: string
+    error?: string
+  }
+  throw new Error(body.message || body.error || `HTTP ${res.status}`)
 }
 
 /**
