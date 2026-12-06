@@ -1,9 +1,9 @@
 import {type $Typed} from '@atproto/lex'
-import {AtUri} from '@atproto/syntax'
 import {moderatePost, type ModerationOpts} from '@bsky/sdk/moderation'
 
 import {type ValidFeedPostNumbering} from '#/lib/api/feed-manip'
-import {makeProfileLink} from '#/lib/routes/links'
+import {postUriAuthor} from '#/lib/api/space-permalink'
+import {postPermalink} from '#/lib/routes/links'
 import {
   type ApiThreadItem,
   type ThreadItem,
@@ -103,14 +103,12 @@ export function readMore({
   skippedIndentIndices,
   postData,
 }: TraversalMetadata): Extract<ThreadItem, {type: 'readMore'}> {
-  const urip = new AtUri(postData.uri)
-  const href = makeProfileLink(
+  const href = postPermalink(
     {
-      did: urip.host,
+      did: postUriAuthor(postData.uri) ?? '',
       handle: postData.authorHandle,
     },
-    'post',
-    urip.rkey,
+    postData.uri,
   )
   return {
     type: 'readMore' as const,
@@ -125,14 +123,12 @@ export function readMore({
 export function readMoreUp({
   postData,
 }: TraversalMetadata): Extract<ThreadItem, {type: 'readMoreUp'}> {
-  const urip = new AtUri(postData.uri)
-  const href = makeProfileLink(
+  const href = postPermalink(
     {
-      did: urip.host,
+      did: postUriAuthor(postData.uri) ?? '',
       handle: postData.authorHandle,
     },
-    'post',
-    urip.rkey,
+    postData.uri,
   )
   return {
     type: 'readMoreUp' as const,

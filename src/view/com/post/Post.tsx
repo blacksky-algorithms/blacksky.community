@@ -1,6 +1,5 @@
 import {useCallback, useMemo, useState} from 'react'
 import {type StyleProp, StyleSheet, View, type ViewStyle} from 'react-native'
-import {AtUri} from '@atproto/syntax'
 import {moderatePost, type ModerationDecision} from '@bsky/sdk/moderation'
 import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {useQueryClient} from '@tanstack/react-query'
@@ -9,6 +8,7 @@ import {
   getCommunitySpaceUri,
   isRenderablePostRecord,
 } from '#/lib/api/community-post'
+import {postUriAuthor} from '#/lib/api/space-permalink'
 import {MAX_POST_LINES} from '#/lib/constants'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {postPermalink} from '#/lib/routes/links'
@@ -121,11 +121,9 @@ function PostInner({
     () => countLines(richText?.text) >= MAX_POST_LINES,
   )
   const itemHref = postPermalink(post.author, post.uri)
-  let replyAuthorDid = ''
-  if (record.reply) {
-    const urip = new AtUri(record.reply.parent?.uri || record.reply.root.uri)
-    replyAuthorDid = urip.hostname
-  }
+  const replyAuthorDid = record.reply
+    ? (postUriAuthor(record.reply.parent?.uri || record.reply.root.uri) ?? '')
+    : ''
 
   const onPressReply = useCallback(() => {
     openComposer({
