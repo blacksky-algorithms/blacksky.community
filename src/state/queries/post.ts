@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-query'
 
 import {
+  deleteBlackskySpacePostRow,
   deleteLegacyBlackskyOnlyPost,
   LEGACY_POST_COLLECTION,
 } from '#/lib/api/blacksky-only'
@@ -418,6 +419,7 @@ export function usePostDeleteMutation() {
       const spaceDelete = spaceDeleteIfSpace(pdsClient, uri)
       if (spaceDelete) {
         await spaceDelete
+        await deleteBlackskySpacePostRow(pdsClient, uri)
         return
       }
       if (new AtUri(uri).collection === LEGACY_POST_COLLECTION) {

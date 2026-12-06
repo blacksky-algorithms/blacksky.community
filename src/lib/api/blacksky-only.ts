@@ -3,7 +3,7 @@ import {AtUri} from '@atproto/syntax'
 import {t} from '@lingui/core/macro'
 
 import {communityXrpc} from '#/lib/api/community'
-import {spaceUriOf} from '#/lib/api/space-uri'
+import {spaceOfRecordUri, spaceUriOf} from '#/lib/api/space-uri'
 import {
   POST_COLLECTION,
   spaceDeleteRecord,
@@ -107,17 +107,7 @@ export async function deleteLegacyBlackskyOnlyPost(
     collection: LEGACY_POST_COLLECTION,
     rkey,
   })
-  const res = await communityXrpc(
-    pdsClient,
-    'community.blacksky.feed.deletePost',
-    {body: {uri}},
-  )
-  if (!res.ok) {
-    const err = (await res.json().catch(() => ({}))) as {error?: string}
-    if (err.error !== 'PostNotFound') {
-      throw new Error(err.error || `deletePost failed: ${res.status}`)
-    }
-  }
+  await deleteAppviewPost(pdsClient, uri)
   if (!hasBlackskySpaceScope(account)) return
   try {
     await spaceDeleteRecord(
@@ -129,5 +119,28 @@ export async function deleteLegacyBlackskyOnlyPost(
   } catch (e) {
     // A PDS without spaces can hold no copy.
     if (!(e instanceof SpaceUnsupportedError)) throw e
+  }
+}
+
+// A removed member's delete never syncs to the AppView, so its row is removed
+// directly; when the sync wins there is nothing left to find.
+export async function deleteBlackskySpacePostRow(
+  pdsClient: Client,
+  uri: string,
+) {
+  if (spaceOfRecordUri(uri) !== BLACKSKY_SPACE_URI) return
+  await deleteAppviewPost(pdsClient, uri)
+}
+
+async function deleteAppviewPost(pdsClient: Client, uri: string) {
+  const res = await communityXrpc(
+    pdsClient,
+    'community.blacksky.feed.deletePost',
+    {body: {uri}},
+  )
+  if (res.ok) return
+  const err = (await res.json().catch(() => ({}))) as {error?: string}
+  if (err.error !== 'PostNotFound') {
+    throw new Error(err.error || `deletePost failed: ${res.status}`)
   }
 }
