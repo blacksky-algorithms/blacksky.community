@@ -12,7 +12,7 @@ import {
 import {
   deleteBlackskySpacePostRow,
   deleteLegacyBlackskyOnlyPost,
-  isBlackskySpaceRecordUri,
+  isRepostableUri,
   LEGACY_POST_COLLECTION,
 } from '#/lib/api/blacksky-only'
 import {fetchCommunityPostView} from '#/lib/api/community-post'
@@ -360,7 +360,7 @@ function usePostRepostMutation(
     {uri: string; cid: string; via?: {uri: string; cid: string}} // the post's uri and cid, and the repost uri/cid if present
   >({
     mutationFn: ({uri, cid, via}) => {
-      if (isSpaceRecordUri(uri) && !isBlackskySpaceRecordUri(uri)) {
+      if (!isRepostableUri(uri)) {
         throw new Error('A post in a private space cannot be reposted')
       }
       ax.metric('post:repost', {

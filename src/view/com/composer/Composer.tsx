@@ -747,7 +747,15 @@ export const ComposePost = ({
         })
       }
     },
-    [l, i18n, pdsClient, currentDispatchUrl, composerDispatch, ax.metric],
+    [
+      l,
+      i18n,
+      pdsClient,
+      currentDispatchUrl,
+      composerDispatch,
+      ax.metric,
+      isPrivateVideoTarget,
+    ],
   )
 
   const handleSelectDraft = useCallback(

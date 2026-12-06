@@ -10,6 +10,7 @@ import {
   type BlackskyOnlyAccessError,
   deleteLegacyBlackskyOnlyPost,
   hasBlackskySpaceScope,
+  isRepostableUri,
 } from '#/lib/api/blacksky-only'
 import {BLACKSKY_COMMUNITY_DID} from '#/lib/constants'
 import {OAUTH_SCOPE} from '#/state/session/oauth-config'
@@ -198,5 +199,24 @@ describe('deleteLegacyBlackskyOnlyPost', () => {
     const {client, requests} = clientWith({status: 200})
     await deleteLegacyBlackskyOnlyPost(client, URI, oauth(LEGACY_SCOPE))
     expect(spaceDeletes(requests)).toEqual([])
+  })
+})
+
+describe('isRepostableUri', () => {
+  it.each([
+    ['a public post', 'at://did:plc:a/app.bsky.feed.post/3k', true],
+    ['a legacy stub', 'at://did:plc:a/community.blacksky.feed.post/3k', true],
+    [
+      'a Blacksky space post',
+      `${BLACKSKY_SPACE_URI}/did:plc:a/app.bsky.feed.post/3k`,
+      true,
+    ],
+    [
+      'another space’s post',
+      'at:space/did:plc:c/community.blacksky.feed/main/did:plc:a/app.bsky.feed.post/3k',
+      false,
+    ],
+  ])('%s: %s', (_n, uri, expected) => {
+    expect(isRepostableUri(uri)).toBe(expected)
   })
 })

@@ -243,6 +243,34 @@ describe('gate records on a space post', () => {
     expect(call).not.toHaveBeenCalled()
   })
 
+  it('reads a stored postgate from the space', async () => {
+    const postgate = {
+      $type: 'app.bsky.feed.postgate',
+      post: SPACE_POST,
+      createdAt: CREATED,
+      embeddingRules: [{$type: 'app.bsky.feed.postgate#disableRule'}],
+    }
+    const {client, call, requests} = spaceClient(postgate)
+
+    await expect(
+      getPostgateRecord({pdsClient: client, postUri: SPACE_POST}),
+    ).resolves.toEqual(postgate)
+    expect(requests[0]).toEqual({
+      method: '/xrpc/com.atproto.space.getRecord',
+      body: expect.objectContaining({collection: 'app.bsky.feed.postgate'}),
+    })
+    expect(call).not.toHaveBeenCalled()
+  })
+
+  it('does not try to read another member’s space threadgate', async () => {
+    const {client, requests} = spaceClient()
+
+    await expect(
+      getThreadgateRecord({pdsClient: client, postUri: SPACE_REPLY}),
+    ).resolves.toBeNull()
+    expect(requests).toEqual([])
+  })
+
   it('treats a missing space gate as absent', async () => {
     const {client} = spaceClient()
 

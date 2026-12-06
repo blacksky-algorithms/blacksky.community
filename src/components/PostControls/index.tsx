@@ -4,12 +4,11 @@ import {type RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 
-import {isBlackskySpaceRecordUri} from '#/lib/api/blacksky-only'
+import {isRepostableUri} from '#/lib/api/blacksky-only'
 import {
   getCommunitySpaceUri,
   isCommunityPostUri,
 } from '#/lib/api/community-post'
-import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {CountWheel} from '#/lib/custom-animations/CountWheel'
 import {AnimatedLikeIcon} from '#/lib/custom-animations/LikeIcon'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
@@ -268,9 +267,7 @@ let PostControls = ({
             onQuote={onQuote}
             big={big}
             embeddingDisabled={Boolean(post.viewer?.embeddingDisabled)}
-            repostDisabled={
-              isSpaceRecordUri(post.uri) && !isBlackskySpaceRecordUri(post.uri)
-            }
+            repostDisabled={!isRepostableUri(post.uri)}
           />
         </View>
         <View style={[a.flex_1, a.align_start]}>

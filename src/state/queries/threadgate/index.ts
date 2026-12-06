@@ -3,6 +3,7 @@ import {AtUri, type HandleString} from '@atproto/syntax'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 
 import {
+  isSpaceRecordUri,
   parseSpaceRecordUri,
   spaceOfRecordUri,
   spaceUriOf,
@@ -99,6 +100,9 @@ export async function getThreadgateRecord({
 }): Promise<app.bsky.feed.threadgate.Main | null> {
   const ref = parseSpaceRecordUri(postUri)
   if (ref) {
+    // Another member's space repo is not readable through this PDS; the
+    // AppView enforces their gate.
+    if (ref.authorDid !== pdsClient.did) return null
     const value = await spaceGetRecordValue(
       pdsClient,
       spaceUriOf(ref),
@@ -296,29 +300,33 @@ export function useSetThreadgateAllowMutation() {
       })
     },
     async onSuccess(_, {postUri, allow}) {
-      const data = await retry<app.bsky.feed.defs.ThreadgateView | undefined>(
-        5, // 5 tries
-        _e => true,
-        async () => {
-          const post = await getPost({uri: postUri})
-          const threadgate = post.threadgate
-          if (!threadgate) {
-            throw new Error(
-              `useSetThreadgateAllowMutation: could not fetch threadgate, appview may not be ready yet`,
-            )
-          }
-          const fetchedSettings = threadgateViewToAllowUISetting(threadgate)
-          const isReady =
-            JSON.stringify(fetchedSettings) === JSON.stringify(allow)
-          if (!isReady) {
-            throw new Error(
-              `useSetThreadgateAllowMutation: appview isn't ready yet`,
-            ) // try again
-          }
-          return threadgate
-        },
-        1e3, // 1s delay between tries
-      ).catch(() => {})
+      // The AppView does not hydrate a space post's threadgate, so there is
+      // nothing to wait for; the record query is refetched below.
+      const data = isSpaceRecordUri(postUri)
+        ? undefined
+        : await retry<app.bsky.feed.defs.ThreadgateView | undefined>(
+            5, // 5 tries
+            _e => true,
+            async () => {
+              const post = await getPost({uri: postUri})
+              const threadgate = post.threadgate
+              if (!threadgate) {
+                throw new Error(
+                  `useSetThreadgateAllowMutation: could not fetch threadgate, appview may not be ready yet`,
+                )
+              }
+              const fetchedSettings = threadgateViewToAllowUISetting(threadgate)
+              const isReady =
+                JSON.stringify(fetchedSettings) === JSON.stringify(allow)
+              if (!isReady) {
+                throw new Error(
+                  `useSetThreadgateAllowMutation: appview isn't ready yet`,
+                ) // try again
+              }
+              return threadgate
+            },
+            1e3, // 1s delay between tries
+          ).catch(() => {})
 
       if (data) updatePostThreadThreadgate(data)
 

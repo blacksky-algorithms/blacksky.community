@@ -31,7 +31,9 @@ export function useBookmarkMutation() {
     async mutationFn(args: MutationArgs) {
       // Bookmarks are kept by an appview that may be the public fallback, so a
       // space URI must never be sent.
-      if (args.action === 'create' && isSpaceRecordUri(args.post.uri)) {
+      if (
+        isSpaceRecordUri(args.action === 'create' ? args.post.uri : args.uri)
+      ) {
         throw new Error('A post in a private space cannot be saved')
       }
       if (args.action === 'create') {

@@ -3,7 +3,11 @@ import {AtUri} from '@atproto/syntax'
 import {t} from '@lingui/core/macro'
 
 import {communityXrpc} from '#/lib/api/community'
-import {spaceOfRecordUri, spaceUriOf} from '#/lib/api/space-uri'
+import {
+  isSpaceRecordUri,
+  spaceOfRecordUri,
+  spaceUriOf,
+} from '#/lib/api/space-uri'
 import {
   POST_COLLECTION,
   spaceDeleteRecord,
@@ -25,6 +29,10 @@ export const LEGACY_POST_COLLECTION = 'community.blacksky.feed.post'
 
 export const isBlackskySpaceRecordUri = (uri: unknown): boolean =>
   spaceOfRecordUri(uri) === BLACKSKY_SPACE_URI
+
+// Only the Blacksky space declares the repost collection.
+export const isRepostableUri = (uri: string): boolean =>
+  !isSpaceRecordUri(uri) || isBlackskySpaceRecordUri(uri)
 
 type ScopedAccount = Pick<SessionAccount, 'isOauthSession' | 'oauthScope'>
 

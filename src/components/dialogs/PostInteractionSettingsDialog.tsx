@@ -6,6 +6,7 @@ import {Plural, Trans} from '@lingui/react/macro'
 import {useQueryClient} from '@tanstack/react-query'
 
 import {postUriAuthor} from '#/lib/api/space-permalink'
+import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {useHaptics} from '#/lib/haptics'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {STALE} from '#/state/queries'
@@ -22,10 +23,14 @@ import {
   embeddingRules,
 } from '#/state/queries/postgate/util'
 import {
+  createThreadgateRecordQueryKey,
   createThreadgateViewQueryKey,
+  getThreadgateRecord,
   type ThreadgateAllowUISetting,
+  threadgateRecordToAllowUISetting,
   threadgateViewToAllowUISetting,
   useSetThreadgateAllowMutation,
+  useThreadgateRecordQuery,
   useThreadgateViewQuery,
 } from '#/state/queries/threadgate'
 import {
@@ -165,8 +170,17 @@ export function PostInteractionSettingsDialogControlledInner(
   const {currentAccount} = useSession()
   const [isSaving, setIsSaving] = useState(false)
 
-  const {data: threadgateViewLoaded, isLoading: isLoadingThreadgate} =
-    useThreadgateViewQuery({postUri: props.rootPostUri})
+  // The AppView does not hydrate a space post's threadgate, so its own record
+  // is the source of truth.
+  const isSpaceRoot = isSpaceRecordUri(props.rootPostUri)
+  const {data: threadgateViewLoaded, isLoading: isLoadingThreadgateView} =
+    useThreadgateViewQuery({
+      postUri: isSpaceRoot ? undefined : props.rootPostUri,
+    })
+  const {data: threadgateRecord, isLoading: isLoadingThreadgateRecord} =
+    useThreadgateRecordQuery({
+      postUri: isSpaceRoot ? props.rootPostUri : undefined,
+    })
   const {data: postgate, isLoading: isLoadingPostgate} = usePostgateQuery({
     postUri: props.postUri,
   })
@@ -179,7 +193,8 @@ export function PostInteractionSettingsDialogControlledInner(
   const [editedAllowUISettings, setEditedAllowUISettings] =
     useState<ThreadgateAllowUISetting[]>()
 
-  const isLoading = isLoadingThreadgate || isLoadingPostgate
+  const isLoading =
+    isLoadingThreadgateView || isLoadingThreadgateRecord || isLoadingPostgate
   const threadgateView = threadgateViewLoaded || props.initialThreadgateView
   const isThreadgateOwnedByViewer = useMemo(() => {
     return currentAccount?.did === postUriAuthor(props.rootPostUri)
@@ -191,10 +206,11 @@ export function PostInteractionSettingsDialogControlledInner(
     )
   }, [postgate, editedPostgate, props.postUri])
   const allowUIValue = useMemo(() => {
-    return (
-      editedAllowUISettings || threadgateViewToAllowUISetting(threadgateView)
-    )
-  }, [threadgateView, editedAllowUISettings])
+    if (editedAllowUISettings) return editedAllowUISettings
+    return isSpaceRoot
+      ? threadgateRecordToAllowUISetting(threadgateRecord ?? undefined)
+      : threadgateViewToAllowUISetting(threadgateView)
+  }, [isSpaceRoot, threadgateRecord, threadgateView, editedAllowUISettings])
 
   const onSave = useCallback(async () => {
     if (!editedPostgate && !editedAllowUISettings) {
@@ -711,14 +727,21 @@ export function usePrefetchPostInteractionSettings({
             getPostgateRecord({pdsClient, postUri}).then(res => res ?? null),
           staleTime: STALE.SECONDS.THIRTY,
         }),
-        queryClient.prefetchQuery({
-          queryKey: createThreadgateViewQueryKey(rootPostUri),
-          queryFn: async () => {
-            const post = await getPost({uri: rootPostUri})
-            return post.threadgate ?? null
-          },
-          staleTime: STALE.SECONDS.THIRTY,
-        }),
+        isSpaceRecordUri(rootPostUri)
+          ? queryClient.prefetchQuery({
+              queryKey: createThreadgateRecordQueryKey(rootPostUri),
+              queryFn: () =>
+                getThreadgateRecord({pdsClient, postUri: rootPostUri}),
+              staleTime: STALE.MINUTES.ONE,
+            })
+          : queryClient.prefetchQuery({
+              queryKey: createThreadgateViewQueryKey(rootPostUri),
+              queryFn: async () => {
+                const post = await getPost({uri: rootPostUri})
+                return post.threadgate ?? null
+              },
+              staleTime: STALE.SECONDS.THIRTY,
+            }),
       ])
     } catch (e: any) {
       ax.logger.error(`Failed to prefetch post interaction settings`, {
