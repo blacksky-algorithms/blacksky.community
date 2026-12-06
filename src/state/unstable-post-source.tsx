@@ -1,6 +1,7 @@
 import {useEffect, useId, useState} from 'react'
 import {type AtIdentifierString, AtUri} from '@atproto/syntax'
 
+import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {Logger} from '#/logger'
 import {type FeedSourceInfo} from '#/state/queries/feed'
 import {type app} from '#/lexicons'
@@ -81,6 +82,8 @@ export function useUnstablePostSource(key: string) {
  * author's handle, not DID.
  */
 export function buildPostSourceKey(key: string, handle: string) {
+  // A space URI's author must stay a DID, so it is its own key.
+  if (isSpaceRecordUri(key)) return key
   const urip = new AtUri(key)
   // the handle arrives as a plain string
   urip.host = handle as AtIdentifierString
@@ -91,7 +94,7 @@ export function buildPostSourceKey(key: string, handle: string) {
  * Just a lil dev helper
  */
 function assertValidDevOnly(key: string, message: string, beChill = false) {
-  if (__DEV__) {
+  if (__DEV__ && !isSpaceRecordUri(key)) {
     const urip = new AtUri(key)
     if (urip.host.startsWith('did:')) {
       if (beChill) {

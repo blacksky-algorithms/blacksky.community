@@ -3,6 +3,7 @@ import {type Client} from '@atproto/lex'
 import {AtUri, type AtUriString, type HandleString} from '@atproto/syntax'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 
+import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {networkRetry, retry} from '#/lib/async/retry'
 import {isRecordNotFoundError} from '#/lib/xrpc-error'
 import {logger} from '#/logger'
@@ -92,6 +93,15 @@ export async function writePostgateRecord({
   postUri: string
   postgate: app.bsky.feed.postgate.Main
 }) {
+  // A postgate is public, so a space URI in it would publish that the private
+  // post exists.
+  if (
+    isSpaceRecordUri(postUri) ||
+    isSpaceRecordUri(postgate.post) ||
+    postgate.detachedEmbeddingUris?.some(isSpaceRecordUri)
+  ) {
+    throw new Error('A postgate cannot reference a post in a private space')
+  }
   const postUrip = new AtUri(postUri)
 
   await networkRetry(2, () =>

@@ -62,6 +62,12 @@ describe('space permalinks', () => {
   ])('refuses %s', (_name, space, author) => {
     expect(spacePostUriFromRoute(space, author, '3kabc')).toBeNull()
   })
+
+  it('refuses a fragment smuggled in through the rkey', () => {
+    expect(
+      spacePostUriFromRoute(SPACE, 'did:plc:alice', '3kabc#/injected'),
+    ).toBeNull()
+  })
 })
 
 describe('post uri authors', () => {
@@ -83,6 +89,10 @@ describe('post uri authors', () => {
 
   it('does not feed malformed input through as an author', () => {
     expect(postUriAuthor('not-an-at-uri')).toBeNull()
+  })
+
+  it('does not take a bare space for an author', () => {
+    expect(postUriAuthor(SPACE)).toBeNull()
   })
 })
 

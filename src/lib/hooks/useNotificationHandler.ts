@@ -9,11 +9,13 @@ import {
 } from '@react-navigation/native'
 import {useQueryClient} from '@tanstack/react-query'
 
+import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {setPendingAppEntry} from '#/lib/appEntry'
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
 import {logger as notyLogger} from '#/lib/notifications/util'
 import {getMessagesNavigationAction} from '#/lib/routes/navigation'
 import {type NavigationProp} from '#/lib/routes/types'
+import {postUriToRelativePath} from '#/lib/strings/url-helpers'
 import {emitPushNotificationOpened} from '#/state/events'
 import {useCurrentConvoId} from '#/state/messages/current-convo-id'
 import {RQKEY as RQKEY_NOTIFS} from '#/state/queries/notifications/feed'
@@ -466,30 +468,27 @@ export function getNotificationPayload(
   }
 }
 
+function postNotificationURL(uri: string): string {
+  if (isSpaceRecordUri(uri))
+    return postUriToRelativePath(uri) ?? '/notifications'
+  const urip = new AtUri(uri)
+  return urip.collection === 'app.bsky.feed.post'
+    ? `/profile/${urip.host}/post/${urip.rkey}`
+    : '/notifications'
+}
+
 export function notificationToURL(payload: NotificationPayload): string | null {
   switch (payload?.reason) {
     case 'like':
     case 'repost':
     case 'like-via-repost':
-    case 'repost-via-repost': {
-      const urip = new AtUri(payload.subject)
-      if (urip.collection === 'app.bsky.feed.post') {
-        return `/profile/${urip.host}/post/${urip.rkey}`
-      } else {
-        return '/notifications'
-      }
-    }
+    case 'repost-via-repost':
+      return postNotificationURL(payload.subject)
     case 'reply':
     case 'quote':
     case 'mention':
-    case 'subscribed-post': {
-      const urip = new AtUri(payload.uri)
-      if (urip.collection === 'app.bsky.feed.post') {
-        return `/profile/${urip.host}/post/${urip.rkey}`
-      } else {
-        return '/notifications'
-      }
-    }
+    case 'subscribed-post':
+      return postNotificationURL(payload.uri)
     case 'follow':
     case 'starterpack-joined': {
       const urip = new AtUri(payload.uri)

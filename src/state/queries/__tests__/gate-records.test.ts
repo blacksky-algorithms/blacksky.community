@@ -1,7 +1,7 @@
 import {type Client} from '@atproto/lex'
 
-import {getPostgateRecord} from '../postgate'
-import {getThreadgateRecord} from '../threadgate'
+import {getPostgateRecord, writePostgateRecord} from '../postgate'
+import {getThreadgateRecord, writeThreadgateRecord} from '../threadgate'
 
 jest.mock('#/state/session', () => ({
   useAppviewClient: jest.fn(),
@@ -56,4 +56,59 @@ describe('gate record readers', () => {
       }),
     ).resolves.toBeNull()
   })
+})
+
+describe('gate record writers', () => {
+  const SPACE_POST =
+    'at:space/did:plc:community/community.blacksky.feed/self/did:plc:me/app.bsky.feed.post/3kspace'
+  const pdsClient = () =>
+    ({call: jest.fn(), assertDid: 'did:plc:me'}) as unknown as Client
+  const postgate = (overrides: object) => ({
+    $type: 'app.bsky.feed.postgate' as const,
+    post: POST,
+    createdAt: '2026-12-06T00:00:00.000Z',
+    ...overrides,
+  })
+
+  it.each([
+    ['the gated post', SPACE_POST, {}],
+    ['the record subject', POST, {post: SPACE_POST}],
+    ['a detached quote', POST, {detachedEmbeddingUris: [SPACE_POST]}],
+  ])(
+    'refuses a postgate naming a space post as %s',
+    async (_n, postUri, overrides) => {
+      const client = pdsClient()
+      await expect(
+        writePostgateRecord({
+          pdsClient: client,
+          postUri,
+          postgate: postgate(overrides) as never,
+        }),
+      ).rejects.toThrow('private space')
+      expect(client.call).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    ['the gated post', SPACE_POST, []],
+    ['a hidden reply', POST, [SPACE_POST]],
+  ])(
+    'refuses a threadgate naming a space post as %s',
+    async (_n, postUri, hiddenReplies) => {
+      const client = pdsClient()
+      await expect(
+        writeThreadgateRecord({
+          pdsClient: client,
+          postUri,
+          threadgate: {
+            $type: 'app.bsky.feed.threadgate',
+            post: POST,
+            createdAt: '2026-12-06T00:00:00.000Z',
+            hiddenReplies,
+          } as never,
+        }),
+      ).rejects.toThrow('private space')
+      expect(client.call).not.toHaveBeenCalled()
+    },
+  )
 })

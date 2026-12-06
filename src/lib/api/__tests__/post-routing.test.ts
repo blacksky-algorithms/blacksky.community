@@ -161,10 +161,10 @@ describe('quoting a space post from outside the space', () => {
   beforeEach(() => jest.clearAllMocks())
 
   // The link form is what the composer actually holds: it is only expanded to
-  // the at:// form at publish, after routing has already decided.
+  // the record URI at publish, after routing has already decided.
   it.each([
     ['a pasted permalink', permalink],
-    ['an at:// space record uri', SPACE_POST],
+    ['a space record uri', SPACE_POST],
   ])(
     'refuses %s rather than writing it to the public repo',
     async (_n, uri) => {

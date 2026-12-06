@@ -199,7 +199,8 @@ let PostMenuItems = ({
   // Pinning writes the post's URI into the public profile record, so a space
   // post cannot be pinned: the URI alone publishes that the private post
   // exists, and who wrote it.
-  const canPin = !isSpaceRecordUri(postUri)
+  const isSpacePost = isSpaceRecordUri(postUri)
+  const canPin = !isSpacePost
 
   const {mutateAsync: toggleQuoteDetachment, isPending: isDetachPending} =
     useToggleQuoteDetachmentMutation()
@@ -388,9 +389,11 @@ let PostMenuItems = ({
     }
   }
 
+  // Gate records are public, so they must never name a space post.
   const canHideReplyForEveryone =
-    !isAuthor && isRootPostAuthor && !isPostHidden && isReply
-  const canDetachQuote = quoteEmbed && quoteEmbed.isOwnedByViewer
+    !isSpacePost && !isAuthor && isRootPostAuthor && !isPostHidden && isReply
+  const canDetachQuote =
+    !isSpacePost && quoteEmbed && quoteEmbed.isOwnedByViewer
 
   const onToggleReplyVisibility = async () => {
     // TODO no threadgate?
@@ -780,25 +783,29 @@ let PostMenuItems = ({
 
               {isAuthor && (
                 <>
-                  <Menu.Item
-                    testID="postDropdownEditPostInteractions"
-                    label={l`Edit interaction settings`}
-                    onPress={() => postInteractionSettingsDialogControl.open()}
-                    {...(isAuthor
-                      ? Platform.select({
-                          web: {
-                            onHoverIn: prefetchPostInteractionSettings,
-                          },
-                          native: {
-                            onPressIn: prefetchPostInteractionSettings,
-                          },
-                        })
-                      : {})}>
-                    <Menu.ItemText>
-                      {l`Edit interaction settings`}
-                    </Menu.ItemText>
-                    <Menu.ItemIcon icon={Gear} position="right" />
-                  </Menu.Item>
+                  {!isSpacePost && (
+                    <Menu.Item
+                      testID="postDropdownEditPostInteractions"
+                      label={l`Edit interaction settings`}
+                      onPress={() =>
+                        postInteractionSettingsDialogControl.open()
+                      }
+                      {...(isAuthor
+                        ? Platform.select({
+                            web: {
+                              onHoverIn: prefetchPostInteractionSettings,
+                            },
+                            native: {
+                              onPressIn: prefetchPostInteractionSettings,
+                            },
+                          })
+                        : {})}>
+                      <Menu.ItemText>
+                        {l`Edit interaction settings`}
+                      </Menu.ItemText>
+                      <Menu.ItemIcon icon={Gear} position="right" />
+                    </Menu.Item>
+                  )}
                   <Menu.Item
                     testID="postDropdownDeleteBtn"
                     label={l`Delete post`}

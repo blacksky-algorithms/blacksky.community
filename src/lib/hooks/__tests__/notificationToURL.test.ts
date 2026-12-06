@@ -1,0 +1,30 @@
+import {notificationToURL} from '../useNotificationHandler'
+
+jest.mock('#/Navigation', () => ({}))
+
+const SPACE = 'at:space/did:plc:community/community.blacksky.feed/self'
+const SPACE_POST = `${SPACE}/did:plc:alice/app.bsky.feed.post/3kabc`
+const SPACE_PATH = `/profile/did:plc:alice/post/3kabc?space=${encodeURIComponent(SPACE)}`
+const payload = (reason: 'like' | 'reply', uri: string, subject: string) => ({
+  reason,
+  uri,
+  subject,
+  recipientDid: 'did:plc:me',
+})
+
+describe(notificationToURL, () => {
+  it('routes a public post notification to the post', () => {
+    const post = 'at://did:plc:alice/app.bsky.feed.post/3kabc'
+    expect(notificationToURL(payload('reply', post, ''))).toBe(
+      '/profile/did:plc:alice/post/3kabc',
+    )
+  })
+
+  it('routes a like on a space post to its space permalink', () => {
+    expect(notificationToURL(payload('like', '', SPACE_POST))).toBe(SPACE_PATH)
+  })
+
+  it('routes a space reply to its space permalink', () => {
+    expect(notificationToURL(payload('reply', SPACE_POST, ''))).toBe(SPACE_PATH)
+  })
+})

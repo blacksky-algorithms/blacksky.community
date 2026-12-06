@@ -2,6 +2,7 @@ import {type Client} from '@atproto/lex'
 import {AtUri, type HandleString} from '@atproto/syntax'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 
+import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {networkRetry, retry} from '#/lib/async/retry'
 import {isRecordNotFoundError} from '#/lib/xrpc-error'
 import {STALE} from '#/state/queries'
@@ -155,6 +156,14 @@ export async function writeThreadgateRecord({
   postUri: string
   threadgate: app.bsky.feed.threadgate.Main
 }) {
+  // A threadgate is public, so a space URI in it would publish that the
+  // private post exists.
+  if (
+    isSpaceRecordUri(postUri) ||
+    threadgate.hiddenReplies?.some(isSpaceRecordUri)
+  ) {
+    throw new Error('A threadgate cannot reference a post in a private space')
+  }
   const postUrip = new AtUri(postUri)
   const record = createThreadgateRecord({
     post: postUri,
