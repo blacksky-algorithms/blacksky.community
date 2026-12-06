@@ -550,3 +550,23 @@ describe('Blacksky Only cutover covers every way into the community', () => {
     expect(postToSpace).not.toHaveBeenCalled()
   })
 })
+
+describe('a feed backed by the Blacksky space', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockIsOn.mockReturnValue(true)
+  })
+
+  it('needs the space grant like any Blacksky Only write', async () => {
+    const {clients} = mockClient()
+
+    await expect(
+      post(queryClient, {
+        ...clients,
+        thread: threadWith(BLACKSKY_SPACE_URI),
+        account: {isOauthSession: true, oauthScope: 'atproto'},
+      }),
+    ).rejects.toHaveProperty('reason', 'reauth')
+    expect(postToSpace).not.toHaveBeenCalled()
+  })
+})

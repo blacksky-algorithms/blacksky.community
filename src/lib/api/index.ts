@@ -25,6 +25,7 @@ import {
 import {
   assertBlackskySpaceWrite,
   BLACKSKY_SPACE_URI,
+  LEGACY_POST_COLLECTION,
 } from '#/lib/api/blacksky-only'
 import {communityXrpc} from '#/lib/api/community'
 import {
@@ -81,7 +82,6 @@ import {uploadBlob} from './upload-blob'
 
 export {uploadBlob}
 
-const COMMUNITY_POST_COLLECTION = 'community.blacksky.feed.post'
 const ASSEMBLY_THUMB_TIMEOUT_MS = 5e3
 
 /**
@@ -224,6 +224,12 @@ export async function post(
   // the community routing below, which would otherwise claim it.
   const config = thread.communityFeed?.config
   if (isSpaceBackedFeed(config)) {
+    if (
+      config.space === BLACKSKY_SPACE_URI &&
+      features.isOn(Features.BlackskyOnlyMigration)
+    ) {
+      assertBlackskySpaceWrite(opts.account)
+    }
     refusePoll(thread)
     refuseEvent(thread)
     return postToSpace(queryClient, config.space, opts)
@@ -233,9 +239,9 @@ export async function post(
   // community; a selected community feed of another community keeps its own
   // write path.
   const isReplyToCommunityPost =
-    opts.replyTo && opts.replyTo.includes(COMMUNITY_POST_COLLECTION)
+    opts.replyTo && opts.replyTo.includes(LEGACY_POST_COLLECTION)
   const isQuoteOfCommunityPost = thread.posts.some(p =>
-    p.embed.quote?.uri?.includes(COMMUNITY_POST_COLLECTION),
+    p.embed.quote?.uri?.includes(LEGACY_POST_COLLECTION),
   )
   const selectedCommunityRecordFeed =
     thread.communityFeed?.config.contentType === 'communityRecord'
@@ -283,7 +289,7 @@ export async function post(
   if (
     thread.posts.some(
       p =>
-        p.embed.quote?.uri?.includes(COMMUNITY_POST_COLLECTION) ||
+        p.embed.quote?.uri?.includes(LEGACY_POST_COLLECTION) ||
         isSpaceRecordUri(p.embed.quote?.uri),
     )
   ) {
@@ -562,7 +568,7 @@ async function postCommunity(queryClient: QueryClient, opts: PostOpts) {
     now.setMilliseconds(now.getMilliseconds() + 1)
     tid = TID.next(tid)
     const rkey = tid.toString()
-    const uri = `at://${did}/${COMMUNITY_POST_COLLECTION}/${rkey}`
+    const uri = `at://${did}/${LEGACY_POST_COLLECTION}/${rkey}`
     uris.push(uri)
 
     const rt = await rtPromise
@@ -580,7 +586,7 @@ async function postCommunity(queryClient: QueryClient, opts: PostOpts) {
     // This MUST match the structure the appview uses for CID verification
     const createdAt = now.toISOString()
     const canonicalRecord: Record<string, unknown> = {
-      $type: COMMUNITY_POST_COLLECTION,
+      $type: LEGACY_POST_COLLECTION,
       text: rt.text,
       createdAt,
     }
@@ -688,7 +694,7 @@ async function postCommunity(queryClient: QueryClient, opts: PostOpts) {
 
     // Step 4: Build stub record for PDS with CLIENT-COMPUTED CID
     const stubRecord: Record<string, unknown> = {
-      $type: COMMUNITY_POST_COLLECTION,
+      $type: LEGACY_POST_COLLECTION,
       createdAt,
       cid, // Client's own CID - source of truth for integrity verification
     }
@@ -710,7 +716,7 @@ async function postCommunity(queryClient: QueryClient, opts: PostOpts) {
 
     writes.push({
       $type: 'com.atproto.repo.applyWrites#create',
-      collection: COMMUNITY_POST_COLLECTION,
+      collection: LEGACY_POST_COLLECTION,
       rkey,
       value: stubRecord as LexMap,
     })
@@ -834,7 +840,7 @@ async function resolveReplyRefs(appviewClient: Client, replyTo: string) {
   const replyToUrip = new AtUri(replyTo)
 
   // Community posts are fetched from the appview, not the standard feed API.
-  if (replyToUrip.collection === COMMUNITY_POST_COLLECTION) {
+  if (replyToUrip.collection === LEGACY_POST_COLLECTION) {
     const res = await communityXrpc(
       appviewClient,
       'community.blacksky.feed.getCommunityPost',

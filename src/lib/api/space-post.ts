@@ -3,6 +3,10 @@ import {t} from '@lingui/core/macro'
 import {type QueryClient} from '@tanstack/react-query'
 
 import {
+  BLACKSKY_SPACE_URI,
+  LEGACY_POST_COLLECTION,
+} from '#/lib/api/blacksky-only'
+import {
   type PostOpts,
   quotedSpace,
   resolveEmbed,
@@ -36,13 +40,27 @@ export async function postToSpace(
   // Read access is uniform within a space but not across spaces, so quoting
   // another space's post here would name a private post to people who cannot
   // see it. Same space is fine — everyone reading this record can already read
-  // the quoted one.
+  // the quoted one. A legacy Blacksky Only post, by stub URI or permalink,
+  // has the Blacksky space's audience.
+  const spaceOf = (uri?: string) =>
+    uri?.includes(LEGACY_POST_COLLECTION)
+      ? BLACKSKY_SPACE_URI
+      : quotedSpace(uri)
   const foreign = thread.posts
-    .map(p => quotedSpace(p.embed.quote?.uri))
+    .map(p => spaceOf(p.embed.quote?.uri))
     .find(quoted => quoted && quoted !== space)
   if (foreign) {
     throw new Error(
       t`This is a private post from another space. You can only quote it in a post to that space.`,
+    )
+  }
+
+  if (
+    opts.replyTo?.includes(LEGACY_POST_COLLECTION) &&
+    space !== BLACKSKY_SPACE_URI
+  ) {
+    throw new Error(
+      t`This is a Blacksky Only post. You can only reply to it in Blacksky Only.`,
     )
   }
 

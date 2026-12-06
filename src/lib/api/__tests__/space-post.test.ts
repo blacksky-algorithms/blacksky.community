@@ -1,6 +1,7 @@
 import {type Client} from '@atproto/lex'
 import {type QueryClient} from '@tanstack/react-query'
 
+import {BLACKSKY_SPACE_URI} from '../blacksky-only'
 import {resolveEmbed, resolveReply} from '../index'
 import {postToSpace} from '../space-post'
 import {spaceCreateRecord} from '../space-write'
@@ -119,7 +120,7 @@ describe(postToSpace, () => {
     }
     jest.mocked(resolveReply).mockResolvedValueOnce(stubRefs as never)
 
-    await postToSpace(queryClient, SPACE, {
+    await postToSpace(queryClient, BLACKSKY_SPACE_URI, {
       ...clients,
       thread: thread(),
       replyTo: stubRefs.parent.uri,
@@ -128,11 +129,62 @@ describe(postToSpace, () => {
     expect(resolveReply).toHaveBeenCalledWith(client, stubRefs.parent.uri)
     expect(spaceCreateRecord).toHaveBeenCalledWith(
       client,
-      SPACE,
+      BLACKSKY_SPACE_URI,
       'app.bsky.feed.post',
       expect.objectContaining({reply: stubRefs}),
       'draft-operation-1',
     )
+  })
+
+  describe('legacy Blacksky Only posts', () => {
+    const STUB = 'at://did:plc:bob/community.blacksky.feed.post/3kstub'
+    const PERMALINK =
+      'https://blacksky.community/profile/did:plc:bob/post/3kstub?collection=community.blacksky.feed.post'
+
+    it.each([STUB, PERMALINK])(
+      'refuses quoting %s from another space',
+      async uri => {
+        await expect(
+          postToSpace(queryClient, SPACE, {
+            ...clients,
+            thread: thread({quote: {uri}}),
+          }),
+        ).rejects.toThrow(/another space/i)
+        expect(spaceCreateRecord).not.toHaveBeenCalled()
+      },
+    )
+
+    it.each([STUB, PERMALINK])(
+      'allows quoting %s in the Blacksky space',
+      async uri => {
+        await postToSpace(queryClient, BLACKSKY_SPACE_URI, {
+          ...clients,
+          thread: thread({quote: {uri}}),
+        })
+        expect(spaceCreateRecord).toHaveBeenCalled()
+      },
+    )
+
+    it('refuses replying to one from another space', async () => {
+      await expect(
+        postToSpace(queryClient, SPACE, {
+          ...clients,
+          thread: thread(),
+          replyTo: STUB,
+        }),
+      ).rejects.toThrow(/only reply to it in Blacksky Only/i)
+      expect(resolveReply).not.toHaveBeenCalled()
+      expect(spaceCreateRecord).not.toHaveBeenCalled()
+    })
+
+    it('allows replying to one in the Blacksky space', async () => {
+      await postToSpace(queryClient, BLACKSKY_SPACE_URI, {
+        ...clients,
+        thread: thread(),
+        replyTo: STUB,
+      })
+      expect(spaceCreateRecord).toHaveBeenCalled()
+    })
   })
 
   it('rejects an invalid draft id before writing', async () => {
