@@ -32,6 +32,8 @@ const PDS_LOCAL_PROXY_EXEMPT_METHODS = [
   'com.atproto.space.createRecord',
   'com.atproto.space.deleteRecord',
   'com.atproto.space.getRecord',
+  'com.atproto.space.applyWrites',
+  'com.atproto.space.listRecords',
 ]
 
 export function stripAppviewProxyForPdsLocalMethods(
@@ -241,6 +243,7 @@ async function oauthSessionToSessionAccountOrThrow(
     throw e
   }
   let aud: string
+  let scope: string
   try {
     const tokenInfo = await withTimeout(
       session.getTokenInfo(false),
@@ -248,6 +251,7 @@ async function oauthSessionToSessionAccountOrThrow(
       'getTokenInfo timed out',
     )
     aud = tokenInfo.aud
+    scope = tokenInfo.scope
   } catch (e) {
     logger.error('oauthSessionToSessionAccount: getTokenInfo failed', {
       error: e instanceof Error ? e.message : String(e),
@@ -266,5 +270,6 @@ async function oauthSessionToSessionAccountOrThrow(
     pdsUrl: aud,
     isSelfHosted: !session.server.issuer.startsWith(BSKY_SERVICE),
     isOauthSession: true,
+    oauthScope: scope,
   }
 }

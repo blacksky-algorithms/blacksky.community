@@ -41,6 +41,8 @@ const accountSchema = z.object({
   pdsUrl: z.string().optional(),
   isSelfHosted: z.boolean().optional(),
   isOauthSession: z.boolean().optional(),
+  /** Scopes the authorization server granted, as returned in the token response. */
+  oauthScope: z.string().optional(),
   /**
    * Slug of the community this account was created in (chosen at signup).
    * Used on native to deterministically resolve the account's brand — and to
