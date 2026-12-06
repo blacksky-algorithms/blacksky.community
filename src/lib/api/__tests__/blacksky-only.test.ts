@@ -38,6 +38,10 @@ describe('hasBlackskySpaceScope', () => {
     `space:community.blacksky.feed?authority=${BLACKSKY_COMMUNITY_DID}`,
     'space:community.blacksky.feed?authority=*&collection=app.bsky.feed.like&collection=app.bsky.feed.post',
     'space:community.blacksky.feed?authority=*&collection=*',
+    'space:community.blacksky.feed?authority=*&skey=blacksky',
+    'space:community.blacksky.feed?authority=*&skey=*',
+    'space:community.blacksky.feed?authority=*&action=read&action=create&action=delete',
+    'space:community.blacksky.feed?authority=*&action=read_self&action=create&action=delete',
   ])('accepts %s', scope => {
     expect(hasBlackskySpaceScope(oauth(`${LEGACY_SCOPE} ${scope}`))).toBe(true)
   })
@@ -52,6 +56,23 @@ describe('hasBlackskySpaceScope', () => {
       'space:community.blacksky.feed?authority=*&collection=app.bsky.feed.like',
     ],
     ['read only', 'space:community.blacksky.feed?authority=*&action=read'],
+    ['another skey', 'space:community.blacksky.feed?authority=*&skey=other'],
+    [
+      'a repeated authority',
+      'space:community.blacksky.feed?authority=*&authority=did:plc:other',
+    ],
+    [
+      'a repeated skey',
+      'space:community.blacksky.feed?authority=*&skey=blacksky&skey=other',
+    ],
+    [
+      'no delete',
+      'space:community.blacksky.feed?authority=*&action=read&action=create',
+    ],
+    [
+      'no read',
+      'space:community.blacksky.feed?authority=*&action=create&action=delete',
+    ],
   ])('rejects %s', (_, scope) => {
     expect(hasBlackskySpaceScope(oauth(scope))).toBe(false)
   })

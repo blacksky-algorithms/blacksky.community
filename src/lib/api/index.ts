@@ -193,6 +193,12 @@ export async function post(
         t`This reply targets a different private space than its parent.`,
       )
     }
+    if (
+      space === BLACKSKY_SPACE_URI &&
+      features.isOn(Features.BlackskyOnlyMigration)
+    ) {
+      assertBlackskySpaceWrite(opts.account)
+    }
     refusePoll(thread)
     refuseEvent(thread)
     return postToSpace(queryClient, space, opts)
@@ -223,10 +229,25 @@ export async function post(
     return postToSpace(queryClient, config.space, opts)
   }
 
+  // Replying to or quoting a legacy community post keeps the reply in the
+  // community; a selected community feed of another community keeps its own
+  // write path.
+  const isReplyToCommunityPost =
+    opts.replyTo && opts.replyTo.includes(COMMUNITY_POST_COLLECTION)
+  const isQuoteOfCommunityPost = thread.posts.some(p =>
+    p.embed.quote?.uri?.includes(COMMUNITY_POST_COLLECTION),
+  )
+  const selectedCommunityRecordFeed =
+    thread.communityFeed?.config.contentType === 'communityRecord'
+  const isBlackskyOnly =
+    thread.blackskyOnly ||
+    (!selectedCommunityRecordFeed &&
+      (isReplyToCommunityPost || isQuoteOfCommunityPost))
+
   // Once migrated, Blacksky Only is written only into the Blacksky space: a
   // session that cannot reach it is refused rather than sent to the legacy
   // write, which the AppView rejects for this cohort anyway.
-  if (thread.blackskyOnly && features.isOn(Features.BlackskyOnlyMigration)) {
+  if (isBlackskyOnly && features.isOn(Features.BlackskyOnlyMigration)) {
     assertBlackskySpaceWrite(opts.account)
     refusePoll(thread)
     refuseEvent(thread)
@@ -248,20 +269,7 @@ export async function post(
 
   // Route to community post endpoint if the user explicitly toggled
   // Blacksky-Only, is replying to a community post, or is quoting one.
-  const isReplyToCommunityPost =
-    opts.replyTo && opts.replyTo.includes(COMMUNITY_POST_COLLECTION)
-  const isQuoteOfCommunityPost = thread.posts.some(p =>
-    p.embed.quote?.uri?.includes(COMMUNITY_POST_COLLECTION),
-  )
-  const selectedCommunityRecordFeed =
-    thread.communityFeed?.config.contentType === 'communityRecord'
-
-  if (
-    thread.blackskyOnly ||
-    selectedCommunityRecordFeed ||
-    isReplyToCommunityPost ||
-    isQuoteOfCommunityPost
-  ) {
+  if (isBlackskyOnly || selectedCommunityRecordFeed) {
     refusePoll(thread)
     refuseEvent(thread)
     return postCommunity(queryClient, opts)

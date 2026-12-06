@@ -68,13 +68,28 @@ async function fetchOwnPage(
   return toSpaceFeedPage(jsonToLex(await res.json()))
 }
 
+const running = new Map<string, Promise<BackfillResult>>()
+
 /**
  * Copy the account's legacy Blacksky Only posts into the Blacksky space, one
  * feed page per commit. Records already in the space are skipped, so an
  * interrupted run resumes without duplicates. A 429 stops the run with the
  * unfinished page saved, leaving the remaining write budget for new posts.
  */
-export async function backfillLegacyPosts({
+export function backfillLegacyPosts(opts: {
+  appviewClient: Client
+  pdsClient: Client
+  did: string
+}): Promise<BackfillResult> {
+  let run = running.get(opts.did)
+  if (!run) {
+    run = runBackfill(opts).finally(() => running.delete(opts.did))
+    running.set(opts.did, run)
+  }
+  return run
+}
+
+async function runBackfill({
   appviewClient,
   pdsClient,
   did,
@@ -112,8 +127,12 @@ export async function backfillLegacyPosts({
       }
       for (const write of writes) existing.add(write.rkey)
     }
+    // A page can filter down to nothing, so only a missing or repeated cursor
+    // marks the end.
     state =
-      page.cursor && page.feed.length ? {cursor: page.cursor} : {done: true}
+      page.cursor && page.cursor !== state.cursor
+        ? {cursor: page.cursor}
+        : {done: true}
     account.set([did, 'blackskyOnlyBackfill'], state)
     if (state.done) return 'done'
   }

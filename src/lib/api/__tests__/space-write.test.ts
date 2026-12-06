@@ -346,3 +346,12 @@ describe('space capability and rate limits', () => {
     )
   })
 })
+
+describe('spaceListRecordKeys', () => {
+  it('reads SpaceNotFound as a repo with nothing in the space yet', async () => {
+    const {client} = clientWith({status: 400, body: {error: 'SpaceNotFound'}})
+    await expect(
+      spaceListRecordKeys(client, SPACE, POST_COLLECTION),
+    ).resolves.toEqual(new Set())
+  })
+})

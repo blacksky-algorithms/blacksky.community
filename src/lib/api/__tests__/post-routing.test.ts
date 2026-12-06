@@ -1,6 +1,7 @@
 import {type Client} from '@atproto/lex'
 import {type QueryClient} from '@tanstack/react-query'
 
+import {fetchResolveLinkQuery} from '#/state/queries/resolve-link'
 import {BLACKSKY_SPACE_URI, BlackskyOnlyAccessError} from '../blacksky-only'
 import {post, quotedSpace, resolveReply} from '../index'
 import {postToSpace} from '../space-post'
@@ -445,4 +446,107 @@ describe('Blacksky Only behind blacksky_only_migration', () => {
       expect(applyWrites).not.toHaveBeenCalled()
     },
   )
+})
+
+describe('Blacksky Only cutover covers every way into the community', () => {
+  const MIGRATED = {
+    isOauthSession: true,
+    oauthScope: 'atproto space:community.blacksky.feed?authority=*',
+  }
+  const UNSCOPED = {isOauthSession: true, oauthScope: 'atproto'}
+  const LEGACY_STUB = 'at://did:plc:bob/community.blacksky.feed.post/3kstub'
+  const BLACKSKY_REPLY = `${BLACKSKY_SPACE_URI}/did:plc:bob/app.bsky.feed.post/3kreply`
+  const publicThread = (quote?: string) =>
+    ({
+      posts: quote ? [{embed: {quote: {uri: quote}}}] : [],
+      postgate: {},
+      threadgate: [],
+      blackskyOnly: false,
+    }) as never
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockIsOn.mockReturnValue(true)
+  })
+
+  it.each([
+    ['a reply to a legacy post', publicThread(), LEGACY_STUB],
+    ['a quote of a legacy post', publicThread(LEGACY_STUB), undefined],
+  ])('sends %s into the space', async (_, thread, replyTo) => {
+    const {clients, fetchHandler, applyWrites} = mockClient()
+    const opts = {...clients, thread, replyTo, account: MIGRATED}
+
+    await post(queryClient, opts)
+
+    expect(postToSpace).toHaveBeenCalledWith(
+      queryClient,
+      BLACKSKY_SPACE_URI,
+      opts,
+    )
+    expect(fetchHandler).not.toHaveBeenCalled()
+    expect(applyWrites).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a reply to a legacy post', publicThread(), LEGACY_STUB],
+    ['a quote of a legacy post', publicThread(LEGACY_STUB), undefined],
+    ['a reply to a Blacksky space post', publicThread(), BLACKSKY_REPLY],
+  ])('asks for re-authorization before %s', async (_, thread, replyTo) => {
+    const {clients, fetchHandler, applyWrites} = mockClient()
+
+    await expect(
+      post(queryClient, {...clients, thread, replyTo, account: UNSCOPED}),
+    ).rejects.toHaveProperty('reason', 'reauth')
+    expect(postToSpace).not.toHaveBeenCalled()
+    expect(fetchHandler).not.toHaveBeenCalled()
+    expect(applyWrites).not.toHaveBeenCalled()
+  })
+
+  it('leaves replies in other spaces to their own authorization', async () => {
+    const {clients} = mockClient()
+    const replyTo = `${SPACE}/did:plc:bob/app.bsky.feed.post/3kreply`
+
+    await post(queryClient, {
+      ...clients,
+      thread: publicThread(),
+      replyTo,
+      account: UNSCOPED,
+    })
+
+    expect(postToSpace).toHaveBeenCalledWith(
+      queryClient,
+      SPACE,
+      expect.anything(),
+    )
+  })
+
+  it('keeps another community feed on its own write path', async () => {
+    const {clients} = mockClient()
+    const thread = {
+      ...(threadWith(undefined) as object),
+      posts: [
+        {
+          richtext: {text: 'quoting', facets: []},
+          labels: [],
+          embed: {quote: {uri: LEGACY_STUB}},
+        },
+      ],
+    } as never
+    jest.mocked(fetchResolveLinkQuery).mockResolvedValueOnce({
+      type: 'record',
+      record: {uri: LEGACY_STUB, cid: 'bafyreistub'},
+    } as never)
+
+    // An unscoped session would be refused here if the quote were routed
+    // into the Blacksky space; reaching the legacy write fails on the stub
+    // draft instead.
+    const outcome = await post(queryClient, {
+      ...clients,
+      thread,
+      account: UNSCOPED,
+    }).catch((e: unknown) => e)
+
+    expect(outcome).not.toBeInstanceOf(BlackskyOnlyAccessError)
+    expect(postToSpace).not.toHaveBeenCalled()
+  })
 })

@@ -229,7 +229,12 @@ export async function spaceListRecordKeys(
     }
     if (cursor) params.cursor = cursor
     const response = await spaceQuery(client, SPACE_LIST_RECORDS, params)
-    if (!response.ok) return failure(response, await errorBody(response))
+    if (!response.ok) {
+      const body = await errorBody(response)
+      // A repo that has never written to the space has no records in it yet.
+      if (body.error === 'SpaceNotFound') return rkeys
+      return failure(response, body)
+    }
     const data = (await response.json()) as {
       cursor?: string
       records?: {rkey: string}[]

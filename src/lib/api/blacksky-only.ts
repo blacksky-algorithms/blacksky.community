@@ -14,18 +14,53 @@ import {type SessionAccount} from '#/state/session/types'
 import {com} from '#/lexicons'
 
 const BLACKSKY_SPACE_TYPE = 'community.blacksky.feed'
+const BLACKSKY_SPACE_KEY = 'blacksky'
 export const BLACKSKY_SPACE_URI = spaceUriOf({
   spaceDid: BLACKSKY_COMMUNITY_DID,
   spaceType: BLACKSKY_SPACE_TYPE,
-  skey: 'blacksky',
+  skey: BLACKSKY_SPACE_KEY,
 })
 
 export const LEGACY_POST_COLLECTION = 'community.blacksky.feed.post'
 
 type ScopedAccount = Pick<SessionAccount, 'isOauthSession' | 'oauthScope'>
 
+// Single-valued params follow the oauth-scopes grammar: a repeated one makes
+// the whole scope invalid, and an absent one takes its default.
+function singleParamIn(
+  params: URLSearchParams,
+  key: string,
+  allowed: string[],
+  fallback?: string,
+): boolean {
+  const values = params.getAll(key)
+  if (values.length > 1) return false
+  const value = values[0] ?? fallback
+  return value !== undefined && allowed.includes(value)
+}
+
+function grantsBlackskySpace(scope: string): boolean {
+  const [resource, query = ''] = scope.split('?')
+  if (resource !== `space:${BLACKSKY_SPACE_TYPE}`) return false
+  const params = new URLSearchParams(query)
+  const actions = params.getAll('action')
+  const collections = params.getAll('collection')
+  const allows = (action: string) =>
+    actions.length === 0 || actions.includes(action)
+  return (
+    singleParamIn(params, 'authority', ['*', BLACKSKY_COMMUNITY_DID]) &&
+    singleParamIn(params, 'skey', ['*', BLACKSKY_SPACE_KEY], '*') &&
+    (allows('read') || actions.includes('read_self')) &&
+    allows('create') &&
+    allows('delete') &&
+    (collections.length === 0 ||
+      collections.includes('*') ||
+      collections.includes(POST_COLLECTION))
+  )
+}
+
 /**
- * Whether the session may write posts into the Blacksky space.
+ * Whether the session may post, backfill and delete in the Blacksky space.
  *
  * A bare `space:` grant names no collections because the PDS fills in the
  * space type's declared defaults; it may hand the scope back either bare or
@@ -33,21 +68,7 @@ type ScopedAccount = Pick<SessionAccount, 'isOauthSession' | 'oauthScope'>
  */
 export function hasBlackskySpaceScope(account?: ScopedAccount): boolean {
   if (!account?.isOauthSession || !account.oauthScope) return false
-  return account.oauthScope.split(' ').some(scope => {
-    const [resource, query = ''] = scope.split('?')
-    if (resource !== `space:${BLACKSKY_SPACE_TYPE}`) return false
-    const params = new URLSearchParams(query)
-    const authority = params.get('authority')
-    const actions = params.getAll('action')
-    const collections = params.getAll('collection')
-    return (
-      (authority === '*' || authority === BLACKSKY_COMMUNITY_DID) &&
-      (actions.length === 0 || actions.includes('create')) &&
-      (collections.length === 0 ||
-        collections.includes('*') ||
-        collections.includes(POST_COLLECTION))
-    )
-  })
+  return account.oauthScope.split(' ').some(grantsBlackskySpace)
 }
 
 export class BlackskyOnlyAccessError extends Error {

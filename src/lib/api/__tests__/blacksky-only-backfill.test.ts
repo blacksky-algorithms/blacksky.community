@@ -221,6 +221,23 @@ describe('legacy Blacksky Only backfill', () => {
     expect(written(batches)).toEqual(['3c1'])
   })
 
+  it('runs once per account however often it is started', async () => {
+    const {client, batches} = pdsWith()
+
+    const [a, b] = await Promise.all([run(client), run(client)])
+
+    expect([a, b]).toEqual(['done', 'done'])
+    expect(written(batches)).toEqual(ALL_LEGACY)
+  })
+
+  it('keeps paging past a page with nothing left to copy', async () => {
+    const {client, batches} = pdsWith({inSpace: ['3a1', '3a2']})
+
+    await expect(run(client)).resolves.toBe('done')
+
+    expect(written(batches)).toEqual(['3b1', '3b2', '3c1'])
+  })
+
   it('does nothing once the copy is finished', async () => {
     mockStore.set(`${ME}:blackskyOnlyBackfill`, {done: true})
     const {client, paths} = pdsWith()

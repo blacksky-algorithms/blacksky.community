@@ -3,6 +3,7 @@ import {useEffect} from 'react'
 import {hasBlackskySpaceScope} from '#/lib/api/blacksky-only'
 import {backfillLegacyPosts} from '#/lib/api/blacksky-only-backfill'
 import {logger} from '#/logger'
+import {useCommunityMembership} from '#/state/queries/community-membership'
 import {useAppviewClient, usePdsClient, useSession} from '#/state/session'
 import {Features, features} from '#/analytics/features'
 
@@ -15,8 +16,10 @@ export function useBlackskyOnlyBackfill() {
   const {currentAccount} = useSession()
   const appviewClient = useAppviewClient()
   const pdsClient = usePdsClient()
+  const {data: isMember = false} = useCommunityMembership()
   const did = currentAccount?.did
   const enabled =
+    isMember &&
     features.isOn(Features.BlackskyOnlyMigration) &&
     hasBlackskySpaceScope(currentAccount)
 

@@ -80,7 +80,7 @@ async function fetchPost(
     urip.host = data.did
   }
 
-  if (urip.collection === COMMUNITY_POST_COLLECTION) {
+  if (urip.collection === LEGACY_POST_COLLECTION) {
     return fetchCommunityPostView(client, urip.toString())
   }
 
@@ -394,8 +394,6 @@ function usePostUnrepostMutation(
     },
   })
 }
-
-const COMMUNITY_POST_COLLECTION = 'community.blacksky.feed.post'
 
 export function usePostDeleteMutation() {
   const queryClient = useQueryClient()
