@@ -1,7 +1,7 @@
 import {type Client} from '@atproto/lex'
 import {type QueryClient} from '@tanstack/react-query'
 
-import {resolveEmbed} from '../index'
+import {resolveEmbed, resolveReply} from '../index'
 import {postToSpace} from '../space-post'
 import {spaceCreateRecord} from '../space-write'
 
@@ -103,6 +103,35 @@ describe(postToSpace, () => {
       'app.bsky.feed.post',
       expect.any(Object),
       '3mabcde234567-0',
+    )
+  })
+
+  it('keeps a reply to a legacy post pointing at its stub URIs', async () => {
+    const stubRefs = {
+      root: {
+        uri: 'at://did:plc:op/community.blacksky.feed.post/3kroot',
+        cid: 'bafyreiroot',
+      },
+      parent: {
+        uri: 'at://did:plc:bob/community.blacksky.feed.post/3kstub',
+        cid: 'bafyreistub',
+      },
+    }
+    jest.mocked(resolveReply).mockResolvedValueOnce(stubRefs as never)
+
+    await postToSpace(queryClient, SPACE, {
+      ...clients,
+      thread: thread(),
+      replyTo: stubRefs.parent.uri,
+    })
+
+    expect(resolveReply).toHaveBeenCalledWith(client, stubRefs.parent.uri)
+    expect(spaceCreateRecord).toHaveBeenCalledWith(
+      client,
+      SPACE,
+      'app.bsky.feed.post',
+      expect.objectContaining({reply: stubRefs}),
+      'draft-operation-1',
     )
   })
 

@@ -53,6 +53,7 @@ import {useNavigation} from '@react-navigation/native'
 import {useQueries, useQueryClient} from '@tanstack/react-query'
 
 import {AssemblyError, type AssemblyErrorCode} from '#/lib/api/assembly'
+import {BlackskyOnlyAccessError} from '#/lib/api/blacksky-only'
 import {
   type CommunityFeedTarget,
   isSpaceBackedFeed,
@@ -119,9 +120,11 @@ import {
   useChatClient,
   usePdsClient,
   useSession,
+  useSessionApi,
 } from '#/state/session'
 import {useComposerControls} from '#/state/shell/composer'
 import {type ComposerOpts, type OnPostSuccessData} from '#/state/shell/composer'
+import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {CharProgress} from '#/view/com/composer/char-progress/CharProgress'
 import {ComposerReplyTo} from '#/view/com/composer/ComposerReplyTo'
 import {DraftsButton} from '#/view/com/composer/drafts/DraftsButton'
@@ -329,6 +332,9 @@ export const ComposePost = ({
   const textInputRef = useRef<TextInputRef>(null)
   const discardPromptControl = Prompt.usePromptControl()
   const emptyPostsPromptControl = Prompt.usePromptControl()
+  const reauthPromptControl = Prompt.usePromptControl()
+  const {logoutCurrentAccount} = useSessionApi()
+  const {requestSwitchToAccount} = useLoggedOutViewControls()
   const skipEmptyConfirmedRef = useRef(false)
   const {mutateAsync: saveDraft, isPending: _isSavingDraft} =
     useSaveDraftMutation()
@@ -1201,6 +1207,7 @@ export const ComposePost = ({
         appviewClient: client,
         chatClient,
         pdsClient,
+        account: currentAccount,
       })
       postUri = result.uris[0]
       if (result.assembly) {
@@ -1298,6 +1305,11 @@ export const ComposePost = ({
       } else if (e instanceof SpaceUnsupportedError) {
         err = l`Your account is hosted elsewhere, so it cannot post to a private community feed. You can read it, but posting needs an account hosted here.`
         setNeedsMigration(true)
+      } else if (
+        e instanceof BlackskyOnlyAccessError &&
+        e.reason === 'reauth'
+      ) {
+        reauthPromptControl.open()
       }
       setError(err)
       setIsPublishing(false)
@@ -1472,10 +1484,19 @@ export const ComposePost = ({
     cleanupPublishedDraft,
     loadedDraftCreatedAt,
     emptyPostsPromptControl,
+    reauthPromptControl,
+    currentAccount,
     getFilteredThread,
     getAssemblyErrorMessage,
     linkQueries,
   ])
+
+  const onReauthorize = () => {
+    const did = currentAccount?.did
+    closeComposer()
+    logoutCurrentAccount('BlackskyOnlyMigration')
+    requestSwitchToAccount({requestedAccount: did})
+  }
 
   const handleConfirmSkipEmpty = () => {
     skipEmptyConfirmedRef.current = true
@@ -1776,6 +1797,15 @@ export const ComposePost = ({
           confirmButtonCta={l`Post anyway`}
           cancelButtonCta={l`Keep editing`}
           onConfirm={handleConfirmSkipEmpty}
+        />
+
+        <Prompt.Basic
+          control={reauthPromptControl}
+          title={l`Sign in again to post Blacksky Only`}
+          description={l`Blacksky Only posts now live in your account's private Blacksky space. Sign in again to allow this, and your earlier Blacksky Only posts will be copied there too. This closes the composer.`}
+          confirmButtonCta={l`Sign in again`}
+          cancelButtonCta={l`Not now`}
+          onConfirm={onReauthorize}
         />
       </KeyboardAvoidingView>
     </BottomSheetPortalProvider>

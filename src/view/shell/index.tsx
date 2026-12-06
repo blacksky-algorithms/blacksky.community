@@ -8,6 +8,7 @@ import {BottomSheetOutlet} from '@bsky.app/bottom-sheet'
 import {updateActiveViewAsync} from '@bsky.app/expo-bluesky-swiss-army/src/VisibilityView'
 import {useNavigation, useNavigationState} from '@react-navigation/native'
 
+import {useBlackskyOnlyBackfill} from '#/lib/hooks/useBlackskyOnlyBackfill'
 import {useDedupe} from '#/lib/hooks/useDedupe'
 import {useIntentHandler} from '#/lib/hooks/useIntentHandler'
 import {useNotificationsHandler} from '#/lib/hooks/useNotificationHandler'
@@ -51,6 +52,7 @@ function ShellInner() {
   useNotificationsRegistration()
   useNotificationsHandler()
   useProfileEnrichment()
+  useBlackskyOnlyBackfill()
 
   useEffect(() => {
     if (IS_ANDROID) {

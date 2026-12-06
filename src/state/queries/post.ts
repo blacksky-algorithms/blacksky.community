@@ -9,7 +9,10 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 
-import {communityXrpc} from '#/lib/api/community'
+import {
+  deleteLegacyBlackskyOnlyPost,
+  LEGACY_POST_COLLECTION,
+} from '#/lib/api/blacksky-only'
 import {fetchCommunityPostView} from '#/lib/api/community-post'
 import {setSpaceThreadMute} from '#/lib/api/community-thread'
 import {isSpaceRecordUri} from '#/lib/api/space-uri'
@@ -397,6 +400,7 @@ const COMMUNITY_POST_COLLECTION = 'community.blacksky.feed.post'
 export function usePostDeleteMutation() {
   const queryClient = useQueryClient()
   const pdsClient = usePdsClient()
+  const {currentAccount} = useSession()
   return useMutation<void, Error, {uri: string; eventUri?: string}>({
     mutationFn: async ({uri, eventUri}) => {
       if (eventUri) {
@@ -418,28 +422,8 @@ export function usePostDeleteMutation() {
         await spaceDelete
         return
       }
-      const parsedUri = new AtUri(uri)
-      if (parsedUri.collection === COMMUNITY_POST_COLLECTION) {
-        // Both deletes are idempotent, so ordering is safe and a retry after
-        // any partial failure converges to both being gone. Remove the PDS
-        // stub first (deleteRecord is a no-op if already absent)...
-        await pdsClient.call(com.atproto.repo.deleteRecord, {
-          repo: parsedUri.host,
-          collection: COMMUNITY_POST_COLLECTION,
-          rkey: parsedUri.rkey,
-        })
-        // ...then the appview copy, treating already-gone as success.
-        const res = await communityXrpc(
-          pdsClient,
-          'community.blacksky.feed.deletePost',
-          {body: {uri}},
-        )
-        if (!res.ok) {
-          const err = (await res.json().catch(() => ({}))) as {error?: string}
-          if (err.error !== 'PostNotFound') {
-            throw new Error(err.error || `deletePost failed: ${res.status}`)
-          }
-        }
+      if (new AtUri(uri).collection === LEGACY_POST_COLLECTION) {
+        await deleteLegacyBlackskyOnlyPost(pdsClient, uri, currentAccount)
       } else {
         await pdsClient.call(deletePost, uri as AtUriString)
       }

@@ -22,6 +22,8 @@ import {parseSpaceRecordUri, spaceUriOf} from '#/lib/api/space-uri'
 export const SPACE_CREATE_RECORD = 'com.atproto.space.createRecord'
 export const SPACE_DELETE_RECORD = 'com.atproto.space.deleteRecord'
 export const SPACE_GET_RECORD = 'com.atproto.space.getRecord'
+const SPACE_APPLY_WRITES = 'com.atproto.space.applyWrites'
+const SPACE_LIST_RECORDS = 'com.atproto.space.listRecords'
 
 export const POST_COLLECTION = 'app.bsky.feed.post'
 export const LIKE_COLLECTION = 'app.bsky.feed.like'
@@ -41,6 +43,13 @@ export class SpaceUnsupportedError extends Error {
   constructor() {
     super('This account’s server does not support private feeds yet')
     this.name = 'SpaceUnsupportedError'
+  }
+}
+
+export class SpaceRateLimitedError extends Error {
+  constructor(message?: string) {
+    super(message || 'Too many writes to this space, try again later')
+    this.name = 'SpaceRateLimitedError'
   }
 }
 
@@ -91,9 +100,17 @@ async function errorBody(response: Response): Promise<XrpcErrorBody> {
 
 function failure(response: Response, body: XrpcErrorBody): never {
   // A PDS that has never heard of the space methods answers 404 rather than an
-  // XRPC error, which is how a foreign-PDS account is recognised.
-  if (response.status === 404) {
+  // XRPC error, or 501 from an XRPC server without the route, which is how a
+  // foreign-PDS account is recognised.
+  if (
+    response.status === 404 ||
+    response.status === 501 ||
+    body.error === 'MethodNotImplemented'
+  ) {
     throw new SpaceUnsupportedError()
+  }
+  if (response.status === 429) {
+    throw new SpaceRateLimitedError(body.message)
   }
   throw new Error(body.message || body.error || `HTTP ${response.status}`)
 }
@@ -164,7 +181,63 @@ export async function spaceDeleteRecord(
     collection,
     rkey,
   })
+  if (response.ok) return
+  const body = await errorBody(response)
+  if (body.error === 'RecordNotFound') return
+  return failure(response, body)
+}
+
+export type SpaceCreateOp = {
+  $type: 'com.atproto.space.applyWrites#create'
+  collection: string
+  rkey: string
+  value: Record<string, unknown>
+}
+
+/** Create several records in the caller's repo within `space` in one commit. */
+export async function spaceApplyWrites(
+  client: Client,
+  space: string,
+  writes: SpaceCreateOp[],
+): Promise<void> {
+  const repo = authenticatedRepo(client)
+  const response = await spaceXrpc(client, SPACE_APPLY_WRITES, {
+    space,
+    repo,
+    writes,
+    validate: false,
+  })
   if (!response.ok) return failure(response, await errorBody(response))
+}
+
+/** Every rkey of `collection` in the caller's repo within `space`. */
+export async function spaceListRecordKeys(
+  client: Client,
+  space: string,
+  collection: string,
+): Promise<Set<string>> {
+  const repo = authenticatedRepo(client)
+  const rkeys = new Set<string>()
+  let cursor: string | undefined
+  do {
+    const params: Record<string, string> = {
+      space,
+      repo,
+      collection,
+      limit: '1000',
+      excludeValues: 'true',
+    }
+    if (cursor) params.cursor = cursor
+    const response = await spaceQuery(client, SPACE_LIST_RECORDS, params)
+    if (!response.ok) return failure(response, await errorBody(response))
+    const data = (await response.json()) as {
+      cursor?: string
+      records?: {rkey: string}[]
+    }
+    for (const record of data.records ?? []) rkeys.add(record.rkey)
+    cursor = data.records?.length ? data.cursor : undefined
+  } while (cursor)
+  return rkeys
 }
 
 /**

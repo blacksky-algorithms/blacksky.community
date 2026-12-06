@@ -5,6 +5,7 @@ import {useLingui} from '@lingui/react'
 import {useNavigation} from '@react-navigation/native'
 import {RemoveScrollBar} from 'react-remove-scroll-bar'
 
+import {useBlackskyOnlyBackfill} from '#/lib/hooks/useBlackskyOnlyBackfill'
 import {useIntentHandler} from '#/lib/hooks/useIntentHandler'
 import {type NavigationProp} from '#/lib/routes/types'
 import {AppviewFallbackController} from '#/state/appview-fallback-controller'
@@ -32,6 +33,7 @@ function ShellInner() {
   const closeAllActiveElements = useCloseAllActiveElements()
 
   useIntentHandler()
+  useBlackskyOnlyBackfill()
 
   useEffect(() => {
     const unsubscribe = navigator.addListener('state', () => {

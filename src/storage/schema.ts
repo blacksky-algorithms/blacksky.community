@@ -88,4 +88,10 @@ export type Account = {
    * labeler headers.
    */
   labelers?: string[]
+
+  /**
+   * Progress copying this account's legacy Blacksky Only posts into the
+   * Blacksky space. `cursor` is the community feed page still to be copied.
+   */
+  blackskyOnlyBackfill?: {cursor?: string; done?: boolean}
 }

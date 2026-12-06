@@ -1,6 +1,7 @@
 import {type Client} from '@atproto/lex'
 import {type QueryClient} from '@tanstack/react-query'
 
+import {BLACKSKY_SPACE_URI, BlackskyOnlyAccessError} from '../blacksky-only'
 import {post, quotedSpace, resolveReply} from '../index'
 import {postToSpace} from '../space-post'
 
@@ -29,6 +30,12 @@ jest.mock(
 )
 jest.mock('multiformats/cid', () => ({
   CID: {createV1: () => ({toString: () => 'bafyreifake'})},
+}))
+
+const mockIsOn = jest.fn((_feature: string) => false)
+jest.mock('#/analytics/features', () => ({
+  Features: {BlackskyOnlyMigration: 'blacksky_only_migration'},
+  features: {isOn: (feature: string) => mockIsOn(feature)},
 }))
 
 jest.mock('../space-post', () => ({
@@ -302,4 +309,140 @@ describe('resolveReply public-path guard', () => {
       parent: {uri: publicParent, cid: 'bafyreiparent'},
     })
   })
+})
+
+describe('resolveReply for a legacy Blacksky Only parent', () => {
+  it('points the reply at the legacy stub URIs', async () => {
+    const root = 'at://did:plc:op/community.blacksky.feed.post/3kroot'
+    const parent = 'at://did:plc:bob/community.blacksky.feed.post/3kstub'
+    const client = {
+      xrpcDefaults: {},
+      labelers: [],
+      agent: {
+        fetchHandler: jest.fn(() =>
+          Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                post: {
+                  uri: parent,
+                  cid: 'bafyreistub',
+                  record: {
+                    $type: 'app.bsky.feed.post',
+                    text: 'legacy',
+                    createdAt: '2026-01-01T00:00:00.000Z',
+                    reply: {
+                      root: {uri: root, cid: 'bafyreiroot'},
+                      parent: {uri: root, cid: 'bafyreiroot'},
+                    },
+                  },
+                },
+              }),
+          }),
+        ),
+      },
+    } as unknown as Client
+
+    await expect(resolveReply(client, parent)).resolves.toEqual({
+      root: {uri: root, cid: 'bafyreiroot'},
+      parent: {uri: parent, cid: 'bafyreistub'},
+    })
+  })
+})
+
+describe('Blacksky Only behind blacksky_only_migration', () => {
+  const MIGRATED = {
+    isOauthSession: true,
+    oauthScope:
+      'atproto transition:generic space:community.blacksky.feed?authority=*',
+  }
+  const LEGACY_STUB = 'at://did:plc:bob/community.blacksky.feed.post/3kstub'
+  const blackskyOnly = () =>
+    ({
+      posts: [],
+      postgate: {},
+      threadgate: [],
+      blackskyOnly: true,
+    }) as never
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockIsOn.mockReturnValue(false)
+  })
+
+  it('keeps the legacy write while the flag is off', async () => {
+    const {clients, fetchHandler, applyWrites} = mockClient()
+    fetchHandler.mockImplementation(() =>
+      Promise.resolve({ok: true, json: () => Promise.resolve({})}),
+    )
+
+    await post(queryClient, {
+      ...clients,
+      thread: blackskyOnly(),
+      account: MIGRATED,
+    })
+
+    expect(postToSpace).not.toHaveBeenCalled()
+    expect(applyWrites).toHaveBeenCalled()
+  })
+
+  it('writes only into the Blacksky space once on', async () => {
+    mockIsOn.mockReturnValue(true)
+    const {clients, fetchHandler, applyWrites} = mockClient()
+    const opts = {...clients, thread: blackskyOnly(), account: MIGRATED}
+
+    await post(queryClient, opts)
+
+    expect(mockIsOn).toHaveBeenCalledWith('blacksky_only_migration')
+    expect(postToSpace).toHaveBeenCalledWith(
+      queryClient,
+      BLACKSKY_SPACE_URI,
+      opts,
+    )
+    expect(fetchHandler).not.toHaveBeenCalled()
+    expect(applyWrites).not.toHaveBeenCalled()
+  })
+
+  it('routes a reply to a legacy post into the space', async () => {
+    mockIsOn.mockReturnValue(true)
+    const {clients} = mockClient()
+    const opts = {
+      ...clients,
+      thread: blackskyOnly(),
+      replyTo: LEGACY_STUB,
+      account: MIGRATED,
+    }
+
+    await post(queryClient, opts)
+
+    expect(postToSpace).toHaveBeenCalledWith(
+      queryClient,
+      BLACKSKY_SPACE_URI,
+      opts,
+    )
+  })
+
+  it.each([
+    ['re-authorize', 'reauth', {isOauthSession: true, oauthScope: 'atproto'}],
+    ['dead-end an app password', 'appPassword', {isOauthSession: false}],
+  ])(
+    'asks a session without the grant to %s, never falling back',
+    async (_, reason, account) => {
+      mockIsOn.mockReturnValue(true)
+      const {clients, fetchHandler, applyWrites} = mockClient()
+
+      const result = post(queryClient, {
+        ...clients,
+        thread: blackskyOnly(),
+        replyTo: LEGACY_STUB,
+        account,
+      })
+
+      await expect(result).rejects.toBeInstanceOf(BlackskyOnlyAccessError)
+      await expect(result).rejects.toHaveProperty('reason', reason)
+      expect(postToSpace).not.toHaveBeenCalled()
+      expect(fetchHandler).not.toHaveBeenCalled()
+      expect(applyWrites).not.toHaveBeenCalled()
+    },
+  )
 })

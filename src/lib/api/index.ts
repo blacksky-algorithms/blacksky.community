@@ -22,6 +22,10 @@ import {
   buildAssemblyExternal,
   ensureAssembly,
 } from '#/lib/api/assembly'
+import {
+  assertBlackskySpaceWrite,
+  BLACKSKY_SPACE_URI,
+} from '#/lib/api/blacksky-only'
 import {communityXrpc} from '#/lib/api/community'
 import {
   admitFeedPost,
@@ -54,11 +58,13 @@ import {
   createThreadgateRecord,
   threadgateAllowUISettingToAllowRecordValue,
 } from '#/state/queries/threadgate'
+import {type SessionAccount} from '#/state/session/types'
 import {
   type EmbedDraft,
   type PostDraft,
   type ThreadDraft,
 } from '#/view/com/composer/state/composer'
+import {Features, features} from '#/analytics/features'
 import {
   buildEventExternal,
   buildEventRecord,
@@ -155,6 +161,7 @@ export interface PostOpts {
    * PDS, never the appview.
    */
   pdsClient: Client
+  account?: Pick<SessionAccount, 'isOauthSession' | 'oauthScope'>
 }
 
 export type PostResult = {
@@ -214,6 +221,16 @@ export async function post(
     refusePoll(thread)
     refuseEvent(thread)
     return postToSpace(queryClient, config.space, opts)
+  }
+
+  // Once migrated, Blacksky Only is written only into the Blacksky space: a
+  // session that cannot reach it is refused rather than sent to the legacy
+  // write, which the AppView rejects for this cohort anyway.
+  if (thread.blackskyOnly && features.isOn(Features.BlackskyOnlyMigration)) {
+    assertBlackskySpaceWrite(opts.account)
+    refusePoll(thread)
+    refuseEvent(thread)
+    return postToSpace(queryClient, BLACKSKY_SPACE_URI, opts)
   }
 
   // Past this point the post is going to a public or community repo, not into

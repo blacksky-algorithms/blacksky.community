@@ -67,6 +67,7 @@ export type Events = {
       | 'AgeAssuranceDataUnavailableScreen'
       | 'AgeAssuranceNoAccessScreen'
       | 'GroupInvite'
+      | 'BlackskyOnlyMigration'
     scope: 'current' | 'every'
   }
   // OAuth session lifecycle. These are silent client-side events used to

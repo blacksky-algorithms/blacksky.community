@@ -7,11 +7,14 @@ import {describe, expect, it, jest} from '@jest/globals'
 import {
   LIKE_COLLECTION,
   POST_COLLECTION,
+  spaceApplyWrites,
   spaceCreateRecord,
   spaceDeleteIfSpace,
   spaceDeleteRecord,
   spaceLike,
   spaceLikeIfSpace,
+  spaceListRecordKeys,
+  SpaceRateLimitedError,
   spaceUnlike,
   spaceUnlikeIfSpace,
   SpaceUnsupportedError,
@@ -293,5 +296,53 @@ describe('interaction routing', () => {
     // null means "not mine" — the caller falls back to the ordinary client call.
     expect(run(client)).toBeNull()
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe('space capability and rate limits', () => {
+  it.each([
+    ['404', {status: 404}],
+    ['501', {status: 501}],
+    [
+      'MethodNotImplemented',
+      {status: 400, body: {error: 'MethodNotImplemented'}},
+    ],
+  ])('reads %s as a PDS without spaces', async (_, response) => {
+    const {client} = clientWith(response)
+    await expect(spaceApplyWrites(client, SPACE, [])).rejects.toBeInstanceOf(
+      SpaceUnsupportedError,
+    )
+  })
+
+  it('reports a 429 as rate limited', async () => {
+    const {client} = clientWith({
+      status: 429,
+      body: {error: 'RateLimitExceeded'},
+    })
+    await expect(spaceApplyWrites(client, SPACE, [])).rejects.toBeInstanceOf(
+      SpaceRateLimitedError,
+    )
+  })
+
+  it('treats deleting a missing record as done', async () => {
+    const {client} = clientWith({status: 400, body: {error: 'RecordNotFound'}})
+    await expect(
+      spaceDeleteRecord(client, SPACE, POST_COLLECTION, '3kgone'),
+    ).resolves.toBeUndefined()
+  })
+
+  it('lists every record key across pages', async () => {
+    const {client, calls} = clientWith([
+      {body: {records: [{rkey: '3a'}, {rkey: '3b'}], cursor: 'next'}},
+      {body: {records: [{rkey: '3c'}]}},
+    ])
+
+    const rkeys = await spaceListRecordKeys(client, SPACE, POST_COLLECTION)
+
+    expect([...rkeys]).toEqual(['3a', '3b', '3c'])
+    expect(calls).toHaveLength(2)
+    expect(new URL(calls[1].path, 'http://_').searchParams.get('cursor')).toBe(
+      'next',
+    )
   })
 })
