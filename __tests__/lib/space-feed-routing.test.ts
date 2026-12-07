@@ -155,26 +155,23 @@ describe('space-backed feed routing', () => {
 
   // Once refused, the feed is known to be space-backed: later pages and
   // polls go straight to the private endpoint instead of asking getFeed again.
-  it.failing(
-    'asks getFeed once, then reads the refused feed privately',
-    async () => {
-      const a = client({did: 'did:plc:alice'})
-      configUnreadable(a)
-      const api = new CustomFeedAPI({
-        client: asClient(a),
-        feedParams: {feed: FEED},
-      })
+  it('asks getFeed once, then reads the refused feed privately', async () => {
+    const a = client({did: 'did:plc:alice'})
+    configUnreadable(a)
+    const api = new CustomFeedAPI({
+      client: asClient(a),
+      feedParams: {feed: FEED},
+    })
 
-      await api.fetch({cursor: undefined, limit: 30})
-      await api.fetch({cursor: 'next', limit: 30})
-      await api.peekLatest()
+    await api.fetch({cursor: undefined, limit: 30})
+    await api.fetch({cursor: 'next', limit: 30})
+    await api.peekLatest()
 
-      const getFeedCalls = a.call.mock.calls.filter(
-        ([method]) => method === app.bsky.feed.getFeed,
-      )
-      expect(getFeedCalls).toHaveLength(1)
-    },
-  )
+    const getFeedCalls = a.call.mock.calls.filter(
+      ([method]) => method === app.bsky.feed.getFeed,
+    )
+    expect(getFeedCalls).toHaveLength(1)
+  })
 
   it('refuses logged out rather than falling back to the public appview', async () => {
     const a = client({})

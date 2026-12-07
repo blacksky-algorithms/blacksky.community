@@ -35,6 +35,8 @@ export class CustomFeedAPI implements FeedAPI {
   params: GetCustomFeedParams
   userInterests?: string
   communityConfig: Promise<CommunityFeedConfig | null>
+  /** `getFeed` refused this feed as space-backed; see {@link refusedAsSpaceBacked}. */
+  private refusedSpaceFeed = false
   feedServiceDid: Promise<string | null>
 
   constructor({
@@ -82,6 +84,7 @@ export class CustomFeedAPI implements FeedAPI {
    * would ask the public appview for private content.
    */
   private async spaceFeed(): Promise<string | null> {
+    if (this.refusedSpaceFeed) return this.params.feed
     const config = await this.communityConfig
     return isSpaceBackedFeed(config) ? this.params.feed : null
   }
@@ -96,6 +99,8 @@ export class CustomFeedAPI implements FeedAPI {
   private refusedAsSpaceBacked(e: unknown): boolean {
     if (getErrorName(e) !== 'SpaceBackedFeed') return false
     if (!this.client.did) throw signInRequiredError()
+    // Later pages and polls go straight to the private endpoint.
+    this.refusedSpaceFeed = true
     return true
   }
 
