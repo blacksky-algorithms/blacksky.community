@@ -125,25 +125,22 @@ describe('space-backed feed routing', () => {
     )
   }
 
-  it.failing(
-    'reads a feed getFeed refuses as space-backed through the private endpoint',
-    async () => {
-      const a = client({did: 'did:plc:alice'})
-      configUnreadable(a)
-      const api = new CustomFeedAPI({
-        client: asClient(a),
-        feedParams: {feed: FEED},
-      })
+  it('reads a feed getFeed refuses as space-backed through the private endpoint', async () => {
+    const a = client({did: 'did:plc:alice'})
+    configUnreadable(a)
+    const api = new CustomFeedAPI({
+      client: asClient(a),
+      feedParams: {feed: FEED},
+    })
 
-      const page = await api.fetch({cursor: undefined, limit: 30})
+    const page = await api.fetch({cursor: undefined, limit: 30})
 
-      expect(page.feed).toHaveLength(1)
-      expect(page.feed[0].post.uri).toBe(POST)
-      expect(a.fetchHandler).toHaveBeenCalled()
-    },
-  )
+    expect(page.feed).toHaveLength(1)
+    expect(page.feed[0].post.uri).toBe(POST)
+    expect(a.fetchHandler).toHaveBeenCalled()
+  })
 
-  it.failing('peekLatest does the same', async () => {
+  it('peekLatest does the same', async () => {
     const a = client({did: 'did:plc:alice'})
     configUnreadable(a)
     const api = new CustomFeedAPI({

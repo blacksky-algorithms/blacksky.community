@@ -14,6 +14,7 @@ import {getServiceAuthToken} from '#/lib/api/service-auth'
 import {fetchSpaceFeed, signInRequiredError} from '#/lib/api/space-feed'
 import {PUBLIC_APPVIEW} from '#/lib/constants'
 import {createLexClient} from '#/lib/lexClient'
+import {getErrorName} from '#/lib/xrpc-error'
 import {
   getAppLanguageAsContentLanguage,
   getContentLanguages,
@@ -85,6 +86,30 @@ export class CustomFeedAPI implements FeedAPI {
     return isSpaceBackedFeed(config) ? this.params.feed : null
   }
 
+  /**
+   * A space-backed feed whose config this client could not read looks
+   * ordinary, and `app.bsky.feed.getFeed` refuses it with `SpaceBackedFeed`.
+   * That answer says how to read it, so the feed is read through the private
+   * endpoint after all. (A member whose PDS does not host the community
+   * account reads the config through an AppView that may not serve it.)
+   */
+  private refusedAsSpaceBacked(e: unknown): boolean {
+    if (getErrorName(e) !== 'SpaceBackedFeed') return false
+    if (!this.client.did) throw signInRequiredError()
+    return true
+  }
+
+  private async spaceFeedPage(
+    spaceFeed: string,
+    {cursor, limit}: {cursor?: string; limit: number},
+  ): Promise<FeedAPIResponse> {
+    const page = await fetchSpaceFeed(this.client, spaceFeed, {cursor, limit})
+    return {
+      cursor: page.feed.length ? page.cursor : undefined,
+      feed: page.feed,
+    }
+  }
+
   async peekLatest(): Promise<app.bsky.feed.defs.FeedViewPost> {
     const spaceFeed = await this.spaceFeed()
     if (spaceFeed) {
@@ -96,22 +121,28 @@ export class CustomFeedAPI implements FeedAPI {
     const communityAuthHeaders = this.client.did
       ? await this.communityAuthHeaders()
       : {}
-    const data = await this.client.call(
-      app.bsky.feed.getFeed,
-      {
-        ...this.params,
-        limit: 1,
-      },
-      {
-        ...getProxyOptsForFeed(this.params.feed),
-        headers: {
-          ...createBskyFeedHeaders(this.params.feed),
-          ...communityAuthHeaders,
-          'Accept-Language': contentLangs,
+    try {
+      const data = await this.client.call(
+        app.bsky.feed.getFeed,
+        {
+          ...this.params,
+          limit: 1,
         },
-      },
-    )
-    return data.feed[0]
+        {
+          ...getProxyOptsForFeed(this.params.feed),
+          headers: {
+            ...createBskyFeedHeaders(this.params.feed),
+            ...communityAuthHeaders,
+            'Accept-Language': contentLangs,
+          },
+        },
+      )
+      return data.feed[0]
+    } catch (e) {
+      if (!this.refusedAsSpaceBacked(e)) throw e
+      const page = await this.spaceFeedPage(this.params.feed, {limit: 1})
+      return page.feed[0]
+    }
   }
 
   async fetch({
@@ -126,11 +157,7 @@ export class CustomFeedAPI implements FeedAPI {
     const spaceFeed = await this.spaceFeed()
     if (spaceFeed) {
       if (!this.client.did) throw signInRequiredError()
-      const page = await fetchSpaceFeed(this.client, spaceFeed, {cursor, limit})
-      return {
-        cursor: page.feed.length ? page.cursor : undefined,
-        feed: page.feed,
-      }
+      return this.spaceFeedPage(spaceFeed, {cursor, limit})
     }
 
     const contentLangs = getContentLanguages().join(',')
@@ -145,28 +172,34 @@ export class CustomFeedAPI implements FeedAPI {
      * limited). Only the logged-out branch can resolve without data, and it
      * signals that with a null body.
      */
-    const data = this.client.did
-      ? await this.client.call(
-          app.bsky.feed.getFeed,
-          {
-            ...this.params,
-            cursor,
-            limit,
-          },
-          {
-            ...getProxyOptsForFeed(this.params.feed),
-            signal,
-            headers: {
-              ...createBskyFeedHeaders(this.params.feed),
-              ...communityAuthHeaders,
-              ...(isBlueskyOwned
-                ? createBskyTopicsHeader(this.userInterests)
-                : {}),
-              'Accept-Language': contentLangs,
+    let data
+    try {
+      data = this.client.did
+        ? await this.client.call(
+            app.bsky.feed.getFeed,
+            {
+              ...this.params,
+              cursor,
+              limit,
             },
-          },
-        )
-      : await loggedOutFetch({...this.params, cursor, limit}, signal)
+            {
+              ...getProxyOptsForFeed(this.params.feed),
+              signal,
+              headers: {
+                ...createBskyFeedHeaders(this.params.feed),
+                ...communityAuthHeaders,
+                ...(isBlueskyOwned
+                  ? createBskyTopicsHeader(this.userInterests)
+                  : {}),
+                'Accept-Language': contentLangs,
+              },
+            },
+          )
+        : await loggedOutFetch({...this.params, cursor, limit}, signal)
+    } catch (e) {
+      if (!this.refusedAsSpaceBacked(e)) throw e
+      return this.spaceFeedPage(this.params.feed, {cursor, limit})
+    }
 
     if (!data) {
       return {
