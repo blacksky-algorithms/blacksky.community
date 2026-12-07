@@ -169,7 +169,7 @@ import {
 } from '#/components/dialogs/EmailDialog'
 import {type Metrics, useAnalytics} from '#/analytics'
 import {setNavigationMetadata} from '#/analytics/metadata'
-import {IS_LIQUID_GLASS, IS_NATIVE, IS_WEB} from '#/env'
+import {IS_ANDROID, IS_LIQUID_GLASS, IS_NATIVE, IS_WEB} from '#/env'
 import {HomeScreen} from '#/features/followingV2/home'
 import {InviteScannerScreen} from '#/features/inviteFriends'
 import {router} from '#/routes'
@@ -403,7 +403,7 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       />
       <Stack.Screen
         name="Support"
-        getComponent={() => SupportScreen}
+        getComponent={() => (IS_ANDROID ? NotFoundScreen : SupportScreen)}
         options={{title: title(msg`Support`)}}
       />
       <Stack.Screen

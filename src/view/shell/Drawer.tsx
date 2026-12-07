@@ -81,7 +81,7 @@ import {OTAChannelNotice} from '#/components/OTAChannelNotice'
 import {ProfileBadges} from '#/components/ProfileBadges'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
-import {IS_NATIVE, IS_WEB} from '#/env'
+import {IS_ANDROID, IS_NATIVE, IS_WEB} from '#/env'
 import {InviteFriendsDialog} from '#/features/inviteFriends'
 import {useActorStatus} from '#/features/liveNow'
 
@@ -460,7 +460,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
               onPress={onPressProfile}
             />
             <SettingsMenuItem onPress={onPressSettings} />
-            <SupportMenuItem onPress={onPressSupport} />
+            {!IS_ANDROID && <SupportMenuItem onPress={onPressSupport} />}
           </>
         ) : (
           <>
@@ -482,7 +482,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
         onPressDiscuss={onPressDiscuss}
         onPressContribute={onPressContribute}
         showDiscuss={!!brand.web.links.community}
-        showContribute={!!brand.web.links.contribute}
+        showContribute={!IS_ANDROID && !!brand.web.links.contribute}
       />
       <InviteFriendsDialog control={inviteFriendsControl} />
     </View>
