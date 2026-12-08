@@ -11,6 +11,7 @@ import {
   deleteLegacyBlackskyOnlyPost,
   hasBlackskySpaceScope,
   isRepostableUri,
+  needsBlackskySpaceReauth,
 } from '#/lib/api/blacksky-only'
 import {BLACKSKY_COMMUNITY_DID} from '#/lib/constants'
 import {OAUTH_SCOPE} from '#/state/session/oauth-config'
@@ -218,5 +219,23 @@ describe('isRepostableUri', () => {
     ],
   ])('%s: %s', (_n, uri, expected) => {
     expect(isRepostableUri(uri)).toBe(expected)
+  })
+})
+
+describe('needsBlackskySpaceReauth', () => {
+  it('refuses to resume an old-scope OAuth session once migrated', () => {
+    expect(needsBlackskySpaceReauth(oauth(LEGACY_SCOPE), true)).toBe(true)
+  })
+
+  it('refuses to resume an OAuth session saved before scopes were kept', () => {
+    expect(needsBlackskySpaceReauth({isOauthSession: true}, true)).toBe(true)
+  })
+
+  it.each([
+    ['a session that already holds the space scope', oauth(OAUTH_SCOPE), true],
+    ['an app-password session', {isOauthSession: false}, true],
+    ['an old-scope session before the migration', oauth(LEGACY_SCOPE), false],
+  ])('resumes %s', (_n, account, migrated) => {
+    expect(needsBlackskySpaceReauth(account, migrated)).toBe(false)
   })
 })

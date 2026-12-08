@@ -2,6 +2,7 @@ import {useCallback, useState} from 'react'
 import {View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
+import {needsBlackskySpaceReauth} from '#/lib/api/blacksky-only'
 import {cleanError} from '#/lib/strings/errors'
 import {logger} from '#/logger'
 import {type SessionAccount, useSession, useSessionApi} from '#/state/session'
@@ -35,7 +36,13 @@ export const ChooseAccountForm = ({
         // The session API isn't resilient to race conditions so let's just ignore this.
         return
       }
-      if (!account.isOauthSession && !account.accessJwt) {
+      if (
+        (!account.isOauthSession && !account.accessJwt) ||
+        needsBlackskySpaceReauth(
+          account,
+          ax.features.enabled(ax.features.BlackskyOnlyMigration),
+        )
+      ) {
         // Move to login form.
         onSelectAccount(account)
         return

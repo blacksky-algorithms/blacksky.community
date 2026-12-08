@@ -82,6 +82,18 @@ export function hasBlackskySpaceScope(account?: ScopedAccount): boolean {
   return account.oauthScope.split(' ').some(grantsBlackskySpace)
 }
 
+/**
+ * Whether resuming this saved account would bring back a session that cannot
+ * post Blacksky Only. Only a fresh sign-in is granted the space scope, so
+ * resuming it would send the user straight back to the re-auth prompt.
+ */
+export function needsBlackskySpaceReauth(
+  account: ScopedAccount,
+  migrated: boolean,
+): boolean {
+  return migrated && !!account.isOauthSession && !hasBlackskySpaceScope(account)
+}
+
 export class BlackskyOnlyAccessError extends Error {
   constructor(public readonly reason: 'reauth' | 'appPassword') {
     super(

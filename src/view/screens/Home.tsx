@@ -372,14 +372,7 @@ function HomeScreenReady({
           />
         ))
       ) : (
-        <FeedPage
-          testID="customFeedPage"
-          isPageFocused
-          isPageAdjacent={false}
-          feed={`feedgen|${PROD_DEFAULT_FEED('blacksky-trend')}`}
-          renderEmptyState={renderCustomFeedEmptyState}
-          feedInfo={pinnedFeedInfos[0]}
-        />
+        <CustomFeedEmptyState />
       )}
     </Pager>
   )

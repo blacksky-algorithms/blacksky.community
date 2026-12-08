@@ -2,6 +2,7 @@
 jest.unmock('multiformats/cid')
 
 import {type Client} from '@atproto/lex'
+import {isValidTid} from '@atproto/syntax'
 import {type QueryClient} from '@tanstack/react-query'
 
 import {BLACKSKY_SPACE_URI} from '../blacksky-only'
@@ -72,7 +73,9 @@ describe('postToSpace gates', () => {
 
     await postToSpace({} as QueryClient, BLACKSKY_SPACE_URI, opts)
 
-    const postUri = `${BLACKSKY_SPACE_URI}/did:plc:me/app.bsky.feed.post/draft-1`
+    const rkey = requests[0].body.rkey as string
+    expect(isValidTid(rkey)).toBe(true)
+    const postUri = `${BLACKSKY_SPACE_URI}/did:plc:me/app.bsky.feed.post/${rkey}`
     expect(call).not.toHaveBeenCalled()
     expect(requests.map(r => [r.method, r.body.collection])).toEqual([
       ['com.atproto.space.createRecord', 'app.bsky.feed.post'],
@@ -83,7 +86,7 @@ describe('postToSpace gates', () => {
       expect(body).toEqual(
         expect.objectContaining({
           space: BLACKSKY_SPACE_URI,
-          rkey: 'draft-1',
+          rkey,
           record: expect.objectContaining({post: postUri}),
         }),
       )

@@ -1,4 +1,5 @@
 import {type Client} from '@atproto/lex'
+import {isValidTid} from '@atproto/syntax'
 import {type QueryClient} from '@tanstack/react-query'
 
 import {BLACKSKY_SPACE_URI} from '../blacksky-only'
@@ -71,40 +72,40 @@ describe(postToSpace, () => {
     expect(spaceCreateRecord).not.toHaveBeenCalled()
   })
 
-  it('uses the stable protocol-valid draft id as the record key', async () => {
-    await postToSpace(queryClient, SPACE, {...clients, thread: thread()})
+  const recordKeys = () =>
+    jest.mocked(spaceCreateRecord).mock.calls.map(call => call[4])
 
+  it.each([
+    ['a composer nanoid', 'V1StGXR8_Z5jdHi6B-myT'],
+    ['an id that is not even a record key', 'bad/id'],
+  ])('writes a TID record key for %s', async (_n, id) => {
+    await postToSpace(queryClient, SPACE, {...clients, thread: thread({}, id)})
+
+    const [rkey] = recordKeys()
+    expect(isValidTid(rkey)).toBe(true)
     expect(spaceCreateRecord).toHaveBeenCalledWith(
       client,
       SPACE,
       'app.bsky.feed.post',
       expect.objectContaining({text: 'hello'}),
-      'draft-operation-1',
+      rkey,
     )
   })
 
-  it('derives a stable record key from a saved draft id and post index', async () => {
-    const opts = {...clients, thread: thread(), draftId: '3mabcde234567'}
+  it('reuses the same TID when a publish is retried', async () => {
+    const saved = {...clients, thread: thread(), draftId: '3mabcde234567'}
 
-    await postToSpace(queryClient, SPACE, opts)
-    await postToSpace(queryClient, SPACE, opts)
+    await postToSpace(queryClient, SPACE, saved)
+    await postToSpace(queryClient, SPACE, saved)
+    await postToSpace(queryClient, SPACE, {
+      ...clients,
+      thread: thread({}, 'another-draft'),
+    })
 
-    expect(spaceCreateRecord).toHaveBeenNthCalledWith(
-      1,
-      client,
-      SPACE,
-      'app.bsky.feed.post',
-      expect.any(Object),
-      '3mabcde234567-0',
-    )
-    expect(spaceCreateRecord).toHaveBeenNthCalledWith(
-      2,
-      client,
-      SPACE,
-      'app.bsky.feed.post',
-      expect.any(Object),
-      '3mabcde234567-0',
-    )
+    const [first, retry, other] = recordKeys()
+    expect(isValidTid(first)).toBe(true)
+    expect(retry).toBe(first)
+    expect(other).not.toBe(first)
   })
 
   it('keeps a reply to a legacy post pointing at its stub URIs', async () => {
@@ -132,7 +133,7 @@ describe(postToSpace, () => {
       BLACKSKY_SPACE_URI,
       'app.bsky.feed.post',
       expect.objectContaining({reply: stubRefs}),
-      'draft-operation-1',
+      expect.any(String),
     )
   })
 
@@ -185,16 +186,5 @@ describe(postToSpace, () => {
       })
       expect(spaceCreateRecord).toHaveBeenCalled()
     })
-  })
-
-  it('rejects an invalid draft id before writing', async () => {
-    await expect(
-      postToSpace(queryClient, SPACE, {
-        ...clients,
-        thread: thread({}, 'bad/id'),
-      }),
-    ).rejects.toThrow(/record key/i)
-
-    expect(spaceCreateRecord).not.toHaveBeenCalled()
   })
 })

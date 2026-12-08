@@ -1,9 +1,6 @@
+import {TID} from '@atproto/common-web'
 import {type Client} from '@atproto/lex'
-import {
-  type AtUriString,
-  ensureValidRecordKey,
-  toDatetimeString,
-} from '@atproto/syntax'
+import {type AtUriString, toDatetimeString} from '@atproto/syntax'
 import {t} from '@lingui/core/macro'
 import {type QueryClient} from '@tanstack/react-query'
 
@@ -26,6 +23,18 @@ import {
   writeThreadgateRecord,
 } from '#/state/queries/threadgate'
 import {type ThreadDraft} from '#/view/com/composer/state/composer'
+
+// Post record keys must be TIDs, and a retried publish must reuse them so a
+// write that already landed is found again rather than duplicated.
+const postRecordKeys = new Map<string, string>()
+function postRecordKey(draftKey: string): string {
+  let rkey = postRecordKeys.get(draftKey)
+  if (!rkey) {
+    rkey = TID.nextStr()
+    postRecordKeys.set(draftKey, rkey)
+  }
+  return rkey
+}
 
 /**
  * Post a thread into a permissioned space.
@@ -129,8 +138,9 @@ export async function postToSpace(
     }
 
     opts.onStateChange?.(t`Posting to the private feed...`)
-    const rkey = opts.draftId ? `${opts.draftId}-${index}` : draft.id
-    ensureValidRecordKey(rkey)
+    const rkey = postRecordKey(
+      opts.draftId ? `${opts.draftId}-${index}` : draft.id,
+    )
     const written = await spaceCreateRecord(
       opts.pdsClient,
       space,
