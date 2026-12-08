@@ -74,7 +74,7 @@ function getRequestedAccountFromLanding(
 
 export function Provider({children}: React.PropsWithChildren<{}>) {
   const activeLanding = useActiveLanding()
-  const {hasSession} = useSession()
+  const {hasSession, currentAccount} = useSession()
 
   const requestedAccount = getRequestedAccountFromLanding(
     activeLanding,
@@ -85,6 +85,16 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
     showLoggedOut: Boolean(requestedAccount),
     requestedAccountSwitchTo: requestedAccount,
   })
+
+  // Starting a session closes the logged out view. Ending one leaves it as it
+  // is, so a request to sign in made while signing out survives.
+  const [prevDid, setPrevDid] = useState(currentAccount?.did)
+  if (currentAccount?.did !== prevDid) {
+    setPrevDid(currentAccount?.did)
+    if (currentAccount?.did) {
+      setState({showLoggedOut: false, requestedAccountSwitchTo: undefined})
+    }
+  }
 
   const controls = useMemo<Controls>(
     () => ({

@@ -169,18 +169,19 @@ function InnerApp() {
           <Splash isReady={isReady && hasCheckedLanding}>
             <VideoVolumeProvider>
               <ActiveVideoProvider>
-                <Fragment
-                  // Resets the entire tree below when it changes:
-                  key={currentAccount?.did}>
-                  <AnalyticsFeaturesContext>
-                    <QueryProvider currentDid={currentAccount?.did}>
-                      <BetaUserStorageSync />
-                      <ComposerProvider>
-                        <MessagesProvider>
-                          {/* LabelDefsProvider MUST come before ModerationOptsProvider */}
-                          <LabelDefsProvider>
-                            <ModerationOptsProvider>
-                              <LoggedOutViewProvider>
+                {/* Above the reset so a request to sign in survives signing out */}
+                <LoggedOutViewProvider>
+                  <Fragment
+                    // Resets the entire tree below when it changes:
+                    key={currentAccount?.did}>
+                    <AnalyticsFeaturesContext>
+                      <QueryProvider currentDid={currentAccount?.did}>
+                        <BetaUserStorageSync />
+                        <ComposerProvider>
+                          <MessagesProvider>
+                            {/* LabelDefsProvider MUST come before ModerationOptsProvider */}
+                            <LabelDefsProvider>
+                              <ModerationOptsProvider>
                                 <SelectedFeedProvider>
                                   <HiddenRepliesProvider>
                                     <HomeBadgeProvider>
@@ -210,14 +211,14 @@ function InnerApp() {
                                     </HomeBadgeProvider>
                                   </HiddenRepliesProvider>
                                 </SelectedFeedProvider>
-                              </LoggedOutViewProvider>
-                            </ModerationOptsProvider>
-                          </LabelDefsProvider>
-                        </MessagesProvider>
-                      </ComposerProvider>
-                    </QueryProvider>
-                  </AnalyticsFeaturesContext>
-                </Fragment>
+                              </ModerationOptsProvider>
+                            </LabelDefsProvider>
+                          </MessagesProvider>
+                        </ComposerProvider>
+                      </QueryProvider>
+                    </AnalyticsFeaturesContext>
+                  </Fragment>
+                </LoggedOutViewProvider>
                 <ToastOutlet />
               </ActiveVideoProvider>
             </VideoVolumeProvider>
