@@ -2,7 +2,11 @@
 import {AtUri} from '@atproto/syntax'
 import {type QueryClient} from '@tanstack/react-query'
 
-import {PUBLIC_APPVIEW, VIDEO_SERVICE} from '#/lib/constants'
+import {
+  BSKY_APP_ACCOUNT_DID,
+  PUBLIC_APPVIEW,
+  VIDEO_SERVICE,
+} from '#/lib/constants'
 import {type com} from '#/lexicons'
 import {isDidBlocked} from './my-blocked-accounts'
 import {isDidMuted} from './my-muted-accounts'
@@ -229,9 +233,6 @@ export async function buildSyntheticProfileView(
   }
 }
 
-// Blacksky moderation account DID - labels from this account are authoritative
-const BLACKSKY_MOD_DID = 'did:plc:d2mkddsbmnrgr3domzg5qexf'
-
 // Label values that indicate content should not be shown
 const MODERATION_LABEL_VALUES = ['!takedown', '!suspend', '!hide']
 
@@ -305,7 +306,7 @@ export async function fetchAppviewLabels(
       'uriPatterns',
       `at://${authorDid}/app.bsky.actor.profile/self`,
     )
-    for (const did of new Set([...labelerDids, BLACKSKY_MOD_DID])) {
+    for (const did of new Set([...labelerDids, BSKY_APP_ACCOUNT_DID])) {
       params.append('sources', did)
     }
     const res = await fetch(

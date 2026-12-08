@@ -1,5 +1,6 @@
 import {Client, type Service} from '@atproto/lex'
 
+import {BSKY_APP_ACCOUNT_DID} from '#/lib/constants'
 import {logger} from '#/logger'
 import {MOD_PROXY_DID} from '#/env'
 
@@ -19,7 +20,7 @@ export const IN_LABELER = 'did:plc:srr4rdvgzkbx6t7fxqtt6j5t' // India
  */
 export const EU_LABELER = 'did:plc:z57lz5dhgz2dkjogoysm3vut'
 
-export const BLACKSKY_LABELER = 'did:plc:d2mkddsbmnrgr3domzg5qexf'
+export const BLACKSKY_LABELER = BSKY_APP_ACCOUNT_DID
 
 /**
  * This app's own moderation service: where its moderation inbox is read and

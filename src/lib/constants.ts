@@ -1,5 +1,6 @@
 import {type Insets, Platform} from 'react-native'
 import {type Service} from '@atproto/lex'
+import {type DidString} from '@atproto/syntax'
 import {api} from '@bsky/sdk'
 
 import {BLUESKY_PROXY_DID, CHAT_PROXY_DID, IS_DEV, MOD_PROXY_DID} from '#/env'
@@ -154,8 +155,13 @@ export const LANG_DROPDOWN_HITSLOP = {top: 10, bottom: 10, left: 4, right: 4}
 export const BACK_HITSLOP = HITSLOP_30
 export const MAX_POST_LINES = 25
 
-export const BSKY_APP_ACCOUNT_DID = 'did:plc:d2mkddsbmnrgr3domzg5qexf'
-export const BLACKSKY_COMMUNITY_DID = 'did:plc:kta7dqcqoamo5ixlajxbtjps'
+// A local stack mints its own DIDs for these accounts.
+export const BSKY_APP_ACCOUNT_DID: DidString =
+  (__DEV__ && process.env.EXPO_PUBLIC_BLACKSKY_LABELER_DID) ||
+  'did:plc:d2mkddsbmnrgr3domzg5qexf'
+export const BLACKSKY_COMMUNITY_DID: DidString =
+  (__DEV__ && process.env.EXPO_PUBLIC_BLACKSKY_COMMUNITY_DID) ||
+  'did:plc:kta7dqcqoamo5ixlajxbtjps'
 export const FOUNDER_DID = 'did:plc:w4xbfzo7kqfes5zb7r6qv3rw'
 
 export const BSKY_FEED_OWNER_DIDS = [BSKY_APP_ACCOUNT_DID, FOUNDER_DID]
