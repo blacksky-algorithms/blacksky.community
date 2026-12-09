@@ -124,6 +124,9 @@ jobs:
           echo "EXPO_PUBLIC_METRICS_API_HOST=${{ secrets.EXPO_PUBLIC_METRICS_API_HOST }}" >> .env
           echo "EXPO_PUBLIC_GROWTHBOOK_API_HOST=${{ secrets.EXPO_PUBLIC_GROWTHBOOK_API_HOST }}" >> .env
           echo "EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY=${{ (inputs.channel || 'testflight') == 'testflight' && secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY_STAGING || secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY }}" >> .env
+          if [ "$CHANNEL" = "testflight" ]; then
+            echo "EXPO_PUBLIC_BFF_ORIGIN=https://staging-backend.blacksky.community" >> .env
+          fi
           echo "$json" > google-services.json
 
       - name: 🚀 Publish OTA Update (eoas)
@@ -252,6 +255,7 @@ jobs:
           echo "EXPO_PUBLIC_METRICS_API_HOST=${{ secrets.EXPO_PUBLIC_METRICS_API_HOST }}" >> .env
           echo "EXPO_PUBLIC_GROWTHBOOK_API_HOST=${{ secrets.EXPO_PUBLIC_GROWTHBOOK_API_HOST }}" >> .env
           echo "EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY=${{ secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY_STAGING || secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY }}" >> .env
+          echo "EXPO_PUBLIC_BFF_ORIGIN=https://staging-backend.blacksky.community" >> .env
           echo "${{ secrets.GOOGLE_SERVICES_TOKEN }}" > google-services.json
 
       - name: 🏗️ EAS Build
@@ -399,6 +403,7 @@ jobs:
           echo "EXPO_PUBLIC_METRICS_API_HOST=${{ secrets.EXPO_PUBLIC_METRICS_API_HOST }}" >> .env
           echo "EXPO_PUBLIC_GROWTHBOOK_API_HOST=${{ secrets.EXPO_PUBLIC_GROWTHBOOK_API_HOST }}" >> .env
           echo "EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY=${{ secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY_STAGING || secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY }}" >> .env
+          echo "EXPO_PUBLIC_BFF_ORIGIN=https://staging-backend.blacksky.community" >> .env
           echo "$json" > google-services.json
 
       - name: 🏗️ EAS Build

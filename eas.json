@@ -71,7 +71,8 @@
       },
       "channel": "testflight",
       "env": {
-        "EXPO_PUBLIC_ENV": "testflight"
+        "EXPO_PUBLIC_ENV": "testflight",
+        "EXPO_PUBLIC_BFF_ORIGIN": "https://staging-backend.blacksky.community"
       }
     },
     "testflight-android": {
@@ -85,7 +86,8 @@
       },
       "channel": "testflight",
       "env": {
-        "EXPO_PUBLIC_ENV": "testflight"
+        "EXPO_PUBLIC_ENV": "testflight",
+        "EXPO_PUBLIC_BFF_ORIGIN": "https://staging-backend.blacksky.community"
       }
     },
     "sideload-android": {

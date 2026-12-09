@@ -137,6 +137,8 @@ jobs:
       # EXPO_PUBLIC_ENV is handled in eas.json
       - name: ✏️ Write environment variables
         id: env
+        env:
+          PROFILE: ${{ inputs.profile || 'testflight' }}
         run: |
           echo "${{ secrets.ENV_TOKEN }}" > .env
           echo "EXPO_PUBLIC_RELEASE_VERSION=$(jq -r '.version' package.json)" >> .env
@@ -150,6 +152,9 @@ jobs:
           echo "EXPO_PUBLIC_METRICS_API_HOST=${{ secrets.EXPO_PUBLIC_METRICS_API_HOST }}" >> .env
           echo "EXPO_PUBLIC_GROWTHBOOK_API_HOST=${{ secrets.EXPO_PUBLIC_GROWTHBOOK_API_HOST }}" >> .env
           echo "EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY=${{ (inputs.profile || 'testflight') == 'testflight' && secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY_STAGING || secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY }}" >> .env
+          if [ "$PROFILE" = "testflight" ]; then
+            echo "EXPO_PUBLIC_BFF_ORIGIN=https://staging-backend.blacksky.community" >> .env
+          fi
           echo "${{ secrets.GOOGLE_SERVICES_TOKEN }}" > google-services.json
 
       - name: 🏗️ EAS Build
