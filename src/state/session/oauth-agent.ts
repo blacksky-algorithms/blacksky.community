@@ -16,9 +16,12 @@ import {
 import {OAuthCore, type OAuthSessionBundle} from './session-core'
 import {type SessionAccount} from './types'
 
-type OAuthSessionHandle = Pick<OAuthSession, 'did' | 'fetchHandler'>
+export type OAuthSessionHandle = Pick<OAuthSession, 'did' | 'fetchHandler'>
 
-type OAuthBundleResult = {account: SessionAccount; bundle: OAuthSessionBundle}
+export type OAuthBundleResult = {
+  account: SessionAccount
+  bundle: OAuthSessionBundle
+}
 
 /*
  * app.bsky.actor.getPreferences / putPreferences and the space record methods
@@ -80,7 +83,7 @@ export function buildOAuthAgent(session: OAuthSessionHandle): Agent {
   }
 }
 
-function buildOAuthBundle(
+export function buildOAuthBundle(
   session: OAuthSessionHandle,
   issuer: string,
 ): OAuthSessionBundle {

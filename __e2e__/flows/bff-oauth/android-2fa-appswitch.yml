@@ -1,0 +1,30 @@
+appId: community.blacksky.app
+---
+# Layer 4 (Android) — 2FA Custom Tab app-switch survival.
+# Verifies showInRecents: true keeps the Custom Tab alive and the phantom
+# `dismiss` event from expo-web-browser is ignored while awaiting the deep link.
+- launchApp:
+    clearState: true
+- tapOn:
+    text: "Sign in"
+- tapOn:
+    id: "loginUsernameInput"
+- inputText: "alice.sim.test"
+- tapOn:
+    id: "loginNextButton"
+# Switch away to Android Settings (simulating switching to an email/2FA app)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - launchApp:
+          appId: "com.android.settings"
+      - waitForAnimationToEnd
+      - launchApp:
+          appId: "community.blacksky.app"
+          stopApp: false
+# Verify the sign-in flow did NOT error out on phantom dismiss and completes cleanly.
+- extendedWaitUntil:
+    visible: "Following"
+    timeout: 20000
+- assertNotVisible: "Sign-in failed"

@@ -1,0 +1,27 @@
+appId: community.blacksky.app
+---
+# Layer 4 — Native PKCE sign-in & cold kill/relaunch across token expiry.
+# Expects local blacksky-bff + sim_pds running (see scripts/run-bff-native-e2e.sh)
+# with SIM_PDS_ORIGIN configured to a short access-token TTL (e.g. 4s).
+- launchApp:
+    clearState: true
+- tapOn:
+    text: "Sign in"
+- tapOn:
+    id: "loginUsernameInput"
+- inputText: "alice.sim.test"
+- tapOn:
+    id: "loginNextButton"
+# sim_pds auto-approves /oauth/authorize and redirects to community.blacksky:/auth/handoff?code=...
+- extendedWaitUntil:
+    visible: "Following"
+    timeout: 20000
+# Kill the app completely, wait past the 4s access-token expiry on sim_pds, then relaunch.
+- stopApp
+- waitForAnimationToEnd:
+    timeout: 5000
+- launchApp
+- extendedWaitUntil:
+    visible: "Following"
+    timeout: 20000
+- assertNotVisible: "Sorry! Your session expired."

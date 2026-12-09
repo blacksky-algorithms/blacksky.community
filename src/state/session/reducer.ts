@@ -76,6 +76,17 @@ function createPublicBundleState(): BundleState {
   }
 }
 
+function clearOAuthFlags(account: SessionAccount): SessionAccount {
+  if (
+    account.isOauthSession === undefined &&
+    account.isBffSession === undefined
+  ) {
+    return account
+  }
+  const {isOauthSession: _oauth, isBffSession: _bff, ...rest} = account
+  return rest
+}
+
 export function getInitialState(persistedAccounts: SessionAccount[]): State {
   return {
     accounts: persistedAccounts,
@@ -208,7 +219,7 @@ let reducer = (state: State, action: Action): State => {
         accounts: state.accounts.map(a =>
           a.did === accountDid
             ? {
-                ...a,
+                ...clearOAuthFlags(a),
                 refreshJwt: undefined,
                 accessJwt: undefined,
               }
@@ -232,7 +243,7 @@ let reducer = (state: State, action: Action): State => {
 
       return {
         accounts: state.accounts.map(a => ({
-          ...a,
+          ...clearOAuthFlags(a),
           // Clear tokens for *every* account (this is a hard logout).
           refreshJwt: undefined,
           accessJwt: undefined,
@@ -244,7 +255,9 @@ let reducer = (state: State, action: Action): State => {
     case 'oauth-session-terminated': {
       if (state.currentBundleState.did !== action.accountDid) return state
       return {
-        accounts: state.accounts,
+        accounts: state.accounts.map(a =>
+          a.did === action.accountDid ? clearOAuthFlags(a) : a,
+        ),
         currentBundleState: createPublicBundleState(),
         needsPersist: true,
       }

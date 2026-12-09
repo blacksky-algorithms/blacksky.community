@@ -1,4 +1,4 @@
-import {useRef, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {Keyboard, LayoutAnimation, Platform, View} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
@@ -12,6 +12,11 @@ import {
 } from '#/lib/strings/handles'
 import {logger} from '#/logger'
 import {useSessionApi} from '#/state/session'
+import {
+  bffStartWebSignIn,
+  isBffOAuthEnabled,
+  signInBffNative,
+} from '#/state/session/bff-session'
 import {getOAuthClient, signInNativeAndroid} from '#/state/session/oauth-client'
 import {
   isHandleResolutionError,
@@ -50,6 +55,12 @@ export const LoginForm = ({
   const [awaitingRedirect, setAwaitingRedirect] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   const processingRef = useRef(false)
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort()
+    }
+  }, [])
   const [identifierValue, setIdentifierValue] = useState<string>(
     initialHandle || '',
   )
@@ -182,38 +193,73 @@ export const LoginForm = ({
     }
 
     ax.metric('signin:submitted', {method: 'oauth'})
-    const client = getOAuthClient()
+    const useBff = isBffOAuthEnabled()
     const controller = Platform.OS === 'android' ? new AbortController() : null
     if (controller) {
       abortRef.current = controller
       setAwaitingRedirect(true)
     }
-    /* eslint-disable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access -- Expo OAuth types do not resolve in Linux CI */
-    const doSignIn = (id: string) =>
-      controller
-        ? signInNativeAndroid(client, id, {signal: controller.signal})
-        : client.signIn(id)
 
     try {
-      let session
-      try {
-        session = await doSignIn(identifier)
-      } catch (e) {
-        if (!isHandleResolutionError(e)) throw e
-        if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
-        const did = await resolveDeactivatedHandle(identifier)
-        if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
-        session = await doSignIn(did)
-      }
-      /* eslint-enable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
+      if (useBff) {
+        setIsProcessing(true)
+        const doBffSignIn = async (id: string) => {
+          if (Platform.OS === 'web') {
+            const {authorizeUrl} = await bffStartWebSignIn({handle: id})
+            window.location.assign(authorizeUrl)
+            return null
+          }
+          return await signInBffNative({
+            handle: id,
+            signal: controller?.signal,
+          })
+        }
 
-      // On native, signInNativeAndroid/signIn returns the session directly.
-      // On web, the browser redirects away and App.web.tsx handles the callback.
-      if (Platform.OS !== 'web' && session) {
-        await login(
-          {service: '', identifier: '', password: '', oauthSession: session},
-          'LoginForm',
-        )
+        let bffSession
+        try {
+          bffSession = await doBffSignIn(identifier)
+        } catch (e) {
+          if (!isHandleResolutionError(e)) throw e
+          if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
+          const did = await resolveDeactivatedHandle(identifier)
+          if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
+          bffSession = await doBffSignIn(did)
+        }
+
+        if (Platform.OS !== 'web' && bffSession) {
+          await login(
+            {service: '', identifier: '', password: '', bffSession},
+            'LoginForm',
+          )
+        }
+      } else {
+        const client = getOAuthClient()
+        /* eslint-disable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access -- Expo OAuth types do not resolve in Linux CI */
+        const doSignIn = (id: string) =>
+          controller
+            ? signInNativeAndroid(client, id, {signal: controller.signal})
+            : client.signIn(id)
+
+        let session
+        try {
+          session = await doSignIn(identifier)
+        } catch (e) {
+          if (!isHandleResolutionError(e)) throw e
+          if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
+          const did = await resolveDeactivatedHandle(identifier)
+          if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
+          session = await doSignIn(did)
+        }
+        /* eslint-enable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
+
+        // On native, signInNativeAndroid/signIn returns the session directly.
+        // On web, the browser redirects away and App.web.tsx handles the callback.
+        if (Platform.OS !== 'web' && session) {
+          await login(
+            {service: '', identifier: '', password: '', oauthSession: session},
+            'LoginForm',
+          )
+        }
       }
     } catch (e) {
       const errMsg = String(e)
@@ -354,7 +400,10 @@ export const LoginForm = ({
           variant="solid"
           color="secondary"
           size="large"
-          onPress={onPressBack}>
+          onPress={() => {
+            abortRef.current?.abort()
+            onPressBack()
+          }}>
           <ButtonText>
             <Trans>Back</Trans>
           </ButtonText>

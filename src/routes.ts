@@ -9,6 +9,7 @@ type AllNavigatableRoutes = Omit<
 export const router = new Router<AllNavigatableRoutes>({
   Home: ['/', '/download'],
   AuthCallback: '/auth/web/callback',
+  BffAuthCallback: '/auth/bff/callback',
   Search: '/search',
   Atmosphere: '/atmosphere',
   Feeds: '/feeds',

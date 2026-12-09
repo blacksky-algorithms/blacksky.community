@@ -19,12 +19,18 @@ import {AnalyticsContext, useAnalyticsBase, utils} from '#/analytics'
 import {IS_WEB} from '#/env'
 import {com} from '#/lexicons'
 import {emitSessionDropped} from '../events'
+import {
+  bffLogoutAccount,
+  bffLogoutEveryAccount,
+  bffResumeSessionBundle,
+} from './bff-session'
 import {getPublicAppviewClient} from './clients'
 import {createSessionBundleAndCreateAccount} from './create-account'
 import {pickExpiryRescueCandidate} from './expiry-rescue'
 import {
   createOAuthSessionBundle,
   resumeOAuthSessionBundleWithRetry,
+  withTimeout,
 } from './oauth-agent'
 import {categorizeOauthError, setOauthTelemetrySink} from './oauth-telemetry'
 import {type Action, getInitialState, reducer, type State} from './reducer'
@@ -320,9 +326,11 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
     async (params, logContext) => {
       addSessionDebugLog({type: 'method:start', method: 'login'})
       const signal = cancelPendingTask()
-      const {bundle, account} = params.oauthSession
-        ? await createOAuthSessionBundle(params.oauthSession)
-        : await createSessionBundleAndLogin(params, onSessionChange)
+      const {bundle, account} = params.bffSession
+        ? params.bffSession
+        : params.oauthSession
+          ? await createOAuthSessionBundle(params.oauthSession)
+          : await createSessionBundleAndLogin(params, onSessionChange)
 
       if (signal.aborted) {
         // The factory returns an armed bundle, so a superseded login must dispose it.
@@ -336,7 +344,10 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
       })
       ax.metric(
         'account:loggedIn',
-        {logContext, withPassword: !params.oauthSession},
+        {
+          logContext,
+          withPassword: !params.oauthSession && !params.bffSession,
+        },
         {session: utils.accountToSessionMetadata(account)},
       )
       addSessionDebugLog({
@@ -355,19 +366,28 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
       addSessionDebugLog({type: 'method:start', method: 'logout'})
       cancelPendingTask()
       const prevState = store.getState()
-      unregisterActiveOauthPushToken(prevState)
+      const prevAccount = prevState.accounts.find(
+        a => a.did === prevState.currentBundleState.did,
+      )
+      const pushUnregister = unregisterActiveOauthPushToken(prevState)
       store.dispatch({
         type: 'logged-out-current-account',
       })
+      if (prevAccount?.isBffSession) {
+        void withTimeout(pushUnregister, 2_000, 'push unregister timed out')
+          .catch(() => {})
+          .then(() =>
+            bffLogoutAccount({
+              did: prevAccount.did,
+              surface: IS_WEB ? 'web' : 'native',
+            }),
+          )
+      }
       ax.metric(
         'account:loggedOut',
         {logContext, scope: 'current'},
         {
-          session: utils.accountToSessionMetadata(
-            prevState.accounts.find(
-              a => a.did === prevState.currentBundleState.did,
-            ),
-          ),
+          session: utils.accountToSessionMetadata(prevAccount),
         },
       )
       addSessionDebugLog({type: 'method:end', method: 'logout'})
@@ -387,10 +407,23 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
       addSessionDebugLog({type: 'method:start', method: 'logout'})
       cancelPendingTask()
       const prevState = store.getState()
-      unregisterActiveOauthPushToken(prevState)
+      const bffDids = prevState.accounts
+        .filter(a => a.isBffSession)
+        .map(a => a.did)
+      const pushUnregister = unregisterActiveOauthPushToken(prevState)
       store.dispatch({
         type: 'logged-out-every-account',
       })
+      if (bffDids.length > 0) {
+        void withTimeout(pushUnregister, 2_000, 'push unregister timed out')
+          .catch(() => {})
+          .then(() =>
+            bffLogoutEveryAccount({
+              dids: bffDids,
+              surface: IS_WEB ? 'web' : 'native',
+            }),
+          )
+      }
       ax.metric(
         'account:loggedOut',
         {logContext, scope: 'every'},
@@ -421,7 +454,22 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
       })
       const signal = cancelPendingTask()
       let resumed: {bundle: SessionBundle; account: SessionAccount}
-      if (storedAccount.isOauthSession) {
+      if (storedAccount.isBffSession) {
+        try {
+          resumed = await bffResumeSessionBundle({
+            account: storedAccount,
+            surface: IS_WEB ? 'web' : 'native',
+            keepOnTransientFailure: isAppLaunch,
+          })
+        } catch (e) {
+          ax.metric('oauth:sessionResumeFailed', {
+            logContext: isSwitchingAccounts ? 'SwitchAccount' : 'AppBoot',
+            errorCategory: categorizeOauthError(e),
+            message: (e instanceof Error ? e.message : String(e)).slice(0, 200),
+          })
+          throw e
+        }
+      } else if (storedAccount.isOauthSession) {
         try {
           resumed = await resumeOAuthSessionBundleWithRetry(
             storedAccount,
@@ -477,7 +525,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         onboardingDispatch({type: 'skip'})
       }
     },
-    [store, onSessionChange, cancelPendingTask, onboardingDispatch],
+    [ax, store, onSessionChange, cancelPendingTask, onboardingDispatch],
   )
 
   const partialRefreshSession = useCallback<
@@ -605,13 +653,24 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         account: redactAccount(account),
       })
       cancelPendingTask()
-      if (store.getState().currentBundleState.did === account.did) {
-        unregisterActiveOauthPushToken(store.getState())
-      }
+      const pushUnregister =
+        store.getState().currentBundleState.did === account.did
+          ? unregisterActiveOauthPushToken(store.getState())
+          : Promise.resolve()
       store.dispatch({
         type: 'removed-account',
         accountDid: account.did,
       })
+      if (account.isBffSession) {
+        void withTimeout(pushUnregister, 2_000, 'push unregister timed out')
+          .catch(() => {})
+          .then(() =>
+            bffLogoutAccount({
+              did: account.did,
+              surface: IS_WEB ? 'web' : 'native',
+            }),
+          )
+      }
       addSessionDebugLog({
         type: 'method:end',
         method: 'removeAccount',
@@ -671,11 +730,16 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
       ) {
         cancelPendingTask()
       }
-      if (syncedAccount && syncedAccount.refreshJwt) {
+      if (
+        syncedAccount &&
+        (syncedAccount.refreshJwt ||
+          syncedAccount.isBffSession ||
+          syncedAccount.isOauthSession)
+      ) {
         if (syncedAccount.did !== state.currentBundleState.did) {
           // The leader refreshes before broadcasting, so followers receive fresh tokens.
           void resumeSession(syncedAccount)
-        } else {
+        } else if (syncedAccount.refreshJwt) {
           /*
            * PasswordSession cannot be patched in place. Rebuild from the tokens
            * the leader already refreshed, then dispose the previous bundle.
@@ -811,18 +875,18 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
   )
 }
 
-function unregisterActiveOauthPushToken(state: State) {
+function unregisterActiveOauthPushToken(state: State): Promise<void> {
   const did = state.currentBundleState.did
   const account = state.accounts.find(candidate => candidate.did === did)
-  if (!account?.isOauthSession) return
+  if (!account?.isOauthSession) return Promise.resolve()
   const bundle = state.currentBundleState.bundle as unknown as SessionBundle
-  void unregisterPushToken([
+  return unregisterPushToken([
     {
       client: bundle.appviewClient,
       service: account.service,
       handle: account.handle,
     },
-  ])
+  ]).catch(() => {})
 }
 
 function useOneTaskAtATime() {

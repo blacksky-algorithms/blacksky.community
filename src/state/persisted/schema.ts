@@ -41,6 +41,7 @@ const accountSchema = z.object({
   pdsUrl: z.string().optional(),
   isSelfHosted: z.boolean().optional(),
   isOauthSession: z.boolean().optional(),
+  isBffSession: z.boolean().optional(),
   /**
    * Slug of the community this account was created in (chosen at signup).
    * Used on native to deterministically resolve the account's brand — and to

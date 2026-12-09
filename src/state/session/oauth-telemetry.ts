@@ -72,7 +72,8 @@ export function categorizeOauthError(
   }
   if (
     str.includes('session was deleted by another process') ||
-    str.includes('The session was revoked')
+    str.includes('The session was revoked') ||
+    str.includes('session_revoked')
   ) {
     return 'sessionDeleted'
   }
@@ -82,6 +83,7 @@ export function categorizeOauthError(
   // deleting the local session.
   if (
     str.includes('Session expired') ||
+    str.includes('session_expired') ||
     (str.includes('invalid_grant') && str.includes('Session expired'))
   ) {
     return 'sessionExpired'

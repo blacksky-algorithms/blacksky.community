@@ -32,6 +32,7 @@ export type ModerationInboxTab = 'reports' | 'account'
 export type CommonNavigatorParams = {
   NotFound: undefined
   AuthCallback: undefined
+  BffAuthCallback: {did?: string; auth_error?: string} | undefined
   Atmosphere: undefined
   Lists: undefined
   Event: {name: string; rkey: string}

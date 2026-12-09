@@ -54,6 +54,10 @@ import {
   useSession,
   useSessionApi,
 } from '#/state/session'
+import {
+  completeBffWebCallback,
+  consumePendingBffWebLogin,
+} from '#/state/session/bff-session'
 import {getOAuthClient} from '#/state/session/oauth-client'
 import {readLastActiveAccount} from '#/state/session/util'
 import {Provider as ShellStateProvider} from '#/state/shell'
@@ -99,6 +103,13 @@ function hasOAuthCallbackParams(): boolean {
   return params.has('state') && (params.has('code') || params.has('error'))
 }
 
+function isBffAuthCallbackPath(): boolean {
+  return (
+    window.parent === window &&
+    window.location.pathname === '/auth/bff/callback'
+  )
+}
+
 function InnerApp() {
   const [isReady, setIsReady] = useState(false)
   const {currentAccount} = useSession()
@@ -132,6 +143,46 @@ function InnerApp() {
             return
           }
           /* eslint-enable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
+        }
+
+        // Check for BFF web OAuth callback before resuming any prior account.
+        if (isBffAuthCallbackPath()) {
+          const params = new URLSearchParams(window.location.search)
+          if (params.has('auth_error')) {
+            consumePendingBffWebLogin()
+          } else if (consumePendingBffWebLogin()) {
+            try {
+              const bffSession = await completeBffWebCallback({
+                did: params.get('did') ?? undefined,
+              })
+              await login(
+                {
+                  service: '',
+                  identifier: '',
+                  password: '',
+                  bffSession,
+                },
+                'LoginForm',
+              )
+              await features.init
+              window.history.replaceState(null, '', '/')
+              return
+            } catch (e) {
+              logger.error('BFF OAuth callback failed on launch', {
+                error: e instanceof Error ? e.message : String(e),
+              })
+              // Defer error toast to BffAuthCallback once ToastOutlet mounts.
+              window.history.replaceState(
+                null,
+                '',
+                '/auth/bff/callback?auth_error=callback_failed',
+              )
+            }
+          } else {
+            // Ignore unsolicited `/auth/bff/callback` links that were not
+            // initiated by `bffStartWebSignIn` in this tab.
+            window.history.replaceState(null, '', '/')
+          }
         }
 
         if (account) {

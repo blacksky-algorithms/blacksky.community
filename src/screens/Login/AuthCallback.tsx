@@ -48,3 +48,15 @@ export function AuthCallback() {
 
   return null
 }
+
+export function BffAuthCallback() {
+  const navigation = useNavigation<NavigationProp>()
+
+  useEffect(() => {
+    navigation.dispatch(
+      getHomeNavigationAction(navigation.getState(), 'replace'),
+    )
+  }, [navigation])
+
+  return null
+}

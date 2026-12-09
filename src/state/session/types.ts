@@ -2,6 +2,7 @@ import {type OAuthSession} from '@atproto/oauth-client'
 
 import {type PersistedAccount} from '#/state/persisted'
 import {type Metrics} from '#/analytics/metrics'
+import {type OAuthSessionBundle} from './session-core'
 
 export type SessionAccount = PersistedAccount
 
@@ -37,6 +38,7 @@ export type SessionApiContext = {
       password: string
       authFactorToken?: string | undefined
       oauthSession?: OAuthSession
+      bffSession?: {account: SessionAccount; bundle: OAuthSessionBundle}
     },
     logContext: Metrics['account:loggedIn']['logContext'],
   ) => Promise<void>

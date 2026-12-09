@@ -8,9 +8,17 @@ import {getErrorStatus} from '#/lib/xrpc-error'
 import {com} from '#/lexicons'
 
 export function isHandleResolutionError(e: unknown): boolean {
-  if (e && typeof e === 'object' && 'name' in e) {
-    const name = (e as {name?: unknown}).name
-    if (name === 'IdentityResolverError' || name === 'HandleResolverError') {
+  if (e && typeof e === 'object') {
+    if ('name' in e) {
+      const name = (e as {name?: unknown}).name
+      if (name === 'IdentityResolverError' || name === 'HandleResolverError') {
+        return true
+      }
+    }
+    if (
+      'error' in e &&
+      (e as {error?: unknown}).error === 'identity_resolution_failed'
+    ) {
       return true
     }
   }
@@ -18,7 +26,8 @@ export function isHandleResolutionError(e: unknown): boolean {
   return (
     s.includes('Unable to resolve handle') ||
     s.includes('does not resolve to a DID') ||
-    s.includes('Failed to resolve identity')
+    s.includes('Failed to resolve identity') ||
+    s.includes('identity_resolution_failed')
   )
 }
 
