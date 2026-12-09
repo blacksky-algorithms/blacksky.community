@@ -15,7 +15,7 @@ if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
   window.location.replace(url.toString())
 }
 
-import {Fragment, useEffect, useState} from 'react'
+import {Fragment, useEffect, useRef, useState} from 'react'
 import {KeyboardProvider as KeyboardControllerProvider} from 'react-native-keyboard-controller'
 import {SafeAreaProvider} from 'react-native-safe-area-context'
 import {BackgroundNotificationPreferencesProvider} from '@bsky.app/expo-background-notification-handler/src/BackgroundNotificationHandlerProvider'
@@ -24,6 +24,7 @@ import {useLingui} from '@lingui/react/macro'
 import {BrandProvider, useBrand} from '#/lib/community/BrandContext'
 import {Provider as HotkeysProvider} from '#/lib/hotkeys'
 import {QueryProvider} from '#/lib/react-query'
+import {cleanError} from '#/lib/strings/errors'
 import {ThemeProvider} from '#/lib/ThemeContext'
 import {Provider as TranslateOnDeviceProvider} from '#/lib/translation'
 import I18nProvider from '#/locale/i18nProvider'
@@ -55,13 +56,7 @@ import {
   useSession,
   useSessionApi,
 } from '#/state/session'
-import {
-  completeBffWebCallback,
-  consumePendingBffWebLogin,
-  isBffOAuthEnabled,
-  recoverBffWebSessionFromCookie,
-} from '#/state/session/bff-session'
-import {getOAuthClient} from '#/state/session/oauth-client'
+import {resolveWebOAuthLaunch} from '#/state/session/oauth-launch.web'
 import {readLastActiveAccount} from '#/state/session/util'
 import {Provider as ShellStateProvider} from '#/state/shell'
 import {Provider as ComposerProvider} from '#/state/shell/composer'
@@ -86,7 +81,6 @@ import {ToastOutlet} from '#/components/Toast'
 import {
   AnalyticsContext,
   AnalyticsFeaturesContext,
-  features,
   setupDeviceId,
 } from '#/analytics'
 import {getDeviceId} from '#/analytics/identifiers'
@@ -97,26 +91,11 @@ import {Provider as HideBottomBarBorderProvider} from './lib/hooks/useHideBottom
 void identifyDevice(getDeviceId(), setupDeviceId)
 void prefetchAppConfig()
 
-function hasOAuthCallbackParams(): boolean {
-  if (window.parent !== window) return false
-
-  const hash = new URLSearchParams(window.location.hash.slice(1))
-  const query = new URLSearchParams(window.location.search)
-  const params = hash.has('state') ? hash : query
-  return params.has('state') && (params.has('code') || params.has('error'))
-}
-
-function isBffAuthCallbackPath(): boolean {
-  return (
-    window.parent === window &&
-    window.location.pathname === '/auth/bff/callback'
-  )
-}
-
 function InnerApp() {
   const [isReady, setIsReady] = useState(false)
+  const pendingAuthErrorRef = useRef<string | null>(null)
   const {currentAccount} = useSession()
-  const {resumeSession, login} = useSessionApi()
+  const {resumeSession, loginWithOAuth} = useSessionApi()
   const theme = useColorModeTheme()
   const brand = useBrand()
   const {t: l} = useLingui()
@@ -126,90 +105,27 @@ function InnerApp() {
   useEffect(() => {
     async function onLaunch(account?: SessionAccount) {
       try {
-        // Check for OAuth callback params first (loopback redirects to /)
-        if (hasOAuthCallbackParams()) {
-          const client = getOAuthClient()
-          /* eslint-disable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access -- Expo OAuth types do not resolve under the web TS project in Linux CI */
-          const result = await client.init()
-          if (result?.session) {
-            await login(
-              {
-                service: '',
-                identifier: '',
-                password: '',
-                oauthSession: result.session,
-              },
-              'LoginForm',
-            )
-            // Clear hash fragment after processing
-            window.history.replaceState(null, '', window.location.pathname)
-            return
+        const launch = await resolveWebOAuthLaunch({
+          hasStoredAccount: Boolean(account),
+          hasPersistedAccounts: persisted.get('session').accounts.length > 0,
+        })
+        if (launch.kind === 'session') {
+          try {
+            await loginWithOAuth(launch.input, 'LoginForm')
+          } catch (e) {
+            logger.error('OAuth callback login failed on launch', {
+              error: e instanceof Error ? e.message : String(e),
+            })
+            pendingAuthErrorRef.current = 'callback_failed'
           }
-          /* eslint-enable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
+          return
         }
-
-        // Check for BFF web OAuth callback before resuming any prior account.
-        if (isBffAuthCallbackPath()) {
-          const params = new URLSearchParams(window.location.search)
-          if (params.has('auth_error')) {
-            consumePendingBffWebLogin()
-          } else if (consumePendingBffWebLogin()) {
-            try {
-              const bffSession = await completeBffWebCallback({
-                did: params.get('did') ?? undefined,
-              })
-              await login(
-                {
-                  service: '',
-                  identifier: '',
-                  password: '',
-                  bffSession,
-                },
-                'LoginForm',
-              )
-              await features.init
-              window.history.replaceState(null, '', '/')
-              return
-            } catch (e) {
-              logger.error('BFF OAuth callback failed on launch', {
-                error: e instanceof Error ? e.message : String(e),
-              })
-              // Defer error toast to BffAuthCallback once ToastOutlet mounts.
-              window.history.replaceState(
-                null,
-                '',
-                '/auth/bff/callback?auth_error=callback_failed',
-              )
-            }
-          } else {
-            // Ignore unsolicited `/auth/bff/callback` links that were not
-            // initiated by `bffStartWebSignIn` in this tab.
-            window.history.replaceState(null, '', '/')
-          }
+        if (launch.kind === 'error') {
+          pendingAuthErrorRef.current = launch.authError
         }
 
         if (account) {
           await resumeSession(account, false, true)
-        } else {
-          await features.init
-          if (
-            isBffOAuthEnabled() &&
-            persisted.get('session').accounts.length === 0
-          ) {
-            const recovered = await recoverBffWebSessionFromCookie()
-            if (recovered) {
-              await login(
-                {
-                  service: '',
-                  identifier: '',
-                  password: '',
-                  bffSession: recovered.primary,
-                  extraBffAccounts: recovered.extraAccounts,
-                },
-                'LoginForm',
-              )
-            }
-          }
         }
       } catch (e) {
         logger.warn('session: resumeSession failed', {message: e})
@@ -219,7 +135,19 @@ function InnerApp() {
     }
     const account = readLastActiveAccount()
     void onLaunch(account)
-  }, [resumeSession, login])
+  }, [resumeSession, loginWithOAuth])
+
+  useEffect(() => {
+    if (!isReady || !pendingAuthErrorRef.current) return
+    const authError = pendingAuthErrorRef.current
+    pendingAuthErrorRef.current = null
+    const cleaned = cleanError(authError)
+    const message =
+      cleaned && cleaned !== authError
+        ? cleaned
+        : l`Sign-in failed. Please try again.`
+    Toast.show(message, {type: 'error'})
+  }, [isReady, l])
 
   useEffect(() => {
     return listenSessionDropped(() => {

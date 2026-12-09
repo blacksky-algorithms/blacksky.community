@@ -1,5 +1,3 @@
-import * as Linking from 'expo-linking'
-import {openAuthSessionAsync} from 'expo-web-browser'
 import {
   ExpoOAuthClient,
   TokenInvalidError,
@@ -12,6 +10,10 @@ import {
   categorizeOauthError,
   emitOauthTelemetry,
 } from '#/state/session/oauth-telemetry'
+import {
+  extractCustomSchemeQueryParams,
+  openNativeAuthSession,
+} from './native-auth-session'
 import {OAUTH_BASE_URL, OAUTH_CLIENT_NAME, OAUTH_SCOPE} from './oauth-config'
 import {emitOauthLifecycleEvent} from './oauth-lifecycle'
 
@@ -150,68 +152,20 @@ export async function signInNativeAndroid(
     throw e
   }
 
-  return await new Promise((resolve, reject) => {
-    let settled = false
-
-    const cleanup = () => {
-      sub.remove()
-      signal?.removeEventListener('abort', onAbort)
-      // NOTE: we deliberately do NOT call dismissBrowser() here. It is not
-      // implemented by the expo-web-browser Android native module (returns
-      // undefined), so calling it throws; and Custom Tabs cannot be dismissed
-      // programmatically on Android anyway. This helper is Android-only.
-    }
-
-    const onAbort = () => {
-      if (settled) return
-      settled = true
-      cleanup()
-      reject(new Error('OAUTH_CANCELLED'))
-    }
-
-    const sub = Linking.addEventListener('url', ({url: incoming}) => {
-      if (settled) return
-      if (!OAUTH_CALLBACK_RE.test(incoming)) return // ignore other deep-links
-      settled = true
-      cleanup()
-      ;(async () => {
-        // Slash-count-agnostic param extraction — do NOT rely on `new URL()`,
-        // which is fragile on Hermes for the custom `community.blacksky:` scheme.
-        const query = incoming.includes('?')
-          ? incoming.slice(incoming.indexOf('?') + 1)
-          : ''
-        const params = new URLSearchParams(query)
-        const {session} = await client.callback(params, {
-          redirect_uri: redirectUri,
-        })
-        resolve(session)
-      })().catch(reject)
-    })
-
-    if (signal) {
-      if (signal.aborted) return onAbort()
-      signal.addEventListener('abort', onAbort)
-    }
-
-    // Fire the browser. Its RESULT (incl. Android's phantom `dismiss`) is
-    // intentionally ignored — the redirect listener above completes the flow.
-    // A genuine launch REJECTION, however, must surface, or the promise would
-    // hang forever with no redirect ever arriving.
-    //
-    // `showInRecents: true` is critical for the 2FA flow. By default Expo
-    // launches the Custom Tab with FLAG_ACTIVITY_NO_HISTORY + EXCLUDE_FROM_RECENTS,
-    // so leaving the tab (e.g. to fetch a 2FA code from an email app) DESTROYS it
-    // and it never reappears in the recents switcher — the user can never get back
-    // to enter the code. showInRecents keeps the tab alive and in recents so they
-    // can return to it. iOS ignores this option.
-    openAuthSessionAsync(url.toString(), redirectUri, {
-      showInRecents: true,
-    }).catch(err => {
-      if (settled) return
-      settled = true
-      cleanup()
-      reject(err instanceof Error ? err : new Error(String(err)))
-    })
+  const params = await openNativeAuthSession({
+    url: url.toString(),
+    redirectUri,
+    platform: 'android',
+    signal,
+    parseCallbackUrl: incoming => {
+      if (!OAUTH_CALLBACK_RE.test(incoming)) return null
+      return extractCustomSchemeQueryParams(incoming) ?? new URLSearchParams()
+    },
   })
+
+  const {session} = await client.callback(params, {
+    redirect_uri: redirectUri,
+  })
+  return session
   /* eslint-enable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
 }

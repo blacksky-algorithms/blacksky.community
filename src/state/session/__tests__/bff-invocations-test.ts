@@ -17,11 +17,11 @@ import {
   type BffFetch,
   createBffSessionHandle,
   rewriteXrpcPathToBffUrl,
-} from '#/state/session/bff-session'
+} from '#/state/session/bff-transport'
 import {app, chat, com} from '#/lexicons'
 import {buildAppviewClient, buildChatClient, buildPdsClient} from '../clients'
 import {buildOAuthAgent, buildOAuthBundle} from '../oauth-agent'
-import {disposeBundle, registerBundleKillSwitch} from '../session-core'
+import {disposeBundle} from '../session-core'
 
 const ALICE_DID = 'did:plc:aliceaaaaaaaaaaaaaaaaaaa' as DidString
 const BOB_DID = 'did:plc:bobaaaaaaaaaaaaaaaaaaaaa' as DidString
@@ -85,7 +85,7 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
 
     const handle = createBffSessionHandle({
       did: ALICE_DID,
-      surface: 'web',
+      auth: {mode: 'cookie'},
       bffOrigin: BFF_ORIGIN,
       fetch: mockFetch,
     })
@@ -117,7 +117,7 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
 
     const handle = createBffSessionHandle({
       did: ALICE_DID,
-      surface: 'web',
+      auth: {mode: 'cookie'},
       bffOrigin: BFF_ORIGIN,
       fetch: mockFetch,
     })
@@ -139,9 +139,11 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
 
     const handle = createBffSessionHandle({
       did: ALICE_DID,
-      surface: 'native',
+      auth: {
+        mode: 'bearer',
+        getToken: () => Promise.resolve('native-opaque-token-alice'),
+      },
       bffOrigin: BFF_ORIGIN,
-      getBearerToken: () => Promise.resolve('native-opaque-token-alice'),
       fetch: mockFetch,
     })
     const chatClient = buildChatClient(buildOAuthAgent(handle))
@@ -177,7 +179,7 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
 
     const handle = createBffSessionHandle({
       did: ALICE_DID,
-      surface: 'web',
+      auth: {mode: 'cookie'},
       bffOrigin: BFF_ORIGIN,
       fetch: mockFetch,
     })
@@ -218,7 +220,7 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
 
     const handle = createBffSessionHandle({
       did: ALICE_DID,
-      surface: 'web',
+      auth: {mode: 'cookie'},
       bffOrigin: BFF_ORIGIN,
       fetch: mockFetch,
     })
@@ -312,7 +314,7 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
 
     const webHandle = createBffSessionHandle({
       did: ALICE_DID,
-      surface: 'web',
+      auth: {mode: 'cookie'},
       bffOrigin: BFF_ORIGIN,
       fetch: web.mockFetch,
     })
@@ -344,9 +346,11 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
     })
     const nativeHandle = createBffSessionHandle({
       did: ALICE_DID,
-      surface: 'native',
+      auth: {
+        mode: 'bearer',
+        getToken: () => Promise.resolve('native-bff-session-token'),
+      },
       bffOrigin: BFF_ORIGIN,
-      getBearerToken: () => Promise.resolve('native-bff-session-token'),
       fetch: native.mockFetch,
     })
     const nativeClient = buildAppviewClient(buildOAuthAgent(nativeHandle))
@@ -392,7 +396,7 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
 
     const handle = createBffSessionHandle({
       did: ALICE_DID,
-      surface: 'web',
+      auth: {mode: 'cookie'},
       bffOrigin: BFF_ORIGIN,
       fetch: mockFetch,
     })
@@ -435,7 +439,7 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
     )
     const handle = createBffSessionHandle({
       did: ALICE_DID,
-      surface: 'web',
+      auth: {mode: 'cookie'},
       bffOrigin: BFF_ORIGIN,
       fetch: mockFetch,
     })
@@ -486,9 +490,11 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
     const {mockFetch, calls} = makeMockFetch(() => jsonResp({}))
     const handle = createBffSessionHandle({
       did: ALICE_DID,
-      surface: 'native',
+      auth: {
+        mode: 'bearer',
+        getToken: () => Promise.resolve('secret-native-token'),
+      },
       bffOrigin: BFF_ORIGIN,
-      getBearerToken: () => Promise.resolve('secret-native-token'),
       fetch: mockFetch,
     })
 
@@ -506,12 +512,11 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
     )
     const handle = createBffSessionHandle({
       did: ALICE_DID,
-      surface: 'web',
+      auth: {mode: 'cookie'},
       bffOrigin: BFF_ORIGIN,
       fetch: mockFetch,
     })
     const bundle = buildOAuthBundle(handle, REAL_PDS_URL)
-    registerBundleKillSwitch(bundle, handle.dispose)
 
     await bundle.pdsClient.call(com.atproto.server.getSession, {})
     expect(calls).toHaveLength(1)

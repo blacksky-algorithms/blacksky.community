@@ -2,26 +2,44 @@ import {type DidString} from '@atproto/syntax'
 import {beforeEach, describe, expect, it, jest} from '@jest/globals'
 
 import {
-  bffLogoutAccount,
-  bffLogoutEveryAccount,
-  bffResumeSessionBundle,
-  bffStartWebSignIn,
+  createBffPkceChallenge,
+  logoutBffAccount,
+  logoutEveryBffAccount,
+  parseNativeBffHandoffUrl,
+  restoreBffSession,
+  startBffSignIn,
+} from '#/state/session/bff-client'
+import {
   completeBffWebCallback,
   consumePendingBffWebLogin,
-  createBffPkceChallenge,
-  createBffSessionHandle,
   hasPendingBffWebLogin,
-  parseNativeBffHandoffUrl,
+  logoutBffAccount as logoutBffWebAccount,
   recoverBffWebSessionFromCookie,
-  resolveBffOrigin,
-  signInBffNative,
-} from '#/state/session/bff-session'
+  startBffWebSignInRequest,
+} from '#/state/session/bff-client.web'
+import {resolveBffOrigin} from '#/state/session/bff-config'
 import {createMemoryBffTokenStore} from '#/state/session/bff-token-store'
+import {
+  createBffSessionHandle,
+  isTerminalBffAuthFailure,
+  isTransientBffError,
+} from '#/state/session/bff-transport'
+import {configureModerationForAccount} from '../moderation'
+import {
+  createOAuthSessionBundle,
+  resumeOAuthSessionBundleWithRetry,
+} from '../oauth-agent'
 import {setOauthLifecycleSink} from '../oauth-lifecycle'
 import {categorizeOauthError} from '../oauth-telemetry'
 import {getInitialState, reducer} from '../reducer'
 import {isHandleResolutionError} from '../resolveForLogin'
+import {disposeBundle} from '../session-core'
 import {type SessionAccount} from '../types'
+
+jest.mock('../moderation', () => ({
+  configureModerationForAccount: jest.fn(() => Promise.resolve()),
+  configureModerationForGuest: jest.fn(),
+}))
 
 const ALICE_DID = 'did:plc:aliceaaaaaaaaaaaaaaaaaaa' as DidString
 const BOB_DID = 'did:plc:bobaaaaaaaaaaaaaaaaaaaaa' as DidString
@@ -45,7 +63,7 @@ function parseJsonBody(body: RequestInit['body']): Record<string, unknown> {
   return JSON.parse(body) as Record<string, unknown>
 }
 
-describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () => {
+describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
   })
@@ -138,7 +156,7 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       return Promise.resolve(jsonResp({}, 404))
     }
 
-    const start = await bffStartWebSignIn({
+    const start = await startBffWebSignInRequest({
       handle: 'alice.blacksky.app',
       returnTo: '/auth/bff/callback',
       bffOrigin: BFF_ORIGIN,
@@ -147,11 +165,14 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     expect(start.authorizeUrl).toContain('request_uri=urn:1')
     expect(calls[0].init?.credentials).toBe('include')
 
-    const {account} = await completeBffWebCallback({
+    const bffSession = await completeBffWebCallback({
       did: ALICE_DID,
       bffOrigin: BFF_ORIGIN,
       fetch: mockFetch,
     })
+    const created = await createOAuthSessionBundle(bffSession)
+    expect(created).not.toBeNull()
+    const {account} = created!
     expect(account.did).toBe(ALICE_DID)
     expect(account.handle).toBe('alice.blacksky.app')
     expect(account.pdsUrl).toBe('https://blacksky.app')
@@ -160,7 +181,7 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     expect(account.isBffSession).toBe(true)
   })
 
-  it('completes Native PKCE sign-in, ignores Android phantom dismiss, and persists opaque Bearer token in BffTokenStore', async () => {
+  it('completes Native PKCE sign-in, ignores Android phantom dismiss, and commits token only through createOAuthSessionBundle', async () => {
     const tokenStore = createMemoryBffTokenStore()
     let capturedChallenge: string | undefined
     let capturedVerifier: string | undefined
@@ -232,7 +253,7 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       return Promise.resolve(jsonResp({}, 404))
     }
 
-    const resultPromise = signInBffNative({
+    const resultPromise = startBffSignIn({
       handle: 'alice.blacksky.app',
       bffOrigin: BFF_ORIGIN,
       tokenStore,
@@ -244,19 +265,23 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       },
       openAuthSession(_url, _redirectUri, opts) {
         openBrowserOpts = opts
-        // Simulate Android Custom Tab phantom `dismiss` when user switches to 2FA email app!
         return Promise.resolve({type: 'dismiss'})
       },
     })
 
-    // Wait a tick for start + openAuthSession to settle with phantom dismiss;
-    // the promise must STILL be pending awaiting the real deep-link!
     await new Promise(r => setTimeout(r, 20))
     expect(openBrowserOpts?.showInRecents).toBe(true)
     expect(triggerDeepLink).toBeDefined()
 
     triggerDeepLink!('community.blacksky://auth/handoff?code=handoff-xyz')
-    const {account} = await resultPromise
+    const bffSession = await resultPromise
+    expect(bffSession).not.toBeNull()
+    // Token is not persisted until createOAuthSessionBundle hydrates & commits.
+    expect(await tokenStore.get(ALICE_DID)).toBeNull()
+
+    const created = await createOAuthSessionBundle(bffSession!)
+    expect(created).not.toBeNull()
+    const {account} = created!
 
     expect(capturedChallenge).toMatch(/^[A-Za-z0-9_-]{43}$/)
     expect(capturedVerifier).toBeTruthy()
@@ -265,9 +290,43 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     expect(account.isBffSession).toBe(true)
   })
 
-  it('preserves BFF session on transient 503 during app-launch resume, and fails terminally on 401', async () => {
+  it('preserves BFF session on transient 503 during restore, and fails terminally + clears token on 401', async () => {
     const tokenStore = createMemoryBffTokenStore()
     await tokenStore.set(ALICE_DID, 'opaque-native-token-123')
+
+    let transientErr: unknown
+    try {
+      await restoreBffSession(ALICE_DID, {
+        bffOrigin: BFF_ORIGIN,
+        tokenStore,
+        fetch: () =>
+          Promise.resolve(jsonResp({error: 'database_unavailable'}, 503)),
+      })
+    } catch (e) {
+      transientErr = e
+    }
+    expect(isTransientBffError(transientErr)).toBe(true)
+    expect(isTerminalBffAuthFailure(transientErr)).toBe(false)
+    expect(await tokenStore.get(ALICE_DID)).toBe('opaque-native-token-123')
+
+    let terminalErr: unknown
+    try {
+      await restoreBffSession(ALICE_DID, {
+        bffOrigin: BFF_ORIGIN,
+        tokenStore,
+        fetch: () => Promise.resolve(jsonResp({error: 'session_revoked'}, 401)),
+      })
+    } catch (e) {
+      terminalErr = e
+    }
+    expect(isTerminalBffAuthFailure(terminalErr)).toBe(true)
+    expect(await tokenStore.get(ALICE_DID)).toBeNull()
+  })
+
+  it('retries once and degrades at app launch via unified resumeOAuthSessionBundleWithRetry', async () => {
+    const originalFetch = globalThis.fetch
+    const mockFetch = jest.fn<typeof fetch>()
+    globalThis.fetch = mockFetch
 
     const storedAccount: SessionAccount = {
       service: 'https://blacksky.app',
@@ -278,33 +337,39 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       isSelfHosted: true,
       isOauthSession: true,
       isBffSession: true,
+      communitySlug: 'blacksky',
     }
 
-    // Transient 503 during app launch: keeps account + preserves MMKV token!
-    const degraded = await bffResumeSessionBundle({
-      account: storedAccount,
-      surface: 'native',
-      bffOrigin: BFF_ORIGIN,
-      tokenStore,
-      keepOnTransientFailure: true,
-      fetch: () =>
-        Promise.resolve(jsonResp({error: 'database_unavailable'}, 503)),
-    })
-    expect(degraded.account.did).toBe(ALICE_DID)
-    expect(await tokenStore.get(ALICE_DID)).toBe('opaque-native-token-123')
+    // Seed native MMKV mock via getNativeBffTokenStore so restoreBffSession reads it.
+    const {getNativeBffTokenStore} = await import('../bff-token-store')
+    await getNativeBffTokenStore().set(ALICE_DID, 'token-for-unified-resume')
 
-    // Terminal 401: throws and clears the dead native token!
-    await expect(
-      bffResumeSessionBundle({
-        account: storedAccount,
-        surface: 'native',
-        bffOrigin: BFF_ORIGIN,
-        tokenStore,
-        keepOnTransientFailure: true,
-        fetch: () => Promise.resolve(jsonResp({error: 'session_revoked'}, 401)),
-      }),
-    ).rejects.toThrow()
-    expect(await tokenStore.get(ALICE_DID)).toBeNull()
+    try {
+      mockFetch.mockResolvedValue(
+        jsonResp({error: 'database_unavailable'}, 503),
+      )
+      const degraded = await resumeOAuthSessionBundleWithRetry(
+        storedAccount,
+        true,
+      )
+      expect(degraded.account).toEqual(storedAccount)
+      expect(mockFetch).toHaveBeenCalledTimes(2)
+      expect(await getNativeBffTokenStore().get(ALICE_DID)).toBe(
+        'token-for-unified-resume',
+      )
+
+      // Terminal 401 fails fast without retrying and clears stored native token.
+      mockFetch.mockReset()
+      mockFetch.mockResolvedValue(jsonResp({error: 'session_revoked'}, 401))
+      await expect(
+        resumeOAuthSessionBundleWithRetry(storedAccount, true),
+      ).rejects.toThrow()
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(await getNativeBffTokenStore().get(ALICE_DID)).toBeNull()
+    } finally {
+      globalThis.fetch = originalFetch
+      await getNativeBffTokenStore().clear()
+    }
   })
 
   it('calls POST /bff/auth/logout cleanly for single-account and every-account logout without deleting other DIDs', async () => {
@@ -322,9 +387,7 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       return Promise.resolve(jsonResp({revoked: true}))
     }
 
-    await bffLogoutAccount({
-      did: ALICE_DID,
-      surface: 'native',
+    await logoutBffAccount(ALICE_DID, {
       bffOrigin: BFF_ORIGIN,
       tokenStore,
       fetch: mockFetch,
@@ -335,15 +398,63 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     expect(await tokenStore.get(ALICE_DID)).toBeNull()
     expect(await tokenStore.get(BOB_DID)).toBe('token-bob')
 
-    await bffLogoutEveryAccount({
-      dids: [BOB_DID],
-      surface: 'native',
+    await logoutEveryBffAccount([BOB_DID], {
       bffOrigin: BFF_ORIGIN,
       tokenStore,
       fetch: mockFetch,
     })
     expect(calls[1].body).toEqual({scope: 'every'})
     expect(await tokenStore.get(BOB_DID)).toBeNull()
+  })
+
+  it('runs beforeRevoke push-token cleanup on an undisposed handle even if the active bundle is disposed synchronously', async () => {
+    const tokenStore = createMemoryBffTokenStore()
+    await tokenStore.set(ALICE_DID, 'token-alice-push')
+
+    const order: string[] = []
+    const mockFetch = (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = inputToUrl(input)
+      if (url.endsWith('/bff/xrpc/app.bsky.notification.unregisterPush')) {
+        order.push('unregisterPush')
+        expect(new Headers(init?.headers).get('authorization')).toBe(
+          'Bearer token-alice-push',
+        )
+        return Promise.resolve(jsonResp({}))
+      }
+      if (url.endsWith('/bff/auth/logout')) {
+        order.push('logout')
+        return Promise.resolve(jsonResp({revoked: true}))
+      }
+      return Promise.resolve(jsonResp({}, 404))
+    }
+
+    const activeHandle = createBffSessionHandle({
+      did: ALICE_DID,
+      auth: {mode: 'bearer', getToken: () => tokenStore.get(ALICE_DID)},
+      bffOrigin: BFF_ORIGIN,
+      fetch: mockFetch,
+    })
+
+    const logoutPromise = logoutBffAccount(ALICE_DID, {
+      bffOrigin: BFF_ORIGIN,
+      tokenStore,
+      fetch: mockFetch,
+      beforeRevoke: async pushHandle => {
+        // Simulate async getPushToken() resolving AFTER React disposes activeHandle.
+        await new Promise(r => setTimeout(r, 15))
+        await pushHandle.fetchHandler(
+          '/xrpc/app.bsky.notification.unregisterPush',
+          {method: 'POST'},
+        )
+      },
+    })
+
+    // Immediately dispose the active handle (simulating React commit after store.dispatch).
+    activeHandle.dispose()
+    await logoutPromise
+
+    expect(order).toEqual(['unregisterPush', 'logout'])
+    expect(await tokenStore.get(ALICE_DID)).toBeNull()
   })
 
   it('falls back to ExpoAtprotoOAuthClient native CSPRNG when globalThis.crypto is unavailable and fails closed if neither exists', async () => {
@@ -372,7 +483,6 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       expect(pair.codeChallenge).toMatch(/^[A-Za-z0-9_-]{43}$/)
       expect(pair.codeChallenge).not.toBe(pair.codeVerifier)
 
-      // Neither Web Crypto nor native CSPRNG available: must throw, never Math.random().
       Object.defineProperty(globalThis, 'expo', {
         value: {modules: {}},
         configurable: true,
@@ -397,60 +507,44 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     const tokenStore = createMemoryBffTokenStore()
     await tokenStore.set(ALICE_DID, 'opaque-native-token-123')
 
-    const storedAccount: SessionAccount = {
-      service: 'https://blacksky.app',
-      did: ALICE_DID,
-      handle: 'alice.blacksky.app',
-      active: true,
-      pdsUrl: 'https://blacksky.app',
-      isSelfHosted: true,
-      isOauthSession: true,
-      isBffSession: true,
-      communitySlug: 'blacksky',
-    }
-
-    // 1. Proxied PDS getSession returns 401 WITHOUT X-BFF-Auth-Error: keep native token!
-    await expect(
-      bffResumeSessionBundle({
-        account: storedAccount,
-        surface: 'native',
-        bffOrigin: BFF_ORIGIN,
-        tokenStore,
-        keepOnTransientFailure: true,
-        fetch: input => {
-          const url = inputToUrl(input)
-          if (url.includes('/bff/auth/session')) {
-            return Promise.resolve(
-              jsonResp({
-                did: ALICE_DID,
-                device_id: 'dev-1',
-                hostname: 'blacksky.community',
-                pds_endpoint: 'https://blacksky.app',
-                auth_server_issuer: 'https://blacksky.app',
-                generation: 1,
-                expires_at: '2026-12-09T00:00:00Z',
-              }),
-            )
-          }
+    const bffSession = await restoreBffSession(ALICE_DID, {
+      bffOrigin: BFF_ORIGIN,
+      tokenStore,
+      fetch: input => {
+        const url = inputToUrl(input)
+        if (url.includes('/bff/auth/session')) {
           return Promise.resolve(
-            jsonResp({error: 'ExpiredToken', message: 'Upstream PDS 401'}, 401),
+            jsonResp({
+              did: ALICE_DID,
+              device_id: 'dev-1',
+              hostname: 'blacksky.community',
+              pds_endpoint: 'https://blacksky.app',
+              auth_server_issuer: 'https://blacksky.app',
+              generation: 1,
+              expires_at: '2026-12-09T00:00:00Z',
+            }),
           )
-        },
-      }),
-    ).rejects.toThrow()
+        }
+        return Promise.resolve(
+          jsonResp({error: 'ExpiredToken', message: 'Upstream PDS 401'}, 401),
+        )
+      },
+    })
+    await expect(createOAuthSessionBundle(bffSession)).rejects.toThrow()
     expect(await tokenStore.get(ALICE_DID)).toBe('opaque-native-token-123')
 
-    // 2. Mid-session fetchHandler: 401 without X-BFF-Auth-Error does NOT terminate;
-    //    401 WITH X-BFF-Auth-Error deletes native token & emits `deleted` once.
     const lifecycleEvents: Array<{type: string; did: string}> = []
     setOauthLifecycleSink(e => lifecycleEvents.push(e))
     try {
       let respondWithBffHeader = false
       const handle = createBffSessionHandle({
         did: ALICE_DID,
-        surface: 'native',
+        auth: {
+          mode: 'bearer',
+          getToken: () => tokenStore.get(ALICE_DID),
+          onTerminated: () => tokenStore.delete(ALICE_DID),
+        },
         bffOrigin: BFF_ORIGIN,
-        tokenStore,
         fetch: () =>
           Promise.resolve(
             new Response(JSON.stringify({error: 'session_revoked'}), {
@@ -484,9 +578,7 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     await tokenStore.set(ALICE_DID, 'old-token-alice')
 
     let resolveLogoutPost!: () => void
-    const logoutPromise = bffLogoutAccount({
-      did: ALICE_DID,
-      surface: 'native',
+    const logoutPromise = logoutBffAccount(ALICE_DID, {
       bffOrigin: BFF_ORIGIN,
       tokenStore,
       fetch: () =>
@@ -495,32 +587,24 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
         }),
     })
 
-    // Yield microtasks so delete + fetch start.
     await new Promise(r => setTimeout(r, 10))
     expect(await tokenStore.get(ALICE_DID)).toBeNull()
 
-    // Simulate a fast re-login while the old logout POST is still in flight.
     await tokenStore.set(ALICE_DID, 'fresh-relogin-token')
     resolveLogoutPost()
     await logoutPromise
     expect(await tokenStore.get(ALICE_DID)).toBe('fresh-relogin-token')
 
-    // Native logout for a DID with no stored token sends 0 HTTP requests.
     const noTokenFetch = jest.fn(() => Promise.resolve(jsonResp({})))
-    await bffLogoutAccount({
-      did: BOB_DID,
-      surface: 'native',
+    await logoutBffAccount(BOB_DID, {
       bffOrigin: BFF_ORIGIN,
       tokenStore,
       fetch: noTokenFetch,
     })
     expect(noTokenFetch).not.toHaveBeenCalled()
 
-    // Web logout passes keepalive: true.
     let capturedInit: RequestInit | undefined
-    await bffLogoutAccount({
-      did: ALICE_DID,
-      surface: 'web',
+    await logoutBffWebAccount(ALICE_DID, {
       bffOrigin: BFF_ORIGIN,
       fetch: (_input, init) => {
         capturedInit = init
@@ -531,12 +615,13 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     expect(capturedInit?.credentials).toBe('include')
   })
 
-  it('rolls back newly exchanged native token on getSession failure and revokes displaced prior token on re-login', async () => {
+  it('rolls back newly exchanged native token on getSession failure or abort, and revokes displaced prior token on commit', async () => {
     const tokenStore = createMemoryBffTokenStore()
     await tokenStore.set(ALICE_DID, 'prior-token-1')
 
     const revokedTokens: string[] = []
     let failGetSession = true
+    let tokenCounter = 0
 
     const mockFetch = (input: RequestInfo | URL, init?: RequestInit) => {
       const url = inputToUrl(input)
@@ -546,11 +631,10 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
         )
       }
       if (url.endsWith('/bff/auth/exchange')) {
+        tokenCounter += 1
         return Promise.resolve(
           jsonResp({
-            session_token: failGetSession
-              ? 'aborted-new-token'
-              : 'good-new-token',
+            session_token: `new-token-${tokenCounter}`,
             did: ALICE_DID,
           }),
         )
@@ -602,17 +686,32 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
         }),
     }
 
-    // 1. Failure after exchange keeps prior token intact and revokes the new token.
-    await expect(signInBffNative(commonOpts)).rejects.toThrow()
+    // 1. getSession failure keeps prior token intact and rolls back new-token-1.
+    const failedSession = await startBffSignIn(commonOpts)
+    await expect(createOAuthSessionBundle(failedSession!)).rejects.toThrow()
     expect(await tokenStore.get(ALICE_DID)).toBe('prior-token-1')
-    expect(revokedTokens).toContain('Bearer aborted-new-token')
+    expect(revokedTokens).toContain('Bearer new-token-1')
 
-    // 2. Successful re-login commits good-new-token and revokes prior-token-1.
+    // 2. Aborted signal during bundle creation rolls back new-token-2 without mutating tokenStore.
     failGetSession = false
-    await signInBffNative(commonOpts)
+    const abortedController = new AbortController()
+    abortedController.abort()
+    const abortedSession = await startBffSignIn(commonOpts)
+    const abortedResult = await createOAuthSessionBundle(abortedSession!, {
+      signal: abortedController.signal,
+    })
+    expect(abortedResult).toBeNull()
+    expect(await tokenStore.get(ALICE_DID)).toBe('prior-token-1')
+    expect(revokedTokens).toContain('Bearer new-token-2')
+
+    // 3. Successful commit persists new-token-3 and revokes prior-token-1.
+    const okSession = await startBffSignIn(commonOpts)
+    const okResult = await createOAuthSessionBundle(okSession!)
+    expect(okResult).not.toBeNull()
     await new Promise(r => setTimeout(r, 10))
-    expect(await tokenStore.get(ALICE_DID)).toBe('good-new-token')
+    expect(await tokenStore.get(ALICE_DID)).toBe('new-token-3')
     expect(revokedTokens).toContain('Bearer prior-token-1')
+    disposeBundle(okResult!.bundle)
   })
 
   it('guards unsolicited web callbacks with a one-time sessionStorage marker', async () => {
@@ -639,7 +738,7 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       expect(hasPendingBffWebLogin()).toBe(false)
       expect(consumePendingBffWebLogin()).toBe(false)
 
-      await bffStartWebSignIn({
+      await startBffWebSignInRequest({
         handle: 'alice.blacksky.app',
         bffOrigin: BFF_ORIGIN,
         fetch: () =>
@@ -661,9 +760,28 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     }
   })
 
-  it('handles 408/429 transient resume, preserves communitySlug, recognizes identity_resolution_failed and lowercase session errors, and clears OAuth/BFF flags on logout', async () => {
-    const tokenStore = createMemoryBffTokenStore()
-    await tokenStore.set(ALICE_DID, 'token-alice')
+  it('classifies transient HTTP/network errors, identity_resolution_failed, lowercase session errors, and clears OAuth/BFF flags on logout', () => {
+    expect(isTransientBffError({status: 408})).toBe(true)
+    expect(isTransientBffError({status: 429})).toBe(true)
+    expect(isTransientBffError({status: 503})).toBe(true)
+    expect(isTransientBffError({status: 401})).toBe(false)
+
+    expect(isHandleResolutionError({error: 'identity_resolution_failed'})).toBe(
+      true,
+    )
+    expect(categorizeOauthError('session_revoked')).toBe('sessionDeleted')
+    expect(categorizeOauthError('session_expired')).toBe('sessionExpired')
+
+    for (const msg of [
+      'fetch failed: The network connection was lost.',
+      'fetch failed: The Internet connection appears to be offline.',
+      'fetch failed: Could not connect to the server.',
+      'UnknownHostException: Unable to resolve host',
+    ]) {
+      const err = new Error(msg)
+      expect(categorizeOauthError(err)).toBe('network')
+      expect(isTransientBffError(err)).toBe(true)
+    }
 
     const storedAccount: SessionAccount = {
       service: 'https://blacksky.app',
@@ -676,49 +794,6 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       isBffSession: true,
       communitySlug: 'blacksky',
     }
-
-    for (const status of [408, 429]) {
-      const degraded = await bffResumeSessionBundle({
-        account: storedAccount,
-        surface: 'native',
-        bffOrigin: BFF_ORIGIN,
-        tokenStore,
-        keepOnTransientFailure: true,
-        fetch: () => Promise.resolve(jsonResp({error: 'transient'}, status)),
-      })
-      expect(degraded.account.communitySlug).toBe('blacksky')
-      expect(await tokenStore.get(ALICE_DID)).toBe('token-alice')
-    }
-
-    expect(isHandleResolutionError({error: 'identity_resolution_failed'})).toBe(
-      true,
-    )
-    expect(categorizeOauthError('session_revoked')).toBe('sessionDeleted')
-    expect(categorizeOauthError('session_expired')).toBe('sessionExpired')
-
-    // Native iOS / Android Expo fetch offline errors must classify as 'network'
-    // and keep the session alive on offline cold launch.
-    for (const msg of [
-      'fetch failed: The network connection was lost.',
-      'fetch failed: The Internet connection appears to be offline.',
-      'fetch failed: Could not connect to the server.',
-      'UnknownHostException: Unable to resolve host',
-    ]) {
-      const err = new Error(msg)
-      expect(categorizeOauthError(err)).toBe('network')
-      const degraded = await bffResumeSessionBundle({
-        account: storedAccount,
-        surface: 'native',
-        bffOrigin: BFF_ORIGIN,
-        tokenStore,
-        keepOnTransientFailure: true,
-        fetch: () => Promise.reject(err),
-      })
-      expect(degraded.account.did).toBe(ALICE_DID)
-      expect(await tokenStore.get(ALICE_DID)).toBe('token-alice')
-    }
-
-    // Reducer clears isOauthSession & isBffSession on logout and termination.
     const signedIn = reducer(getInitialState([]), {
       type: 'switched-to-account',
       newAccount: storedAccount,
@@ -734,10 +809,36 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     })
     expect(terminated.accounts[0].isOauthSession).toBeUndefined()
     expect(terminated.accounts[0].isBffSession).toBeUndefined()
+
+    // Cold-boot resume termination clears stored OAuth/BFF flags even before a bundle is active.
+    const coldBootTerminated = reducer(getInitialState([storedAccount]), {
+      type: 'oauth-session-terminated',
+      accountDid: ALICE_DID,
+      fromResume: true,
+    })
+    expect(coldBootTerminated.accounts[0].isOauthSession).toBeUndefined()
+    expect(coldBootTerminated.accounts[0].isBffSession).toBeUndefined()
+    expect(coldBootTerminated.needsPersist).toBe(true)
+
+    // XRPC 401 errors are terminal only when X-BFF-Auth-Error is present.
+    expect(
+      isTerminalBffAuthFailure({
+        status: 401,
+        response: new Response(null, {
+          status: 401,
+          headers: {'X-BFF-Auth-Error': 'session_revoked'},
+        }),
+      }),
+    ).toBe(true)
+    expect(
+      isTerminalBffAuthFailure({
+        status: 401,
+        response: new Response(null, {status: 401}),
+      }),
+    ).toBe(false)
   })
 
   it('derives same-site BFF origins across staging, prod, Acorn custom domains, local dev, and native', () => {
-    // Explicit EXPO_PUBLIC_BFF_ORIGIN overrides everything.
     expect(
       resolveBffOrigin({
         configuredOrigin: 'https://custom-bff.example/',
@@ -749,7 +850,6 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       }),
     ).toBe('https://custom-bff.example')
 
-    // Brand config bffOrigin wins over hostname derivation when env override is unset.
     expect(
       resolveBffOrigin({
         brandBffOrigin: 'https://auth.coolplace.org/',
@@ -760,7 +860,6 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       }),
     ).toBe('https://auth.coolplace.org')
 
-    // Staging, prod, www, and Acorn custom domains derive same-site subdomains.
     expect(
       resolveBffOrigin({
         webLocation: {
@@ -797,7 +896,6 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       }),
     ).toBe('https://backend.coolplace.org')
 
-    // Loopback and dev tunnels stay same-origin for local reverse proxies.
     expect(
       resolveBffOrigin({
         webLocation: {
@@ -816,7 +914,6 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       }),
     ).toBe('https://demo.ngrok-free.dev')
 
-    // Native (no webLocation) defaults to backend.blacksky.community or derives from staging OAUTH_BASE_URL.
     expect(
       resolveBffOrigin({
         webLocation: null,
@@ -832,7 +929,7 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     ).toBe('https://staging-backend.blacksky.community')
   })
 
-  it('recovers primary and linked multi-account sessions from surviving HttpOnly cookie after localStorage eviction', async () => {
+  it('recovers primary and linked multi-account sessions from surviving HttpOnly cookie without overwriting moderation for secondary accounts', async () => {
     const mockFetch = jest.fn(
       (input: RequestInfo | URL, init?: RequestInit) => {
         const url = inputToUrl(input)
@@ -888,29 +985,36 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
       },
     )
 
-    const recovered = await recoverBffWebSessionFromCookie({
+    const recoveredSession = await recoverBffWebSessionFromCookie({
       bffOrigin: BFF_ORIGIN,
       fetch: mockFetch,
     })
-    expect(recovered).not.toBeNull()
-    expect(recovered!.primary.account.did).toBe(ALICE_DID)
-    expect(recovered!.primary.account.handle).toBe('alice.sim.test')
-    expect(recovered!.primary.account.isBffSession).toBe(true)
-    expect(recovered!.extraAccounts).toHaveLength(1)
-    expect(recovered!.extraAccounts[0].did).toBe(BOB_DID)
-    expect(recovered!.extraAccounts[0].handle).toBe('bob.sim.test')
+    expect(recoveredSession).not.toBeNull()
 
-    // Merging into empty reducer state restores both accounts into accounts[].
+    const created = await createOAuthSessionBundle(recoveredSession!)
+    expect(created).not.toBeNull()
+    expect(created!.account.did).toBe(ALICE_DID)
+    expect(created!.account.handle).toBe('alice.sim.test')
+    expect(created!.account.isBffSession).toBe(true)
+    expect(created!.extraAccounts).toHaveLength(1)
+    expect(created!.extraAccounts![0].did).toBe(BOB_DID)
+    expect(created!.extraAccounts![0].handle).toBe('bob.sim.test')
+
+    // Only the primary account configures global moderation; secondary hydration must not overwrite it.
+    expect(jest.mocked(configureModerationForAccount)).toHaveBeenCalledTimes(1)
+    expect(
+      jest.mocked(configureModerationForAccount).mock.calls[0]?.[1].did,
+    ).toBe(ALICE_DID)
+
     const nextState = reducer(getInitialState([]), {
       type: 'switched-to-account',
-      newBundle: recovered!.primary.bundle,
-      newAccount: recovered!.primary.account,
-      extraAccounts: recovered!.extraAccounts,
+      newBundle: created!.bundle,
+      newAccount: created!.account,
+      extraAccounts: created!.extraAccounts,
     })
     expect(nextState.currentBundleState.did).toBe(ALICE_DID)
     expect(nextState.accounts.map(a => a.did)).toEqual([ALICE_DID, BOB_DID])
 
-    // When no cookie is present (401), recovery returns null cleanly.
     const unauthFetch = jest.fn(() =>
       Promise.resolve(jsonResp({error: 'missing_session'}, 401)),
     )

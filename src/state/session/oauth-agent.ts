@@ -1,27 +1,77 @@
-import {type Agent} from '@atproto/lex'
+import {Platform} from 'react-native'
+import {type Agent, type Client} from '@atproto/lex'
 import {type OAuthSession} from '@atproto/oauth-client'
+import {type DidString} from '@atproto/syntax'
 
 import {BSKY_SERVICE} from '#/lib/constants'
+import {unregisterPushToken} from '#/lib/notifications/notifications'
 import {logger} from '#/logger'
 import {reportProxiedFetch} from '#/state/appview-health'
 import {com} from '#/lexicons'
+import {
+  createDegradedBffHandle,
+  logoutBffAccount,
+  logoutEveryBffAccount,
+  restoreBffSession,
+  startBffSignIn,
+} from './bff-client'
+import {getBffOrigin, isBffOAuthEnabled} from './bff-config'
+import {
+  type BffAuthSession,
+  isTerminalBffAuthFailure,
+  isTransientBffError,
+  withTimeout,
+} from './bff-transport'
 import {buildAppviewClient, buildChatClient, buildPdsClient} from './clients'
 import {configureModerationForAccount} from './moderation'
-import {getOAuthClient, TERMINAL_OAUTH_ERRORS} from './oauth-client'
+import {
+  getOAuthClient,
+  signInNativeAndroid,
+  TERMINAL_OAUTH_ERRORS,
+} from './oauth-client'
 import {
   categorizeOauthError,
   emitOauthTelemetry,
   truncateOauthMessage,
 } from './oauth-telemetry'
-import {OAuthCore, type OAuthSessionBundle} from './session-core'
+import {
+  isHandleResolutionError,
+  resolveDeactivatedHandle,
+} from './resolveForLogin'
+import {
+  disposeBundle,
+  OAuthCore,
+  type OAuthSessionBundle,
+  registerBundleKillSwitch,
+} from './session-core'
 import {type SessionAccount} from './types'
 
-export type OAuthSessionHandle = Pick<OAuthSession, 'did' | 'fetchHandler'>
+export {isBffOAuthEnabled, withTimeout}
+
+export type OAuthSessionHandle = Pick<OAuthSession, 'did' | 'fetchHandler'> & {
+  dispose?: () => void
+}
+
+export type OAuthSessionInput =
+  {kind: 'public'; session: OAuthSession} | BffAuthSession
 
 export type OAuthBundleResult = {
   account: SessionAccount
   bundle: OAuthSessionBundle
+  extraAccounts?: SessionAccount[]
 }
+
+const OAUTH_RESTORE_TIMEOUT_MS = 10_000
+const OAUTH_RESUME_RETRY_DELAY_MS = 500
+
+const TRANSIENT_RESUME_ERRORS = new Set([
+  'network',
+  'timeout',
+  'serverError',
+  'dpopNonce',
+  'dpopStale',
+  'dpopReplayed',
+])
 
 /*
  * app.bsky.actor.getPreferences / putPreferences and the space record methods
@@ -36,6 +86,15 @@ const PDS_LOCAL_PROXY_EXEMPT_METHODS = [
   'com.atproto.space.deleteRecord',
   'com.atproto.space.getRecord',
 ]
+
+// Retains the undisposed handle for public OAuth push-token unregistration on logout.
+const bundleRawHandles = new WeakMap<OAuthSessionBundle, OAuthSessionHandle>()
+
+export function isOAuthAccount(
+  account: Pick<SessionAccount, 'isOauthSession' | 'isBffSession'> | undefined,
+): boolean {
+  return Boolean(account?.isOauthSession || account?.isBffSession)
+}
 
 export function stripAppviewProxyForPdsLocalMethods(
   input: string | URL | Request,
@@ -58,16 +117,18 @@ export function stripAppviewProxyForPdsLocalMethods(
   return {...init, headers}
 }
 
-/**
- * The lex agent every OAuth client is built over. It feeds each response into
- * the appview health tracker, which is what detects a home appview outage.
- */
-export function buildOAuthAgent(session: OAuthSessionHandle): Agent {
+export function buildOAuthAgent(
+  session: OAuthSessionHandle,
+  isDisposed?: () => boolean,
+): Agent {
   return {
     get did() {
       return session.did
     },
     fetchHandler(path, init) {
+      if (isDisposed?.()) {
+        return Promise.reject(new Error('session disposed'))
+      }
       const finalInit = stripAppviewProxyForPdsLocalMethods(path, init) ?? init
       return session.fetchHandler(path, finalInit).then(
         res => {
@@ -87,43 +148,244 @@ export function buildOAuthBundle(
   session: OAuthSessionHandle,
   issuer: string,
 ): OAuthSessionBundle {
-  const agent = buildOAuthAgent(session)
-  return {
+  let disposed = false
+  const agent = buildOAuthAgent(session, () => disposed)
+  const bundle: OAuthSessionBundle = {
     session: new OAuthCore(session.did, issuer),
     appviewClient: buildAppviewClient(agent),
     pdsClient: buildPdsClient(agent),
     chatClient: buildChatClient(agent),
     service: new URL(issuer),
   }
+  bundleRawHandles.set(bundle, session)
+  registerBundleKillSwitch(bundle, () => {
+    disposed = true
+    session.dispose?.()
+  })
+  return bundle
+}
+
+async function hydrateOAuthAccount(
+  pdsClient: Client,
+  meta: {
+    did: DidString
+    issuer: string
+    pdsUrl: string
+    isBffSession?: boolean
+    communitySlug?: string
+  },
+): Promise<SessionAccount> {
+  let data: com.atproto.server.getSession.$OutputBody
+  try {
+    data = await withTimeout(
+      pdsClient.call(com.atproto.server.getSession, {}),
+      OAUTH_RESTORE_TIMEOUT_MS,
+      'getSession timed out',
+    )
+  } catch (e) {
+    logger.error('hydrateOAuthAccount: getSession failed', {
+      error: e instanceof Error ? e.message : String(e),
+    })
+    throw e
+  }
+
+  return {
+    service: meta.issuer,
+    did: meta.did,
+    handle: data.handle,
+    email: data.email,
+    emailConfirmed: data.emailConfirmed,
+    emailAuthFactor: data.emailAuthFactor,
+    active: data.active,
+    status: data.status,
+    pdsUrl: meta.pdsUrl,
+    isSelfHosted: !meta.issuer.startsWith(BSKY_SERVICE),
+    isOauthSession: true,
+    ...(meta.isBffSession ? {isBffSession: true} : {}),
+    ...(meta.communitySlug ? {communitySlug: meta.communitySlug} : {}),
+  }
 }
 
 export async function createOAuthSessionBundle(
-  session: OAuthSession,
-): Promise<OAuthBundleResult> {
-  const bundle = buildOAuthBundle(session, session.serverMetadata.issuer)
-  const account = await oauthSessionToSessionAccountOrThrow(bundle, session)
+  input: OAuthSessionInput,
+  options?: {
+    signal?: AbortSignal
+    communitySlug?: string
+  },
+): Promise<OAuthBundleResult | null> {
+  if (input.kind === 'public') {
+    const {session} = input
+    const issuer = session.serverMetadata.issuer
+    const bundle = buildOAuthBundle(session, issuer)
+    let account: SessionAccount
+    try {
+      let aud: string
+      try {
+        const tokenInfo = await withTimeout(
+          session.getTokenInfo(false),
+          OAUTH_RESTORE_TIMEOUT_MS,
+          'getTokenInfo timed out',
+        )
+        aud = tokenInfo.aud
+      } catch (e) {
+        logger.error('createOAuthSessionBundle: getTokenInfo failed', {
+          error: e instanceof Error ? e.message : String(e),
+        })
+        throw e
+      }
+      account = await hydrateOAuthAccount(bundle.pdsClient, {
+        did: session.did,
+        issuer,
+        pdsUrl: aud,
+        communitySlug: options?.communitySlug,
+      })
+    } catch (e) {
+      disposeBundle(bundle)
+      throw e
+    }
+    if (options?.signal?.aborted) {
+      disposeBundle(bundle)
+      return null
+    }
+    configureModerationForAccount(bundle, account)
+    return {account, bundle}
+  }
+
+  const bundle = buildOAuthBundle(input.handle, input.issuer)
+  let account: SessionAccount
+  let extraAccounts: SessionAccount[] | undefined
+  try {
+    account = await hydrateOAuthAccount(bundle.pdsClient, {
+      did: input.did,
+      issuer: input.issuer,
+      pdsUrl: input.pdsUrl,
+      isBffSession: true,
+      communitySlug: options?.communitySlug,
+    })
+
+    if (input.extraAccounts && input.extraAccounts.length > 0) {
+      const settled = await Promise.allSettled(
+        input.extraAccounts.map(async linked => {
+          // Hydrate secondary accounts with a bare PDS client so we never overwrite global moderation.
+          const pdsClient = buildPdsClient(buildOAuthAgent(linked.handle))
+          try {
+            return await hydrateOAuthAccount(pdsClient, {
+              did: linked.did,
+              issuer: linked.issuer,
+              pdsUrl: linked.pdsUrl,
+              isBffSession: true,
+            })
+          } finally {
+            linked.handle.dispose()
+          }
+        }),
+      )
+      extraAccounts = settled
+        .filter(
+          (r): r is PromiseFulfilledResult<SessionAccount> =>
+            r.status === 'fulfilled',
+        )
+        .map(r => r.value)
+    }
+
+    if (options?.signal?.aborted) {
+      disposeBundle(bundle)
+      await input.rollback?.()
+      return null
+    }
+
+    await input.commit?.()
+  } catch (e) {
+    disposeBundle(bundle)
+    await input.rollback?.()
+    throw e
+  }
+
   configureModerationForAccount(bundle, account)
-  return {account, bundle}
+  return {
+    account,
+    bundle,
+    ...(extraAccounts && extraAccounts.length > 0 ? {extraAccounts} : {}),
+  }
 }
 
-const OAUTH_RESTORE_TIMEOUT_MS = 10_000
+export async function signInWithOAuth(
+  identifier: string,
+  {signal}: {signal?: AbortSignal} = {},
+): Promise<OAuthSessionInput | null> {
+  const doSignIn = async (id: string): Promise<OAuthSessionInput | null> => {
+    if (isBffOAuthEnabled()) {
+      return await startBffSignIn({handle: id, signal})
+    }
+    const client = getOAuthClient()
+    /* eslint-disable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access -- Expo OAuth types do not resolve in Linux CI */
+    const session: OAuthSession | undefined =
+      Platform.OS === 'android'
+        ? await signInNativeAndroid(client, id, {signal})
+        : await client.signIn(id)
+    /* eslint-enable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
+    if (Platform.OS === 'web' || !session) {
+      return null
+    }
+    return {kind: 'public', session}
+  }
+
+  try {
+    return await doSignIn(identifier)
+  } catch (e) {
+    if (!isHandleResolutionError(e)) throw e
+    if (signal?.aborted) throw new Error('OAUTH_CANCELLED')
+    const did = await resolveDeactivatedHandle(identifier)
+    if (signal?.aborted) throw new Error('OAUTH_CANCELLED')
+    return await doSignIn(did)
+  }
+}
 
 type OAuthRestoreClient = {
   restore(did: string): Promise<OAuthSession>
 }
 
-function restoreOAuthSession(did: string) {
+function restorePublicOAuthSession(did: string) {
   const client: OAuthRestoreClient = getOAuthClient()
   return client.restore(did)
 }
 
-export async function resumeOAuthSessionBundle(
+function isTerminalPublicOAuthError(e: unknown, depth = 0): boolean {
+  if (!e || typeof e !== 'object' || depth > 5) return false
+  if (TERMINAL_OAUTH_ERRORS.some(ErrorClass => e instanceof ErrorClass)) {
+    return true
+  }
+  if ('errors' in e && Array.isArray(e.errors)) {
+    return e.errors.some(err => isTerminalPublicOAuthError(err, depth + 1))
+  }
+  return 'cause' in e && isTerminalPublicOAuthError(e.cause, depth + 1)
+}
+
+export function isTerminalOAuthResumeError(
+  account: Pick<SessionAccount, 'isBffSession'>,
+  error: unknown,
+): boolean {
+  return account.isBffSession ? isTerminalBffAuthFailure(error) : false
+}
+
+async function restoreOnce(
   account: SessionAccount,
 ): Promise<OAuthBundleResult> {
+  if (account.isBffSession) {
+    const bffSession = await restoreBffSession(account.did)
+    const result = await createOAuthSessionBundle(bffSession, {
+      communitySlug: account.communitySlug,
+    })
+    if (!result) {
+      throw new Error('OAuth resume aborted')
+    }
+    return result
+  }
+
   let session: OAuthSession
   try {
     session = await withTimeout(
-      restoreOAuthSession(account.did),
+      restorePublicOAuthSession(account.did),
       OAUTH_RESTORE_TIMEOUT_MS,
       'OAuth session restore timed out',
     )
@@ -134,41 +396,11 @@ export async function resumeOAuthSessionBundle(
     })
     throw e
   }
-  return await createOAuthSessionBundle(session)
-}
-
-const OAUTH_RESUME_RETRY_DELAY_MS = 500
-
-const TRANSIENT_RESUME_ERRORS = new Set([
-  'network',
-  'timeout',
-  'serverError',
-  'dpopNonce',
-  'dpopStale',
-  'dpopReplayed',
-])
-
-export function withTimeout<T>(
-  promise: Promise<T>,
-  timeoutMs: number,
-  message: string,
-): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(message)), timeoutMs)
-  })
-  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
-}
-
-function isTerminalOAuthError(e: unknown, depth = 0): boolean {
-  if (!e || typeof e !== 'object' || depth > 5) return false
-  if (TERMINAL_OAUTH_ERRORS.some(ErrorClass => e instanceof ErrorClass)) {
-    return true
+  const result = await createOAuthSessionBundle({kind: 'public', session})
+  if (!result) {
+    throw new Error('OAuth resume aborted')
   }
-  if ('errors' in e && Array.isArray(e.errors)) {
-    return e.errors.some(err => isTerminalOAuthError(err, depth + 1))
-  }
-  return 'cause' in e && isTerminalOAuthError(e.cause, depth + 1)
+  return result
 }
 
 export async function resumeOAuthSessionBundleWithRetry(
@@ -177,26 +409,33 @@ export async function resumeOAuthSessionBundleWithRetry(
 ): Promise<OAuthBundleResult> {
   let error: unknown
   let errorCategory: ReturnType<typeof categorizeOauthError> = 'unknown'
+
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      return await resumeOAuthSessionBundle(account)
+      return await restoreOnce(account)
     } catch (e) {
       error = e
     }
     errorCategory = categorizeOauthError(error)
-    if (isTerminalOAuthError(error)) throw error
-    if (!TRANSIENT_RESUME_ERRORS.has(errorCategory)) throw error
+    if (account.isBffSession) {
+      if (isTerminalBffAuthFailure(error)) throw error
+      if (!isTransientBffError(error)) throw error
+    } else {
+      if (isTerminalPublicOAuthError(error)) throw error
+      if (!TRANSIENT_RESUME_ERRORS.has(errorCategory)) throw error
+    }
     // A timeout has already held the splash screen for the full budget.
     if (errorCategory === 'timeout') break
     if (attempt === 0) {
       await new Promise(r => setTimeout(r, OAUTH_RESUME_RETRY_DELAY_MS))
     }
   }
+
   if (!keepOnTransientFailure) throw error
 
-  // Restoring now could wait on the same stuck refresh, so defer it to the
-  // first request.
-  const session = lazyOAuthSession(account.did)
+  const degradedHandle: OAuthSessionHandle = account.isBffSession
+    ? createDegradedBffHandle(account.did)
+    : lazyOAuthSession(account.did)
   logger.warn('oauthResumeSession: keeping stored account after failure', {
     did: account.did,
     errorCategory,
@@ -205,7 +444,10 @@ export async function resumeOAuthSessionBundleWithRetry(
     type: 'oauth:sessionResumeDegraded',
     payload: {errorCategory, message: truncateOauthMessage(error)},
   })
-  const bundle = buildOAuthBundle(session, account.service)
+  const bundle = buildOAuthBundle(
+    degradedHandle,
+    account.service || account.pdsUrl || getBffOrigin(),
+  )
   configureModerationForAccount(bundle, account)
   return {account, bundle}
 }
@@ -215,7 +457,7 @@ function lazyOAuthSession(did: string): OAuthSessionHandle {
   return {
     did: did as OAuthSession['did'],
     fetchHandler(url, init) {
-      const restoring = (pending ??= restoreOAuthSession(did).catch(
+      const restoring = (pending ??= restorePublicOAuthSession(did).catch(
         (e: unknown) => {
           pending = undefined
           throw e
@@ -226,48 +468,67 @@ function lazyOAuthSession(did: string): OAuthSessionHandle {
   }
 }
 
-async function oauthSessionToSessionAccountOrThrow(
-  bundle: OAuthSessionBundle,
-  session: OAuthSession,
-): Promise<SessionAccount> {
-  let data: com.atproto.server.getSession.$OutputBody
-  try {
-    data = await withTimeout(
-      bundle.pdsClient.call(com.atproto.server.getSession, {}),
-      OAUTH_RESTORE_TIMEOUT_MS,
-      'getSession timed out',
-    )
-  } catch (e) {
-    logger.error('oauthSessionToSessionAccount: getSession failed', {
-      error: e instanceof Error ? e.message : String(e),
+function unregisterPushForHandle(
+  handle: OAuthSessionHandle,
+  account: SessionAccount,
+): Promise<void> {
+  return unregisterPushToken([
+    {
+      client: buildAppviewClient(buildOAuthAgent(handle)),
+      service: account.service,
+      handle: account.handle,
+    },
+  ]).catch(() => {})
+}
+
+export function logoutOAuthAccount(
+  account: SessionAccount,
+  activeBundle?: OAuthSessionBundle,
+): void {
+  if (!isOAuthAccount(account)) return
+
+  if (account.isBffSession) {
+    void logoutBffAccount(account.did, {
+      beforeRevoke: activeBundle
+        ? pushHandle => unregisterPushForHandle(pushHandle, account)
+        : undefined,
     })
-    throw e
+    return
   }
-  let aud: string
-  try {
-    const tokenInfo = await withTimeout(
-      session.getTokenInfo(false),
-      OAUTH_RESTORE_TIMEOUT_MS,
-      'getTokenInfo timed out',
-    )
-    aud = tokenInfo.aud
-  } catch (e) {
-    logger.error('oauthSessionToSessionAccount: getTokenInfo failed', {
-      error: e instanceof Error ? e.message : String(e),
+
+  const rawHandle = activeBundle ? bundleRawHandles.get(activeBundle) : null
+  if (rawHandle) {
+    void unregisterPushForHandle(rawHandle, account)
+  }
+}
+
+export function logoutEveryOAuthAccount(
+  accounts: SessionAccount[],
+  activeAccount?: SessionAccount,
+  activeBundle?: OAuthSessionBundle,
+): void {
+  const bffDids = accounts.filter(a => a.isBffSession).map(a => a.did)
+
+  if (bffDids.length > 0) {
+    const activeIsBff = Boolean(activeAccount?.isBffSession && activeBundle)
+    void logoutEveryBffAccount(bffDids, {
+      activeDid: activeIsBff ? activeAccount?.did : undefined,
+      beforeRevoke:
+        activeIsBff && activeAccount
+          ? pushHandle => unregisterPushForHandle(pushHandle, activeAccount)
+          : undefined,
     })
-    throw e
   }
-  return {
-    service: session.serverMetadata.issuer,
-    did: session.did,
-    handle: data.handle,
-    email: data.email,
-    emailConfirmed: data.emailConfirmed,
-    emailAuthFactor: data.emailAuthFactor,
-    active: data.active,
-    status: data.status,
-    pdsUrl: aud,
-    isSelfHosted: !session.server.issuer.startsWith(BSKY_SERVICE),
-    isOauthSession: true,
+
+  if (
+    activeAccount &&
+    activeAccount.isOauthSession &&
+    !activeAccount.isBffSession &&
+    activeBundle
+  ) {
+    const rawHandle = bundleRawHandles.get(activeBundle)
+    if (rawHandle) {
+      void unregisterPushForHandle(rawHandle, activeAccount)
+    }
   }
 }

@@ -12,16 +12,10 @@ import {
 } from '#/lib/strings/handles'
 import {logger} from '#/logger'
 import {useSessionApi} from '#/state/session'
-import {
-  bffStartWebSignIn,
-  isBffOAuthEnabled,
-  signInBffNative,
-} from '#/state/session/bff-session'
-import {getOAuthClient, signInNativeAndroid} from '#/state/session/oauth-client'
+import {isBffOAuthEnabled, signInWithOAuth} from '#/state/session/oauth-agent'
 import {
   isHandleResolutionError,
   resolveBareNameToHandles,
-  resolveDeactivatedHandle,
 } from '#/state/session/resolveForLogin'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
@@ -68,7 +62,7 @@ export const LoginForm = ({
   const [showGuessConfirm, setShowGuessConfirm] = useState(false)
   const t = useTheme()
   const {_} = useLingui()
-  const {login} = useSessionApi()
+  const {login, loginWithOAuth} = useSessionApi()
   const ax = useAnalytics()
 
   const onPressNext = async () => {
@@ -193,7 +187,6 @@ export const LoginForm = ({
     }
 
     ax.metric('signin:submitted', {method: 'oauth'})
-    const useBff = isBffOAuthEnabled()
     const controller = Platform.OS === 'android' ? new AbortController() : null
     if (controller) {
       abortRef.current = controller
@@ -201,65 +194,12 @@ export const LoginForm = ({
     }
 
     try {
-      if (useBff) {
-        setIsProcessing(true)
-        const doBffSignIn = async (id: string) => {
-          if (Platform.OS === 'web') {
-            const {authorizeUrl} = await bffStartWebSignIn({handle: id})
-            window.location.assign(authorizeUrl)
-            return null
-          }
-          return await signInBffNative({
-            handle: id,
-            signal: controller?.signal,
-          })
-        }
-
-        let bffSession
-        try {
-          bffSession = await doBffSignIn(identifier)
-        } catch (e) {
-          if (!isHandleResolutionError(e)) throw e
-          if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
-          const did = await resolveDeactivatedHandle(identifier)
-          if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
-          bffSession = await doBffSignIn(did)
-        }
-
-        if (Platform.OS !== 'web' && bffSession) {
-          await login(
-            {service: '', identifier: '', password: '', bffSession},
-            'LoginForm',
-          )
-        }
-      } else {
-        const client = getOAuthClient()
-        /* eslint-disable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access -- Expo OAuth types do not resolve in Linux CI */
-        const doSignIn = (id: string) =>
-          controller
-            ? signInNativeAndroid(client, id, {signal: controller.signal})
-            : client.signIn(id)
-
-        let session
-        try {
-          session = await doSignIn(identifier)
-        } catch (e) {
-          if (!isHandleResolutionError(e)) throw e
-          if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
-          const did = await resolveDeactivatedHandle(identifier)
-          if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
-          session = await doSignIn(did)
-        }
-        /* eslint-enable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
-
-        // On native, signInNativeAndroid/signIn returns the session directly.
-        // On web, the browser redirects away and App.web.tsx handles the callback.
-        if (Platform.OS !== 'web' && session) {
-          await login(
-            {service: '', identifier: '', password: '', oauthSession: session},
-            'LoginForm',
-          )
-        }
+      setIsProcessing(true)
+      const oauthInput = await signInWithOAuth(identifier, {
+        signal: controller?.signal,
+      })
+      if (oauthInput) {
+        await loginWithOAuth(oauthInput, 'LoginForm')
       }
     } catch (e) {
       const errMsg = String(e)

@@ -103,7 +103,7 @@ import {EventScreen} from '#/screens/Event/EventScreen'
 import {FindContactsFlowScreen} from '#/screens/FindContactsFlowScreen'
 import HashtagScreen from '#/screens/Hashtag'
 import {LogScreen} from '#/screens/Log'
-import {AuthCallback, BffAuthCallback} from '#/screens/Login/AuthCallback'
+import {AuthCallback} from '#/screens/Login/AuthCallback'
 import {MessagesScreen} from '#/screens/Messages/ChatList'
 import {renderMessagesSplitViewLayout} from '#/screens/Messages/components/splitView/MessagesSplitViewLayout'
 import {MessagesConversationScreen} from '#/screens/Messages/Conversation'
@@ -200,11 +200,6 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       <Stack.Screen
         name="AuthCallback"
         getComponent={() => AuthCallback}
-        options={{title: title(msg`Signing in...`)}}
-      />
-      <Stack.Screen
-        name="BffAuthCallback"
-        getComponent={() => BffAuthCallback}
         options={{title: title(msg`Signing in...`)}}
       />
       <Stack.Screen

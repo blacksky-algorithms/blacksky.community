@@ -54,6 +54,7 @@ export type Action =
   | {
       type: 'oauth-session-terminated'
       accountDid: string
+      fromResume?: boolean
     }
   | {
       type: 'synced-accounts'
@@ -262,12 +263,18 @@ let reducer = (state: State, action: Action): State => {
       }
     }
     case 'oauth-session-terminated': {
-      if (state.currentBundleState.did !== action.accountDid) return state
+      const isCurrent = state.currentBundleState.did === action.accountDid
+      const shouldClearFromResume =
+        Boolean(action.fromResume) &&
+        state.accounts.some(a => a.did === action.accountDid)
+      if (!isCurrent && !shouldClearFromResume) return state
       return {
         accounts: state.accounts.map(a =>
           a.did === action.accountDid ? clearOAuthFlags(a) : a,
         ),
-        currentBundleState: createPublicBundleState(),
+        currentBundleState: isCurrent
+          ? createPublicBundleState()
+          : state.currentBundleState,
         needsPersist: true,
       }
     }

@@ -1,8 +1,14 @@
 import {LexError, XrpcResponseError} from '@atproto/lex'
-import {beforeAll, describe, expect, it} from '@jest/globals'
+import {beforeAll, describe, expect, it, jest} from '@jest/globals'
 import {i18n} from '@lingui/core'
 
+import {BffHttpError} from '#/state/session/bff-transport'
 import {cleanError} from '../errors'
+
+jest.mock('#/analytics/features', () => ({
+  Features: {},
+  features: {isOn: () => false},
+}))
 
 /*
  * `cleanError` returns translated copy, so a locale has to be active. With no
@@ -121,5 +127,108 @@ describe('cleanError', () => {
     expect(cleanError('Something broke')).toBe('Something broke')
     expect(cleanError('')).toBe('')
     expect(cleanError(undefined)).toBe('')
+  })
+
+  describe('BFF OAuth error mappings', () => {
+    const codeCases: Array<{code: string; status: number; expected: string}> = [
+      {
+        code: 'identity_resolution_failed',
+        status: 400,
+        expected:
+          "We couldn't find that account. Check your handle and try again.",
+      },
+      {
+        code: 'upstream_oauth_error',
+        status: 502,
+        expected:
+          'Unable to connect to your hosting provider right now. Please try again in a moment.',
+      },
+      {
+        code: 'token_exchange_failed',
+        status: 502,
+        expected:
+          'Unable to connect to your hosting provider right now. Please try again in a moment.',
+      },
+      {
+        code: 'upstream_unavailable',
+        status: 503,
+        expected:
+          'Unable to connect to your hosting provider right now. Please try again in a moment.',
+      },
+      {
+        code: 'database_unavailable',
+        status: 503,
+        expected:
+          'Unable to connect to your hosting provider right now. Please try again in a moment.',
+      },
+      {
+        code: 'access_denied',
+        status: 400,
+        expected: 'Sign-in was canceled.',
+      },
+      {
+        code: 'invalid_state',
+        status: 400,
+        expected: 'Sign-in timed out. Please try signing in again.',
+      },
+      {
+        code: 'login_csrf_rejected',
+        status: 403,
+        expected:
+          "Sign-in couldn't be completed. Make sure cookies are enabled and try again.",
+      },
+      {
+        code: 'account_limit_exceeded',
+        status: 409,
+        expected:
+          "You've reached the maximum number of signed-in accounts on this browser. Sign out of an account to add another.",
+      },
+      {
+        code: 'session_revoked',
+        status: 401,
+        expected: 'Your session has expired. Please sign in again.',
+      },
+      {
+        code: 'session_expired',
+        status: 401,
+        expected: 'Your session has expired. Please sign in again.',
+      },
+      {
+        code: 'invalid_session',
+        status: 401,
+        expected: 'Your session has expired. Please sign in again.',
+      },
+    ]
+
+    it.each(codeCases)(
+      'maps structured BffHttpError($code) to user-friendly copy',
+      ({code, status, expected}) => {
+        const err = new BffHttpError(status, 'Internal server detail', {
+          error: code,
+        })
+        expect(cleanError(err)).toBe(expected)
+      },
+    )
+
+    it.each(codeCases)(
+      'maps raw string "$code" to user-friendly copy',
+      ({code, expected}) => {
+        expect(cleanError(code)).toBe(expected)
+        expect(cleanError(new Error(`BFF returned ${code}`))).toBe(expected)
+      },
+    )
+
+    it('maps "authorization server discovery or PAR failed" for both BffHttpError and raw strings', () => {
+      const expected =
+        'Unable to connect to your hosting provider right now. Please try again in a moment.'
+      const err = new BffHttpError(
+        502,
+        'authorization server discovery or PAR failed',
+      )
+      expect(cleanError(err)).toBe(expected)
+      expect(cleanError('authorization server discovery or PAR failed')).toBe(
+        expected,
+      )
+    })
   })
 })

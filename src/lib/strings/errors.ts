@@ -28,6 +28,21 @@ function toDisplayString(e: unknown, str: string): string {
   return str
 }
 
+function matchesErrorCode(e: unknown, str: string, code: string): boolean {
+  if (str.includes(code)) {
+    return true
+  }
+  if (e && typeof e === 'object') {
+    if ('error' in e && e.error === code) {
+      return true
+    }
+    if ('code' in e && e.code === code) {
+      return true
+    }
+  }
+  return false
+}
+
 export function cleanError(e: unknown): string {
   if (!e) {
     return ''
@@ -39,6 +54,30 @@ export function cleanError(e: unknown): string {
    */
   // oxlint-disable-next-line typescript/no-base-to-string
   const str = typeof e === 'string' ? e : e.toString()
+  if (matchesErrorCode(e, str, 'identity_resolution_failed')) {
+    return t`We couldn't find that account. Check your handle and try again.`
+  }
+  if (
+    matchesErrorCode(e, str, 'upstream_oauth_error') ||
+    matchesErrorCode(e, str, 'token_exchange_failed') ||
+    matchesErrorCode(e, str, 'upstream_unavailable') ||
+    matchesErrorCode(e, str, 'database_unavailable') ||
+    str.includes('authorization server discovery or PAR failed')
+  ) {
+    return t`Unable to connect to your hosting provider right now. Please try again in a moment.`
+  }
+  if (matchesErrorCode(e, str, 'access_denied')) {
+    return t`Sign-in was canceled.`
+  }
+  if (matchesErrorCode(e, str, 'invalid_state')) {
+    return t`Sign-in timed out. Please try signing in again.`
+  }
+  if (matchesErrorCode(e, str, 'login_csrf_rejected')) {
+    return t`Sign-in couldn't be completed. Make sure cookies are enabled and try again.`
+  }
+  if (matchesErrorCode(e, str, 'account_limit_exceeded')) {
+    return t`You've reached the maximum number of signed-in accounts on this browser. Sign out of an account to add another.`
+  }
   // the original value, not `str`, so wrapped causes are checked
   if (isNetworkError(e)) {
     return t`Unable to connect. Please check your internet connection and try again.`
@@ -80,7 +119,10 @@ export function cleanError(e: unknown): string {
   if (
     str.includes('session was deleted by another process') ||
     str.includes('No refresh token available') ||
-    str.includes('The session was revoked')
+    str.includes('The session was revoked') ||
+    matchesErrorCode(e, str, 'session_revoked') ||
+    matchesErrorCode(e, str, 'session_expired') ||
+    matchesErrorCode(e, str, 'invalid_session')
   ) {
     return t`Your session has expired. Please sign in again.`
   }
