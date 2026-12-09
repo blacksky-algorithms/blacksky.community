@@ -5,6 +5,7 @@ import {features} from '#/analytics'
 import {
   completeBffWebCallback,
   consumePendingBffWebLogin,
+  hasBffSessionHintCookie,
   recoverBffWebSessionFromCookie,
 } from './bff-client.web'
 import {isBffOAuthEnabled} from './bff-config'
@@ -12,7 +13,11 @@ import {type OAuthSessionInput} from './oauth-agent'
 import {getOAuthClient} from './oauth-client.web'
 
 export type WebOAuthLaunchResult =
-  | {kind: 'session'; input: OAuthSessionInput}
+  | {
+      kind: 'session'
+      input: OAuthSessionInput
+      source: 'callback' | 'cookie_recovery'
+    }
   | {kind: 'error'; authError: string}
   | {kind: 'none'}
 
@@ -43,46 +48,51 @@ export async function resolveWebOAuthLaunch({
     const result: {session?: OAuthSession} | undefined = await client.init()
     if (result?.session) {
       window.history.replaceState(null, '', window.location.pathname)
-      return {kind: 'session', input: {kind: 'public', session: result.session}}
+      return {
+        kind: 'session',
+        input: {kind: 'public', session: result.session},
+        source: 'callback',
+      }
     }
   }
 
   if (isBffAuthCallbackPath()) {
     const params = new URLSearchParams(window.location.search)
     const authError = params.get('auth_error')
+    const wasPending = consumePendingBffWebLogin()
+    window.history.replaceState(null, '', '/')
+
+    // Ignore unsolicited `/auth/bff/callback` navigations (including spoofed `?auth_error=`).
+    if (!wasPending) {
+      return {kind: 'none'}
+    }
     if (authError) {
-      consumePendingBffWebLogin()
       logger.error('BFF OAuth callback returned error', {authError})
-      window.history.replaceState(null, '', '/')
       return {kind: 'error', authError}
     }
-    if (consumePendingBffWebLogin()) {
-      try {
-        const input = await completeBffWebCallback({
-          did: params.get('did') ?? undefined,
-        })
-        await features.init
-        window.history.replaceState(null, '', '/')
-        return {kind: 'session', input}
-      } catch (e) {
-        logger.error('BFF OAuth callback failed on launch', {
-          error: e instanceof Error ? e.message : String(e),
-        })
-        window.history.replaceState(null, '', '/')
-        return {kind: 'error', authError: 'callback_failed'}
-      }
+    try {
+      const input = await completeBffWebCallback({
+        did: params.get('did') ?? undefined,
+      })
+      return {kind: 'session', input, source: 'callback'}
+    } catch (e) {
+      logger.error('BFF OAuth callback failed on launch', {
+        error: e instanceof Error ? e.message : String(e),
+      })
+      return {kind: 'error', authError: 'callback_failed'}
     }
-    // Ignore unsolicited `/auth/bff/callback` links not initiated by this tab.
-    window.history.replaceState(null, '', '/')
-    return {kind: 'none'}
   }
 
-  if (!hasStoredAccount) {
+  if (!hasStoredAccount && !hasPersistedAccounts && hasBffSessionHintCookie()) {
     await features.init
-    if (isBffOAuthEnabled() && !hasPersistedAccounts) {
+    if (isBffOAuthEnabled()) {
       const recovered = await recoverBffWebSessionFromCookie()
       if (recovered) {
-        return {kind: 'session', input: recovered}
+        return {
+          kind: 'session',
+          input: recovered,
+          source: 'cookie_recovery',
+        }
       }
     }
   }

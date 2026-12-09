@@ -487,6 +487,21 @@ describe('BffSessionHandle — all client agent invocation shapes', () => {
       rewriteXrpcPathToBffUrl('/bff/auth/logout', BFF_ORIGIN),
     ).toThrow(/Refusing to route non-XRPC/)
 
+    expect(() =>
+      rewriteXrpcPathToBffUrl('/xrpc/%2e%2e/auth/logout', BFF_ORIGIN),
+    ).toThrow(/Refusing to route non-XRPC/)
+
+    expect(() => rewriteXrpcPathToBffUrl('/xrpc/', BFF_ORIGIN)).toThrow(
+      /Refusing to route non-XRPC/,
+    )
+
+    expect(() =>
+      rewriteXrpcPathToBffUrl(
+        '/xrpc/com.atproto.server.getSession/extra',
+        BFF_ORIGIN,
+      ),
+    ).toThrow(/Refusing to route non-XRPC/)
+
     const {mockFetch, calls} = makeMockFetch(() => jsonResp({}))
     const handle = createBffSessionHandle({
       did: ALICE_DID,

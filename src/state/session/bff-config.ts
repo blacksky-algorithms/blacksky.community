@@ -1,3 +1,4 @@
+import {splitApexDomain} from '#/lib/strings/url-helpers'
 import {Features, features} from '#/analytics/features'
 import {OAUTH_BASE_URL} from './oauth-config'
 
@@ -36,7 +37,8 @@ export function deriveBffOriginForHost(
   if (host === 'staging.blacksky.community') {
     return 'https://staging-backend.blacksky.community'
   }
-  const baseHost = host.startsWith('www.') ? host.slice(4) : host
+  const [, apex] = splitApexDomain(host)
+  const baseHost = apex || (host.startsWith('www.') ? host.slice(4) : host)
   return `https://backend.${baseHost}`
 }
 
@@ -74,10 +76,7 @@ export function resolveBffOrigin({
 
 export function getBffOrigin(): string {
   const brandConfig =
-    typeof window !== 'undefined'
-      ? (window as unknown as {__BRAND_CONFIG__?: {bffOrigin?: unknown}})
-          .__BRAND_CONFIG__
-      : undefined
+    typeof window !== 'undefined' ? window.__BRAND_CONFIG__ : undefined
   return resolveBffOrigin({
     configuredOrigin: process.env.EXPO_PUBLIC_BFF_ORIGIN,
     brandBffOrigin: brandConfig?.bffOrigin,

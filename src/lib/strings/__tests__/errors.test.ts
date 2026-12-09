@@ -198,6 +198,31 @@ describe('cleanError', () => {
         status: 401,
         expected: 'Your session has expired. Please sign in again.',
       },
+      {
+        code: 'issuer_verification_failed',
+        status: 400,
+        expected: 'Sign-in failed. Please try again.',
+      },
+      {
+        code: 'invalid_oauth_response',
+        status: 400,
+        expected: 'Sign-in failed. Please try again.',
+      },
+      {
+        code: 'missing_refresh_token',
+        status: 400,
+        expected: 'Sign-in failed. Please try again.',
+      },
+      {
+        code: 'oauth_error',
+        status: 400,
+        expected: 'Sign-in failed. Please try again.',
+      },
+      {
+        code: 'internal_error',
+        status: 500,
+        expected: 'Sign-in failed. Please try again.',
+      },
     ]
 
     it.each(codeCases)(

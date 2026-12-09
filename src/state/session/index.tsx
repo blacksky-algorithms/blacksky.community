@@ -481,7 +481,9 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
               accountDid: storedAccount.did,
               fromResume: true,
             })
-            emitSessionDropped()
+            if (!isSwitchingAccounts) {
+              emitSessionDropped()
+            }
             void clearPersistedQueryStorage(storedAccount.did)
           }
           throw e
@@ -703,6 +705,9 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         type: 'persisted:receive',
         data: redactPersistedSession(synced),
       })
+      const prevCurrentAccount = state.accounts.find(
+        a => a.did === state.currentBundleState.did,
+      )
       store.dispatch({
         type: 'synced-accounts',
         syncedAccounts: synced.accounts,
@@ -730,9 +735,17 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         syncedAccount &&
         (syncedAccount.refreshJwt || isOAuthAccount(syncedAccount))
       ) {
-        if (syncedAccount.did !== state.currentBundleState.did) {
+        const authModeChanged =
+          Boolean(prevCurrentAccount?.isBffSession) !==
+            Boolean(syncedAccount.isBffSession) ||
+          Boolean(prevCurrentAccount?.isOauthSession) !==
+            Boolean(syncedAccount.isOauthSession)
+        if (
+          syncedAccount.did !== state.currentBundleState.did ||
+          authModeChanged
+        ) {
           // The leader refreshes before broadcasting, so followers receive fresh tokens.
-          void resumeSession(syncedAccount)
+          void resumeSession(syncedAccount).catch(() => {})
         } else if (syncedAccount.refreshJwt) {
           /*
            * PasswordSession cannot be patched in place. Rebuild from the tokens

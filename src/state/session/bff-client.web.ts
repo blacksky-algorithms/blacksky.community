@@ -14,11 +14,26 @@ import {
   fetchBffSessionMetadata,
   parseBffErrorResponse,
   postBffLogout,
+  validateBffAuthorizeUrl,
   withTimeout,
 } from './bff-transport'
 
 const BFF_LOGIN_PENDING_KEY = 'bff_oauth_login_pending'
 const BFF_COOKIE_RECOVERY_TIMEOUT_MS = 5_000
+const BFF_SESSION_HINT_COOKIE_NAME = 'bff_logged_in'
+
+export function hasBffSessionHintCookie(): boolean {
+  try {
+    if (typeof document === 'undefined' || !document.cookie) {
+      return false
+    }
+    return document.cookie
+      .split(';')
+      .some(pair => pair.trim() === `${BFF_SESSION_HINT_COOKIE_NAME}=1`)
+  } catch {
+    return false
+  }
+}
 
 function markPendingBffWebLogin(): void {
   try {
@@ -97,11 +112,13 @@ function metadataToWebSession(
 export async function startBffWebSignInRequest({
   handle,
   returnTo,
+  signal,
   bffOrigin = getBffOrigin(),
   fetch: fetchFn = defaultBffFetch,
 }: {
   handle: string
   returnTo?: string
+  signal?: AbortSignal
   bffOrigin?: string
   fetch?: BffFetch
 }): Promise<{authorizeUrl: string; expiresIn?: number}> {
@@ -117,17 +134,22 @@ export async function startBffWebSignInRequest({
       : '/auth/bff/callback')
   const deviceId = getDeviceId()
 
-  const res = await fetchFn(`${origin}/bff/auth/start`, {
-    method: 'POST',
-    credentials: 'include',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({
-      handle,
-      surface: 'web',
-      return_to: resolvedReturnTo,
-      ...(deviceId ? {device_id: deviceId} : {}),
+  const res = await withTimeout(
+    fetchFn(`${origin}/bff/auth/start`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        handle,
+        surface: 'web',
+        return_to: resolvedReturnTo,
+        ...(deviceId ? {device_id: deviceId} : {}),
+      }),
+      signal,
     }),
-  })
+    BFF_REQUEST_TIMEOUT_MS,
+    'BFF auth start timed out',
+  )
   if (!res.ok) {
     throw await parseBffErrorResponse(res)
   }
@@ -138,15 +160,17 @@ export async function startBffWebSignInRequest({
   if (!data.authorize_url) {
     throw new Error('BFF auth start returned no authorize_url')
   }
+  const authorizeUrl = validateBffAuthorizeUrl(data.authorize_url)
   markPendingBffWebLogin()
   return {
-    authorizeUrl: data.authorize_url,
+    authorizeUrl,
     expiresIn: data.expires_in,
   }
 }
 
 export async function startBffSignIn({
   handle,
+  signal,
   bffOrigin = getBffOrigin(),
   fetch: fetchFn = defaultBffFetch,
 }: {
@@ -157,6 +181,7 @@ export async function startBffSignIn({
 }): Promise<BffAuthSession | null> {
   const {authorizeUrl} = await startBffWebSignInRequest({
     handle,
+    signal,
     bffOrigin,
     fetch: fetchFn,
   })
@@ -281,8 +306,7 @@ export async function logoutEveryBffAccount(
     bffOrigin = getBffOrigin(),
     fetch: fetchFn = defaultBffFetch,
   }: {
-    activeDid?: string
-    beforeRevoke?: (pushHandle: BffSessionHandle) => Promise<void>
+    beforeRevoke?: (did: string, pushHandle: BffSessionHandle) => Promise<void>
     bffOrigin?: string
     fetch?: BffFetch
   } = {},

@@ -78,6 +78,10 @@ function createPublicBundleState(): BundleState {
   }
 }
 
+function isOAuthAccount(account: SessionAccount): boolean {
+  return Boolean(account.isOauthSession || account.isBffSession)
+}
+
 function clearOAuthFlags(account: SessionAccount): SessionAccount {
   if (
     account.isOauthSession === undefined &&
@@ -183,7 +187,7 @@ let reducer = (state: State, action: Action): State => {
 
       // side effect
       const account = state.accounts.find(a => a.did === accountDid)
-      if (account && !account.isOauthSession) {
+      if (account && !isOAuthAccount(account)) {
         createTemporaryClientsAndResume([account])
           .then(clients => unregisterPushToken(clients))
           .then(() =>
@@ -211,7 +215,7 @@ let reducer = (state: State, action: Action): State => {
       const accountDid = currentBundleState.did
       // side effect
       const account = state.accounts.find(a => a.did === accountDid)
-      if (account && accountDid && !account.isOauthSession) {
+      if (account && accountDid && !isOAuthAccount(account)) {
         createTemporaryClientsAndResume([account])
           .then(clients => unregisterPushToken(clients))
           .then(() =>
@@ -241,7 +245,7 @@ let reducer = (state: State, action: Action): State => {
     }
     case 'logged-out-every-account': {
       createTemporaryClientsAndResume(
-        state.accounts.filter(account => !account.isOauthSession),
+        state.accounts.filter(account => !isOAuthAccount(account)),
       )
         .then(clients => unregisterPushToken(clients))
         .then(() => logger.debug('Push token unregistered'))

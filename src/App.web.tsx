@@ -81,6 +81,7 @@ import {ToastOutlet} from '#/components/Toast'
 import {
   AnalyticsContext,
   AnalyticsFeaturesContext,
+  features,
   setupDeviceId,
 } from '#/analytics'
 import {getDeviceId} from '#/analytics/identifiers'
@@ -112,20 +113,25 @@ function InnerApp() {
         if (launch.kind === 'session') {
           try {
             await loginWithOAuth(launch.input, 'LoginForm')
+            await features.init
+            return
           } catch (e) {
-            logger.error('OAuth callback login failed on launch', {
+            logger.error('OAuth login failed on launch', {
+              source: launch.source,
               error: e instanceof Error ? e.message : String(e),
             })
-            pendingAuthErrorRef.current = 'callback_failed'
+            if (launch.source === 'callback') {
+              pendingAuthErrorRef.current = 'callback_failed'
+            }
           }
-          return
-        }
-        if (launch.kind === 'error') {
+        } else if (launch.kind === 'error') {
           pendingAuthErrorRef.current = launch.authError
         }
 
         if (account) {
           await resumeSession(account, false, true)
+        } else {
+          await features.init
         }
       } catch (e) {
         logger.warn('session: resumeSession failed', {message: e})

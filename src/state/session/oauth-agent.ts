@@ -62,6 +62,7 @@ export type OAuthBundleResult = {
 }
 
 const OAUTH_RESTORE_TIMEOUT_MS = 10_000
+const SECONDARY_ACCOUNT_HYDRATE_TIMEOUT_MS = 3_000
 const OAUTH_RESUME_RETRY_DELAY_MS = 500
 
 const TRANSIENT_RESUME_ERRORS = new Set([
@@ -173,13 +174,14 @@ async function hydrateOAuthAccount(
     pdsUrl: string
     isBffSession?: boolean
     communitySlug?: string
+    timeoutMs?: number
   },
 ): Promise<SessionAccount> {
   let data: com.atproto.server.getSession.$OutputBody
   try {
     data = await withTimeout(
       pdsClient.call(com.atproto.server.getSession, {}),
-      OAUTH_RESTORE_TIMEOUT_MS,
+      meta.timeoutMs ?? OAUTH_RESTORE_TIMEOUT_MS,
       'getSession timed out',
     )
   } catch (e) {
@@ -255,7 +257,7 @@ export async function createOAuthSessionBundle(
   let account: SessionAccount
   let extraAccounts: SessionAccount[] | undefined
   try {
-    account = await hydrateOAuthAccount(bundle.pdsClient, {
+    const primaryPromise = hydrateOAuthAccount(bundle.pdsClient, {
       did: input.did,
       issuer: input.issuer,
       pdsUrl: input.pdsUrl,
@@ -263,24 +265,34 @@ export async function createOAuthSessionBundle(
       communitySlug: options?.communitySlug,
     })
 
-    if (input.extraAccounts && input.extraAccounts.length > 0) {
-      const settled = await Promise.allSettled(
-        input.extraAccounts.map(async linked => {
-          // Hydrate secondary accounts with a bare PDS client so we never overwrite global moderation.
-          const pdsClient = buildPdsClient(buildOAuthAgent(linked.handle))
-          try {
-            return await hydrateOAuthAccount(pdsClient, {
-              did: linked.did,
-              issuer: linked.issuer,
-              pdsUrl: linked.pdsUrl,
-              isBffSession: true,
-            })
-          } finally {
-            linked.handle.dispose()
-          }
-        }),
-      )
-      extraAccounts = settled
+    const extraPromise =
+      input.extraAccounts && input.extraAccounts.length > 0
+        ? Promise.allSettled(
+            input.extraAccounts.map(async linked => {
+              // Hydrate secondary accounts with a bare PDS client so we never overwrite global moderation.
+              const pdsClient = buildPdsClient(buildOAuthAgent(linked.handle))
+              try {
+                return await hydrateOAuthAccount(pdsClient, {
+                  did: linked.did,
+                  issuer: linked.issuer,
+                  pdsUrl: linked.pdsUrl,
+                  isBffSession: true,
+                  timeoutMs: SECONDARY_ACCOUNT_HYDRATE_TIMEOUT_MS,
+                })
+              } finally {
+                linked.handle.dispose()
+              }
+            }),
+          )
+        : Promise.resolve(undefined)
+
+    const [primaryAccount, settledExtras] = await Promise.all([
+      primaryPromise,
+      extraPromise,
+    ])
+    account = primaryAccount
+    if (settledExtras) {
+      extraAccounts = settledExtras
         .filter(
           (r): r is PromiseFulfilledResult<SessionAccount> =>
             r.status === 'fulfilled',
@@ -396,7 +408,10 @@ async function restoreOnce(
     })
     throw e
   }
-  const result = await createOAuthSessionBundle({kind: 'public', session})
+  const result = await createOAuthSessionBundle(
+    {kind: 'public', session},
+    {communitySlug: account.communitySlug},
+  )
   if (!result) {
     throw new Error('OAuth resume aborted')
   }
@@ -489,9 +504,7 @@ export function logoutOAuthAccount(
 
   if (account.isBffSession) {
     void logoutBffAccount(account.did, {
-      beforeRevoke: activeBundle
-        ? pushHandle => unregisterPushForHandle(pushHandle, account)
-        : undefined,
+      beforeRevoke: pushHandle => unregisterPushForHandle(pushHandle, account),
     })
     return
   }
@@ -507,16 +520,18 @@ export function logoutEveryOAuthAccount(
   activeAccount?: SessionAccount,
   activeBundle?: OAuthSessionBundle,
 ): void {
-  const bffDids = accounts.filter(a => a.isBffSession).map(a => a.did)
+  const bffAccountsByDid = new Map<string, SessionAccount>(
+    accounts.filter(a => a.isBffSession).map(a => [a.did, a]),
+  )
 
-  if (bffDids.length > 0) {
-    const activeIsBff = Boolean(activeAccount?.isBffSession && activeBundle)
-    void logoutEveryBffAccount(bffDids, {
-      activeDid: activeIsBff ? activeAccount?.did : undefined,
-      beforeRevoke:
-        activeIsBff && activeAccount
-          ? pushHandle => unregisterPushForHandle(pushHandle, activeAccount)
-          : undefined,
+  if (bffAccountsByDid.size > 0) {
+    void logoutEveryBffAccount([...bffAccountsByDid.keys()], {
+      beforeRevoke: (did, pushHandle) => {
+        const account = bffAccountsByDid.get(did)
+        return account
+          ? unregisterPushForHandle(pushHandle, account)
+          : Promise.resolve()
+      },
     })
   }
 

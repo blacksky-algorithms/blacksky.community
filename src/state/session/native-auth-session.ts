@@ -120,6 +120,9 @@ export function openNativeAuthSession<T>({
           }
         }
         if (platform === 'android') {
+          if (result?.type === 'locked') {
+            finishReject(new Error('Authentication session is already active'))
+          }
           return
         }
         if (result?.type === 'cancel' || result?.type === 'dismiss') {

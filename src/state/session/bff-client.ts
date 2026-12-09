@@ -22,6 +22,7 @@ import {
   isTerminalBffAuthFailure,
   parseBffErrorResponse,
   postBffLogout,
+  validateBffAuthorizeUrl,
   withTimeout,
 } from './bff-transport'
 import {
@@ -118,17 +119,20 @@ function createNativeBearerHandle({
   bffOrigin,
   tokenStore,
   getToken,
+  canEmitTermination,
   fetch: fetchFn,
 }: {
   did: DidString
   bffOrigin: string
   tokenStore: BffTokenStore
   getToken?: () => Promise<string | null>
+  canEmitTermination?: () => boolean
   fetch: BffFetch
 }): BffSessionHandle {
   return createBffSessionHandle({
     did,
     bffOrigin,
+    canEmitTermination,
     fetch: fetchFn,
     auth: {
       mode: 'bearer',
@@ -167,18 +171,22 @@ export async function startBffSignIn({
 
   let startRes: Response
   try {
-    startRes = await fetchFn(`${origin}/bff/auth/start`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        handle,
-        surface: 'native',
-        native_code_challenge: codeChallenge,
-        native_redirect_uri: NATIVE_BFF_REDIRECT_URI,
-        ...(deviceId ? {device_id: deviceId} : {}),
+    startRes = await withTimeout(
+      fetchFn(`${origin}/bff/auth/start`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          handle,
+          surface: 'native',
+          native_code_challenge: codeChallenge,
+          native_redirect_uri: NATIVE_BFF_REDIRECT_URI,
+          ...(deviceId ? {device_id: deviceId} : {}),
+        }),
+        signal,
       }),
-      signal,
-    })
+      BFF_REQUEST_TIMEOUT_MS,
+      'BFF auth start timed out',
+    )
   } catch (e) {
     if (signal?.aborted) {
       throw new Error('OAUTH_CANCELLED')
@@ -193,9 +201,10 @@ export async function startBffSignIn({
   if (!startData.authorize_url) {
     throw new Error('BFF auth start returned no authorize_url')
   }
+  const authorizeUrl = validateBffAuthorizeUrl(startData.authorize_url)
 
   const handoff = await openNativeAuthSession({
-    url: startData.authorize_url,
+    url: authorizeUrl,
     redirectUri: NATIVE_BFF_REDIRECT_URI,
     parseCallbackUrl: parseNativeBffHandoffUrl,
     signal,
@@ -210,15 +219,19 @@ export async function startBffSignIn({
 
   let exchangeRes: Response
   try {
-    exchangeRes = await fetchFn(`${origin}/bff/auth/exchange`, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        code: handoff.code,
-        code_verifier: codeVerifier,
+    exchangeRes = await withTimeout(
+      fetchFn(`${origin}/bff/auth/exchange`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          code: handoff.code,
+          code_verifier: codeVerifier,
+        }),
+        signal,
       }),
-      signal,
-    })
+      BFF_REQUEST_TIMEOUT_MS,
+      'BFF auth exchange timed out',
+    )
   } catch (e) {
     if (signal?.aborted) {
       throw new Error('OAUTH_CANCELLED')
@@ -266,13 +279,20 @@ export async function startBffSignIn({
         did,
         auth: {mode: 'bearer', token: newToken},
         bffOrigin: origin,
+        signal,
         fetch: fetchFn,
       }),
       BFF_REQUEST_TIMEOUT_MS,
       'BFF session metadata request timed out',
     )
+    if (signal?.aborted) {
+      throw new Error('OAUTH_CANCELLED')
+    }
   } catch (e) {
     await rollback()
+    if (signal?.aborted) {
+      throw new Error('OAUTH_CANCELLED')
+    }
     throw e
   }
 
@@ -283,6 +303,7 @@ export async function startBffSignIn({
     tokenStore,
     getToken: () =>
       committed ? tokenStore.get(did) : Promise.resolve(newToken),
+    canEmitTermination: () => committed,
     fetch: fetchFn,
   })
 
@@ -430,14 +451,12 @@ export async function logoutBffAccount(
 export async function logoutEveryBffAccount(
   dids: string[],
   {
-    activeDid,
     beforeRevoke,
     bffOrigin = getBffOrigin(),
     tokenStore = getNativeBffTokenStore(),
     fetch: fetchFn = defaultBffFetch,
   }: {
-    activeDid?: string
-    beforeRevoke?: (pushHandle: BffSessionHandle) => Promise<void>
+    beforeRevoke?: (did: string, pushHandle: BffSessionHandle) => Promise<void>
     bffOrigin?: string
     tokenStore?: BffTokenStore
     fetch?: BffFetch
@@ -449,36 +468,38 @@ export async function logoutEveryBffAccount(
   )
   await tokenStore.clear()
 
-  if (beforeRevoke && activeDid) {
-    const activeSnapshot = snapshots.find(s => s.did === activeDid && s.token)
-    if (activeSnapshot?.token) {
-      const token = activeSnapshot.token
-      const pushHandle = createBffSessionHandle({
-        did: activeDid as DidString,
-        bffOrigin: origin,
-        fetch: fetchFn,
-        auth: {mode: 'bearer', getToken: () => Promise.resolve(token)},
-      })
-      await withTimeout(
-        beforeRevoke(pushHandle),
-        PUSH_UNREGISTER_TIMEOUT_MS,
-        'push unregister timed out',
-      ).catch(() => {})
-    }
+  const activeSnapshots = snapshots.filter(
+    (s): s is {did: string; token: string} => s.token !== null,
+  )
+
+  if (beforeRevoke && activeSnapshots.length > 0) {
+    await withTimeout(
+      Promise.allSettled(
+        activeSnapshots.map(({did, token}) => {
+          const pushHandle = createBffSessionHandle({
+            did: did as DidString,
+            bffOrigin: origin,
+            fetch: fetchFn,
+            auth: {mode: 'bearer', getToken: () => Promise.resolve(token)},
+          })
+          return beforeRevoke(did, pushHandle)
+        }),
+      ),
+      PUSH_UNREGISTER_TIMEOUT_MS,
+      'push unregister timed out',
+    ).catch(() => {})
   }
 
   await Promise.allSettled(
-    snapshots
-      .filter((s): s is {did: string; token: string} => s.token !== null)
-      .map(({did, token}) =>
-        postBffLogout({
-          origin,
-          did,
-          auth: {mode: 'bearer', token},
-          body: {scope: 'every'},
-          fetchFn,
-          logLabel: 'logoutEveryBffAccount',
-        }),
-      ),
+    activeSnapshots.map(({did, token}) =>
+      postBffLogout({
+        origin,
+        did,
+        auth: {mode: 'bearer', token},
+        body: {scope: 'every'},
+        fetchFn,
+        logLabel: 'logoutEveryBffAccount',
+      }),
+    ),
   )
 }

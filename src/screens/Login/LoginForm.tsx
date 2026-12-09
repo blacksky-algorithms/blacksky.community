@@ -199,6 +199,12 @@ export const LoginForm = ({
         signal: controller?.signal,
       })
       if (oauthInput) {
+        if (controller?.signal.aborted) {
+          if (oauthInput.kind === 'bff') {
+            await oauthInput.rollback?.()
+          }
+          throw new Error('OAUTH_CANCELLED')
+        }
         await loginWithOAuth(oauthInput, 'LoginForm')
       }
     } catch (e) {
@@ -277,7 +283,7 @@ export const LoginForm = ({
         </View>
       </View>
       <FormError error={error} />
-      {IS_E2E && (
+      {IS_E2E && !isBffOAuthEnabled() && (
         <View>
           <TextField.LabelText>
             <Trans>Password</Trans>

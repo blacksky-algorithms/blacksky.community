@@ -194,6 +194,8 @@ export interface ComputedBrandConfig {
     /** DIDs of moderation services new users should subscribe to */
     moderation: string[]
   }
+  /** Optional explicit BFF origin override for web/Acorn custom domains. */
+  bffOrigin?: string
   web: {
     themeColor: string
     title: string

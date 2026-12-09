@@ -1,5 +1,5 @@
 import {type OAuthSession} from '@atproto/oauth-client'
-import {type DidString} from '@atproto/syntax'
+import {type DidString, isValidNsid} from '@atproto/syntax'
 
 import {logger} from '#/logger'
 import {getBffOrigin, normalizeOrigin} from './bff-config'
@@ -190,6 +190,25 @@ export async function parseBffErrorResponse(
   })
 }
 
+export function validateBffAuthorizeUrl(authorizeUrl: string): string {
+  let parsed: URL
+  try {
+    parsed = new URL(authorizeUrl)
+  } catch {
+    throw new Error('BFF auth start returned an invalid authorize_url')
+  }
+  const allowHttp = typeof __DEV__ !== 'undefined' && __DEV__
+  if (
+    parsed.protocol !== 'https:' &&
+    !(allowHttp && parsed.protocol === 'http:')
+  ) {
+    throw new Error(
+      `Refusing to open authorize_url with unsupported protocol: ${parsed.protocol}`,
+    )
+  }
+  return parsed.href
+}
+
 export function rewriteXrpcPathToBffUrl(
   pathname: string,
   bffOrigin: string,
@@ -200,33 +219,31 @@ export function rewriteXrpcPathToBffUrl(
     : pathname
   const parsed = new URL(normalizedInput, origin)
 
-  let bffPath: string
-  if (parsed.pathname.startsWith('/bff/xrpc/')) {
-    bffPath = parsed.pathname
-  } else if (parsed.pathname.startsWith('/xrpc/')) {
-    bffPath = `/bff${parsed.pathname}`
-  } else {
+  const nsid = parsed.pathname.startsWith('/bff/xrpc/')
+    ? parsed.pathname.slice('/bff/xrpc/'.length)
+    : parsed.pathname.startsWith('/xrpc/')
+      ? parsed.pathname.slice('/xrpc/'.length)
+      : ''
+  if (!isValidNsid(nsid)) {
     throw new Error(
       `Refusing to route non-XRPC request through BFF session: ${parsed.pathname}`,
     )
   }
 
-  const rewritten = `${origin}${bffPath}${parsed.search}`
-  if (!rewritten.startsWith(`${origin}/bff/xrpc/`)) {
-    throw new Error(`Invalid rewritten BFF XRPC URL: ${rewritten}`)
-  }
-  return rewritten
+  return `${origin}/bff/xrpc/${nsid}${parsed.search}`
 }
 
 export function createBffSessionHandle({
   did,
   auth,
   bffOrigin = getBffOrigin(),
+  canEmitTermination = () => true,
   fetch: fetchFn = defaultBffFetch,
 }: {
   did: DidString
   auth: BffAuthStrategy
   bffOrigin?: string
+  canEmitTermination?: () => boolean
   fetch?: BffFetch
 }): BffSessionHandle {
   const origin = normalizeOrigin(bffOrigin)
@@ -265,7 +282,7 @@ export function createBffSessionHandle({
         res = await fetchFn(targetUrl, nextInit)
       }
 
-      if (res.status === 401 && !terminated) {
+      if (res.status === 401 && !terminated && canEmitTermination()) {
         // Only terminate when the BFF itself flags the session; upstream PDS 401s must not log out.
         const bffAuthError = extractBffAuthError(res)
         if (bffAuthError) {
@@ -293,11 +310,13 @@ export async function fetchBffSessionMetadata({
   did,
   auth,
   bffOrigin,
+  signal,
   fetch: fetchFn = defaultBffFetch,
 }: {
   did?: string
   auth: {mode: 'cookie'} | {mode: 'bearer'; token: string}
   bffOrigin: string
+  signal?: AbortSignal
   fetch?: BffFetch
 }): Promise<BffSessionMetadata> {
   const origin = normalizeOrigin(bffOrigin)
@@ -306,7 +325,7 @@ export async function fetchBffSessionMetadata({
   if (did) {
     headers.set('X-BFF-Did', did)
   }
-  const init: RequestInit = {method: 'GET', headers}
+  const init: RequestInit = {method: 'GET', headers, signal}
   if (auth.mode === 'cookie') {
     init.credentials = 'include'
   } else {

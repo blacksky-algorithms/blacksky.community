@@ -78,6 +78,15 @@ export function cleanError(e: unknown): string {
   if (matchesErrorCode(e, str, 'account_limit_exceeded')) {
     return t`You've reached the maximum number of signed-in accounts on this browser. Sign out of an account to add another.`
   }
+  if (
+    matchesErrorCode(e, str, 'issuer_verification_failed') ||
+    matchesErrorCode(e, str, 'invalid_oauth_response') ||
+    matchesErrorCode(e, str, 'missing_refresh_token') ||
+    matchesErrorCode(e, str, 'oauth_error') ||
+    matchesErrorCode(e, str, 'internal_error')
+  ) {
+    return t`Sign-in failed. Please try again.`
+  }
   // the original value, not `str`, so wrapped causes are checked
   if (isNetworkError(e)) {
     return t`Unable to connect. Please check your internet connection and try again.`

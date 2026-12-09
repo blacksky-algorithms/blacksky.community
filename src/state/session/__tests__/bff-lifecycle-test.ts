@@ -23,6 +23,7 @@ import {
   createBffSessionHandle,
   isTerminalBffAuthFailure,
   isTransientBffError,
+  validateBffAuthorizeUrl,
 } from '#/state/session/bff-transport'
 import {configureModerationForAccount} from '../moderation'
 import {
@@ -686,13 +687,45 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
         }),
     }
 
-    // 1. getSession failure keeps prior token intact and rolls back new-token-1.
+    // 1. Pre-commit 401 with X-BFF-Auth-Error during getSession must NOT delete priorToken or emit deleted.
+    const lifecycleEvents: Array<{type: string; did: string}> = []
+    setOauthLifecycleSink(e => lifecycleEvents.push(e))
+    try {
+      const preCommitAuthErrSession = await startBffSignIn({
+        ...commonOpts,
+        fetch: (input, init) => {
+          const url = inputToUrl(input)
+          if (url.endsWith('/bff/xrpc/com.atproto.server.getSession')) {
+            return Promise.resolve(
+              new Response(JSON.stringify({error: 'session_revoked'}), {
+                status: 401,
+                headers: {
+                  'content-type': 'application/json',
+                  'X-BFF-Auth-Error': 'session_revoked',
+                },
+              }),
+            )
+          }
+          return mockFetch(input, init)
+        },
+      })
+      await expect(
+        createOAuthSessionBundle(preCommitAuthErrSession!),
+      ).rejects.toThrow()
+      expect(await tokenStore.get(ALICE_DID)).toBe('prior-token-1')
+      expect(lifecycleEvents).toHaveLength(0)
+      expect(revokedTokens).toContain('Bearer new-token-1')
+    } finally {
+      setOauthLifecycleSink(null)
+    }
+
+    // 2. getSession 500 keeps prior token intact and rolls back new-token-2.
     const failedSession = await startBffSignIn(commonOpts)
     await expect(createOAuthSessionBundle(failedSession!)).rejects.toThrow()
     expect(await tokenStore.get(ALICE_DID)).toBe('prior-token-1')
-    expect(revokedTokens).toContain('Bearer new-token-1')
+    expect(revokedTokens).toContain('Bearer new-token-2')
 
-    // 2. Aborted signal during bundle creation rolls back new-token-2 without mutating tokenStore.
+    // 3. Aborted signal during bundle creation rolls back new-token-3 without mutating tokenStore.
     failGetSession = false
     const abortedController = new AbortController()
     abortedController.abort()
@@ -702,14 +735,14 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
     })
     expect(abortedResult).toBeNull()
     expect(await tokenStore.get(ALICE_DID)).toBe('prior-token-1')
-    expect(revokedTokens).toContain('Bearer new-token-2')
+    expect(revokedTokens).toContain('Bearer new-token-3')
 
-    // 3. Successful commit persists new-token-3 and revokes prior-token-1.
+    // 4. Successful commit persists new-token-4 and revokes prior-token-1.
     const okSession = await startBffSignIn(commonOpts)
     const okResult = await createOAuthSessionBundle(okSession!)
     expect(okResult).not.toBeNull()
     await new Promise(r => setTimeout(r, 10))
-    expect(await tokenStore.get(ALICE_DID)).toBe('new-token-3')
+    expect(await tokenStore.get(ALICE_DID)).toBe('new-token-4')
     expect(revokedTokens).toContain('Bearer prior-token-1')
     disposeBundle(okResult!.bundle)
   })
@@ -895,6 +928,22 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
         },
       }),
     ).toBe('https://backend.coolplace.org')
+
+    expect(
+      resolveBffOrigin({
+        webLocation: {
+          origin: 'https://mycommunity.blacksky.community',
+          hostname: 'mycommunity.blacksky.community',
+        },
+      }),
+    ).toBe('https://backend.blacksky.community')
+
+    expect(() => validateBffAuthorizeUrl('javascript:alert(1)')).toThrow(
+      /unsupported protocol/,
+    )
+    expect(
+      validateBffAuthorizeUrl('https://blacksky.app/oauth/authorize?req=1'),
+    ).toBe('https://blacksky.app/oauth/authorize?req=1')
 
     expect(
       resolveBffOrigin({
