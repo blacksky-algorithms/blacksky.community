@@ -128,8 +128,11 @@ jobs:
 
       - name: 🚀 Publish OTA Update (eoas)
         if: ${{ !steps.fingerprint.outputs.includes-changes }}
+        # eoas passes EXPO_NO_DOTENV=1 to expo config/export and does not load
+        # .env itself, so populate process.env from .env before invoking it.
         run: >
-          pnpm use-build-number pnpm exec eoas publish
+          node --env-file=.env -e "const r = require('node:child_process').spawnSync('pnpm', process.argv.slice(1), {stdio: 'inherit'}); if (r.error) throw r.error; process.exit(r.status ?? 1)" --
+          use-build-number pnpm exec eoas publish
           --branch=${{ inputs.channel || 'testflight' }}
           --platform=all
           --nonInteractive
