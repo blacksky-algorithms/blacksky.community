@@ -2,6 +2,11 @@ import {type DidString} from '@atproto/syntax'
 import {beforeEach, describe, expect, it, jest} from '@jest/globals'
 
 import {
+  clearOAuthKind,
+  getOAuthKind,
+  isOAuthAccount,
+} from '#/state/session/auth-kind'
+import {
   createBffPkceChallenge,
   logoutBffAccount,
   logoutEveryBffAccount,
@@ -12,6 +17,8 @@ import {
 import {
   completeBffWebCallback,
   consumePendingBffWebLogin,
+  getBffSessionHintCookieName,
+  hasBffSessionHintCookie,
   hasPendingBffWebLogin,
   logoutBffAccount as logoutBffWebAccount,
   recoverBffWebSessionFromCookie,
@@ -20,6 +27,7 @@ import {
 import {resolveBffOrigin} from '#/state/session/bff-config'
 import {createMemoryBffTokenStore} from '#/state/session/bff-token-store'
 import {
+  BffHttpError,
   createBffSessionHandle,
   isTerminalBffAuthFailure,
   isTransientBffError,
@@ -111,7 +119,7 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
     ).toBeNull()
   })
 
-  it('completes Web start -> callback -> SessionAccount with isBffSession=true and REAL pdsUrl', async () => {
+  it('completes Web start -> callback -> SessionAccount with authKind=bff and REAL pdsUrl', async () => {
     const calls: Array<{url: string; init?: RequestInit}> = []
     const mockFetch = (input: RequestInfo | URL, init?: RequestInit) => {
       const url = inputToUrl(input)
@@ -178,8 +186,8 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
     expect(account.handle).toBe('alice.blacksky.app')
     expect(account.pdsUrl).toBe('https://blacksky.app')
     expect(account.service).toBe('https://blacksky.app')
-    expect(account.isOauthSession).toBe(true)
-    expect(account.isBffSession).toBe(true)
+    expect(account.authKind).toBe('bff')
+    expect(account.isOauthSession).toBeUndefined()
   })
 
   it('completes Native PKCE sign-in, ignores Android phantom dismiss, and commits token only through createOAuthSessionBundle', async () => {
@@ -288,7 +296,7 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
     expect(capturedVerifier).toBeTruthy()
     expect(await tokenStore.get(ALICE_DID)).toBe('opaque-native-token-123')
     expect(account.did).toBe(ALICE_DID)
-    expect(account.isBffSession).toBe(true)
+    expect(account.authKind).toBe('bff')
   })
 
   it('preserves BFF session on transient 503 during restore, and fails terminally + clears token on 401', async () => {
@@ -336,8 +344,7 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
       active: true,
       pdsUrl: 'https://blacksky.app',
       isSelfHosted: true,
-      isOauthSession: true,
-      isBffSession: true,
+      authKind: 'bff',
       communitySlug: 'blacksky',
     }
 
@@ -823,8 +830,7 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
       active: true,
       pdsUrl: 'https://blacksky.app',
       isSelfHosted: true,
-      isOauthSession: true,
-      isBffSession: true,
+      authKind: 'bff',
       communitySlug: 'blacksky',
     }
     const signedIn = reducer(getInitialState([]), {
@@ -833,15 +839,15 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
       newBundle: {service: new URL('https://blacksky.app')},
     })
     const loggedOut = reducer(signedIn, {type: 'logged-out-current-account'})
+    expect(loggedOut.accounts[0].authKind).toBeUndefined()
     expect(loggedOut.accounts[0].isOauthSession).toBeUndefined()
-    expect(loggedOut.accounts[0].isBffSession).toBeUndefined()
 
     const terminated = reducer(signedIn, {
       type: 'oauth-session-terminated',
       accountDid: ALICE_DID,
     })
+    expect(terminated.accounts[0].authKind).toBeUndefined()
     expect(terminated.accounts[0].isOauthSession).toBeUndefined()
-    expect(terminated.accounts[0].isBffSession).toBeUndefined()
 
     // Cold-boot resume termination clears stored OAuth/BFF flags even before a bundle is active.
     const coldBootTerminated = reducer(getInitialState([storedAccount]), {
@@ -849,8 +855,8 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
       accountDid: ALICE_DID,
       fromResume: true,
     })
+    expect(coldBootTerminated.accounts[0].authKind).toBeUndefined()
     expect(coldBootTerminated.accounts[0].isOauthSession).toBeUndefined()
-    expect(coldBootTerminated.accounts[0].isBffSession).toBeUndefined()
     expect(coldBootTerminated.needsPersist).toBe(true)
 
     // XRPC 401 errors are terminal only when X-BFF-Auth-Error is present.
@@ -1044,10 +1050,11 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
     expect(created).not.toBeNull()
     expect(created!.account.did).toBe(ALICE_DID)
     expect(created!.account.handle).toBe('alice.sim.test')
-    expect(created!.account.isBffSession).toBe(true)
+    expect(created!.account.authKind).toBe('bff')
     expect(created!.extraAccounts).toHaveLength(1)
     expect(created!.extraAccounts![0].did).toBe(BOB_DID)
     expect(created!.extraAccounts![0].handle).toBe('bob.sim.test')
+    expect(created!.extraAccounts![0].authKind).toBe('bff')
 
     // Only the primary account configures global moderation; secondary hydration must not overwrite it.
     expect(jest.mocked(configureModerationForAccount)).toHaveBeenCalledTimes(1)
@@ -1073,5 +1080,94 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
         fetch: unauthFetch,
       }),
     ).toBeNull()
+  })
+
+  it('scopes session hint cookie names per BFF hostname so staging and prod do not collide', () => {
+    expect(
+      getBffSessionHintCookieName('https://backend.blacksky.community'),
+    ).toBe('bff_logged_in_backend_blacksky_community')
+    expect(
+      getBffSessionHintCookieName('https://staging-backend.blacksky.community'),
+    ).toBe('bff_logged_in_staging-backend_blacksky_community')
+    expect(getBffSessionHintCookieName('http://127.0.0.1:8080')).toBe(
+      'bff_logged_in_127_0_0_1',
+    )
+
+    const prevDocument = Object.getOwnPropertyDescriptor(globalThis, 'document')
+    try {
+      Object.defineProperty(globalThis, 'document', {
+        configurable: true,
+        writable: true,
+        value: {
+          cookie: 'bff_logged_in_staging-backend_blacksky_community=1',
+        },
+      })
+      expect(
+        hasBffSessionHintCookie('https://staging-backend.blacksky.community'),
+      ).toBe(true)
+      expect(
+        hasBffSessionHintCookie('https://backend.blacksky.community'),
+      ).toBe(false)
+    } finally {
+      if (prevDocument) {
+        Object.defineProperty(globalThis, 'document', prevDocument)
+      } else {
+        delete (globalThis as {document?: unknown}).document
+      }
+    }
+  })
+
+  it('normalizes and clears single authKind alongside legacy isOauthSession', () => {
+    const base: SessionAccount = {
+      service: 'https://blacksky.app',
+      did: ALICE_DID,
+      handle: 'alice.blacksky.app',
+    }
+    expect(getOAuthKind(undefined)).toBeUndefined()
+    expect(getOAuthKind(base)).toBeUndefined()
+    expect(isOAuthAccount(base)).toBe(false)
+
+    expect(getOAuthKind({...base, authKind: 'oauth'})).toBe('oauth')
+    expect(isOAuthAccount({...base, authKind: 'oauth'})).toBe(true)
+
+    expect(getOAuthKind({...base, authKind: 'bff'})).toBe('bff')
+    expect(isOAuthAccount({...base, authKind: 'bff'})).toBe(true)
+
+    // Backwards compatibility for persisted accounts created before authKind.
+    expect(getOAuthKind({...base, isOauthSession: true})).toBe('oauth')
+    expect(isOAuthAccount({...base, isOauthSession: true})).toBe(true)
+
+    expect(clearOAuthKind(base)).toBe(base)
+    expect(
+      clearOAuthKind({...base, authKind: 'bff', isOauthSession: true}),
+    ).toEqual(base)
+  })
+
+  it('throws structured BffHttpError when native handoff callback returns an error', async () => {
+    const tokenStore = createMemoryBffTokenStore()
+    let thrown: unknown
+    try {
+      await startBffSignIn({
+        handle: 'alice.blacksky.app',
+        bffOrigin: BFF_ORIGIN,
+        tokenStore,
+        platform: 'ios',
+        fetch: () =>
+          Promise.resolve(
+            jsonResp({authorize_url: 'https://pds.example/oauth/authorize'}),
+          ),
+        addUrlListener: () => ({remove: () => {}}),
+        openAuthSession: () =>
+          Promise.resolve({
+            type: 'success',
+            url: 'community.blacksky:/auth/handoff?error=access_denied&error_description=User+cancelled',
+          }),
+      })
+    } catch (e) {
+      thrown = e
+    }
+    expect(thrown).toBeInstanceOf(BffHttpError)
+    expect((thrown as BffHttpError).error).toBe('access_denied')
+    expect((thrown as BffHttpError).message).toBe('User cancelled')
   })
 })

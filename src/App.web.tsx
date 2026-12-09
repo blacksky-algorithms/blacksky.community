@@ -24,7 +24,6 @@ import {useLingui} from '@lingui/react/macro'
 import {BrandProvider, useBrand} from '#/lib/community/BrandContext'
 import {Provider as HotkeysProvider} from '#/lib/hotkeys'
 import {QueryProvider} from '#/lib/react-query'
-import {cleanError} from '#/lib/strings/errors'
 import {ThemeProvider} from '#/lib/ThemeContext'
 import {Provider as TranslateOnDeviceProvider} from '#/lib/translation'
 import I18nProvider from '#/locale/i18nProvider'
@@ -56,6 +55,7 @@ import {
   useSession,
   useSessionApi,
 } from '#/state/session'
+import {formatBffErrorCode} from '#/state/session/bff-errors'
 import {resolveWebOAuthLaunch} from '#/state/session/oauth-launch.web'
 import {readLastActiveAccount} from '#/state/session/util'
 import {Provider as ShellStateProvider} from '#/state/shell'
@@ -147,11 +147,8 @@ function InnerApp() {
     if (!isReady || !pendingAuthErrorRef.current) return
     const authError = pendingAuthErrorRef.current
     pendingAuthErrorRef.current = null
-    const cleaned = cleanError(authError)
     const message =
-      cleaned && cleaned !== authError
-        ? cleaned
-        : l`Sign-in failed. Please try again.`
+      formatBffErrorCode(authError) ?? l`Sign-in failed. Please try again.`
     Toast.show(message, {type: 'error'})
   }, [isReady, l])
 

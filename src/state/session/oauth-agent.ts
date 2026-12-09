@@ -8,6 +8,7 @@ import {unregisterPushToken} from '#/lib/notifications/notifications'
 import {logger} from '#/logger'
 import {reportProxiedFetch} from '#/state/appview-health'
 import {com} from '#/lexicons'
+import {getOAuthKind, isOAuthAccount, type OAuthKind} from './auth-kind'
 import {
   createDegradedBffHandle,
   logoutBffAccount,
@@ -46,7 +47,13 @@ import {
 } from './session-core'
 import {type SessionAccount} from './types'
 
-export {isBffOAuthEnabled, withTimeout}
+export {
+  getOAuthKind,
+  isBffOAuthEnabled,
+  isOAuthAccount,
+  type OAuthKind,
+  withTimeout,
+}
 
 export type OAuthSessionHandle = Pick<OAuthSession, 'did' | 'fetchHandler'> & {
   dispose?: () => void
@@ -90,12 +97,6 @@ const PDS_LOCAL_PROXY_EXEMPT_METHODS = [
 
 // Retains the undisposed handle for public OAuth push-token unregistration on logout.
 const bundleRawHandles = new WeakMap<OAuthSessionBundle, OAuthSessionHandle>()
-
-export function isOAuthAccount(
-  account: Pick<SessionAccount, 'isOauthSession' | 'isBffSession'> | undefined,
-): boolean {
-  return Boolean(account?.isOauthSession || account?.isBffSession)
-}
 
 export function stripAppviewProxyForPdsLocalMethods(
   input: string | URL | Request,
@@ -172,7 +173,7 @@ async function hydrateOAuthAccount(
     did: DidString
     issuer: string
     pdsUrl: string
-    isBffSession?: boolean
+    authKind: OAuthKind
     communitySlug?: string
     timeoutMs?: number
   },
@@ -202,8 +203,7 @@ async function hydrateOAuthAccount(
     status: data.status,
     pdsUrl: meta.pdsUrl,
     isSelfHosted: !meta.issuer.startsWith(BSKY_SERVICE),
-    isOauthSession: true,
-    ...(meta.isBffSession ? {isBffSession: true} : {}),
+    authKind: meta.authKind,
     ...(meta.communitySlug ? {communitySlug: meta.communitySlug} : {}),
   }
 }
@@ -239,6 +239,7 @@ export async function createOAuthSessionBundle(
         did: session.did,
         issuer,
         pdsUrl: aud,
+        authKind: 'oauth',
         communitySlug: options?.communitySlug,
       })
     } catch (e) {
@@ -261,7 +262,7 @@ export async function createOAuthSessionBundle(
       did: input.did,
       issuer: input.issuer,
       pdsUrl: input.pdsUrl,
-      isBffSession: true,
+      authKind: 'bff',
       communitySlug: options?.communitySlug,
     })
 
@@ -276,7 +277,7 @@ export async function createOAuthSessionBundle(
                   did: linked.did,
                   issuer: linked.issuer,
                   pdsUrl: linked.pdsUrl,
-                  isBffSession: true,
+                  authKind: 'bff',
                   timeoutMs: SECONDARY_ACCOUNT_HYDRATE_TIMEOUT_MS,
                 })
               } finally {
@@ -373,27 +374,28 @@ function isTerminalPublicOAuthError(e: unknown, depth = 0): boolean {
   return 'cause' in e && isTerminalPublicOAuthError(e.cause, depth + 1)
 }
 
-export function isTerminalOAuthResumeError(
-  account: Pick<SessionAccount, 'isBffSession'>,
-  error: unknown,
-): boolean {
-  return account.isBffSession ? isTerminalBffAuthFailure(error) : false
+type OAuthModeHandler = {
+  restore: (account: SessionAccount) => Promise<OAuthBundleResult>
+  isTerminalResumeError: (error: unknown) => boolean
+  isTransientResumeError: (
+    error: unknown,
+    errorCategory: ReturnType<typeof categorizeOauthError>,
+  ) => boolean
+  createDegradedHandle: (did: DidString) => OAuthSessionHandle
+  logoutAccount: (
+    account: SessionAccount,
+    activeBundle?: OAuthSessionBundle,
+  ) => void
+  logoutAccounts: (
+    accounts: SessionAccount[],
+    activeAccount?: SessionAccount,
+    activeBundle?: OAuthSessionBundle,
+  ) => void
 }
 
-async function restoreOnce(
+async function restorePublicOAuthBundle(
   account: SessionAccount,
 ): Promise<OAuthBundleResult> {
-  if (account.isBffSession) {
-    const bffSession = await restoreBffSession(account.did)
-    const result = await createOAuthSessionBundle(bffSession, {
-      communitySlug: account.communitySlug,
-    })
-    if (!result) {
-      throw new Error('OAuth resume aborted')
-    }
-    return result
-  }
-
   let session: OAuthSession
   try {
     session = await withTimeout(
@@ -418,27 +420,97 @@ async function restoreOnce(
   return result
 }
 
+async function restoreBffOAuthBundle(
+  account: SessionAccount,
+): Promise<OAuthBundleResult> {
+  const bffSession = await restoreBffSession(account.did)
+  const result = await createOAuthSessionBundle(bffSession, {
+    communitySlug: account.communitySlug,
+  })
+  if (!result) {
+    throw new Error('OAuth resume aborted')
+  }
+  return result
+}
+
+function unregisterPublicOAuthPush(
+  account: SessionAccount,
+  activeBundle?: OAuthSessionBundle,
+): void {
+  const rawHandle = activeBundle ? bundleRawHandles.get(activeBundle) : null
+  if (rawHandle) {
+    void unregisterPushForHandle(rawHandle, account)
+  }
+}
+
+const OAUTH_MODE_HANDLERS: Record<OAuthKind, OAuthModeHandler> = {
+  oauth: {
+    restore: restorePublicOAuthBundle,
+    isTerminalResumeError: () => false,
+    isTransientResumeError: (error, errorCategory) =>
+      !isTerminalPublicOAuthError(error) &&
+      TRANSIENT_RESUME_ERRORS.has(errorCategory),
+    createDegradedHandle: did => lazyOAuthSession(did),
+    logoutAccount: unregisterPublicOAuthPush,
+    logoutAccounts: (_accounts, activeAccount, activeBundle) => {
+      if (activeAccount && getOAuthKind(activeAccount) === 'oauth') {
+        unregisterPublicOAuthPush(activeAccount, activeBundle)
+      }
+    },
+  },
+  bff: {
+    restore: restoreBffOAuthBundle,
+    isTerminalResumeError: isTerminalBffAuthFailure,
+    isTransientResumeError: error =>
+      !isTerminalBffAuthFailure(error) && isTransientBffError(error),
+    createDegradedHandle: did => createDegradedBffHandle(did),
+    logoutAccount: account => {
+      void logoutBffAccount(account.did, {
+        beforeRevoke: pushHandle =>
+          unregisterPushForHandle(pushHandle, account),
+      })
+    },
+    logoutAccounts: accounts => {
+      if (accounts.length === 0) return
+      const byDid = new Map<string, SessionAccount>(
+        accounts.map(a => [a.did, a]),
+      )
+      void logoutEveryBffAccount([...byDid.keys()], {
+        beforeRevoke: (did, pushHandle) => {
+          const account = byDid.get(did)
+          return account
+            ? unregisterPushForHandle(pushHandle, account)
+            : Promise.resolve()
+        },
+      })
+    },
+  },
+}
+
+export function isTerminalOAuthResumeError(
+  account: Pick<SessionAccount, 'authKind' | 'isOauthSession'>,
+  error: unknown,
+): boolean {
+  const kind = getOAuthKind(account)
+  return kind ? OAUTH_MODE_HANDLERS[kind].isTerminalResumeError(error) : false
+}
+
 export async function resumeOAuthSessionBundleWithRetry(
   account: SessionAccount,
   keepOnTransientFailure = false,
 ): Promise<OAuthBundleResult> {
+  const handler = OAUTH_MODE_HANDLERS[getOAuthKind(account) ?? 'oauth']
   let error: unknown
   let errorCategory: ReturnType<typeof categorizeOauthError> = 'unknown'
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      return await restoreOnce(account)
+      return await handler.restore(account)
     } catch (e) {
       error = e
     }
     errorCategory = categorizeOauthError(error)
-    if (account.isBffSession) {
-      if (isTerminalBffAuthFailure(error)) throw error
-      if (!isTransientBffError(error)) throw error
-    } else {
-      if (isTerminalPublicOAuthError(error)) throw error
-      if (!TRANSIENT_RESUME_ERRORS.has(errorCategory)) throw error
-    }
+    if (!handler.isTransientResumeError(error, errorCategory)) throw error
     // A timeout has already held the splash screen for the full budget.
     if (errorCategory === 'timeout') break
     if (attempt === 0) {
@@ -448,9 +520,7 @@ export async function resumeOAuthSessionBundleWithRetry(
 
   if (!keepOnTransientFailure) throw error
 
-  const degradedHandle: OAuthSessionHandle = account.isBffSession
-    ? createDegradedBffHandle(account.did)
-    : lazyOAuthSession(account.did)
+  const degradedHandle = handler.createDegradedHandle(account.did)
   logger.warn('oauthResumeSession: keeping stored account after failure', {
     did: account.did,
     errorCategory,
@@ -500,19 +570,9 @@ export function logoutOAuthAccount(
   account: SessionAccount,
   activeBundle?: OAuthSessionBundle,
 ): void {
-  if (!isOAuthAccount(account)) return
-
-  if (account.isBffSession) {
-    void logoutBffAccount(account.did, {
-      beforeRevoke: pushHandle => unregisterPushForHandle(pushHandle, account),
-    })
-    return
-  }
-
-  const rawHandle = activeBundle ? bundleRawHandles.get(activeBundle) : null
-  if (rawHandle) {
-    void unregisterPushForHandle(rawHandle, account)
-  }
+  const kind = getOAuthKind(account)
+  if (!kind) return
+  OAUTH_MODE_HANDLERS[kind].logoutAccount(account, activeBundle)
 }
 
 export function logoutEveryOAuthAccount(
@@ -520,30 +580,16 @@ export function logoutEveryOAuthAccount(
   activeAccount?: SessionAccount,
   activeBundle?: OAuthSessionBundle,
 ): void {
-  const bffAccountsByDid = new Map<string, SessionAccount>(
-    accounts.filter(a => a.isBffSession).map(a => [a.did, a]),
-  )
-
-  if (bffAccountsByDid.size > 0) {
-    void logoutEveryBffAccount([...bffAccountsByDid.keys()], {
-      beforeRevoke: (did, pushHandle) => {
-        const account = bffAccountsByDid.get(did)
-        return account
-          ? unregisterPushForHandle(pushHandle, account)
-          : Promise.resolve()
-      },
-    })
+  const byKind: Record<OAuthKind, SessionAccount[]> = {oauth: [], bff: []}
+  for (const account of accounts) {
+    const kind = getOAuthKind(account)
+    if (kind) byKind[kind].push(account)
   }
-
-  if (
-    activeAccount &&
-    activeAccount.isOauthSession &&
-    !activeAccount.isBffSession &&
-    activeBundle
-  ) {
-    const rawHandle = bundleRawHandles.get(activeBundle)
-    if (rawHandle) {
-      void unregisterPushForHandle(rawHandle, activeAccount)
-    }
+  for (const kind of Object.keys(OAUTH_MODE_HANDLERS) as OAuthKind[]) {
+    OAUTH_MODE_HANDLERS[kind].logoutAccounts(
+      byKind[kind],
+      activeAccount,
+      activeBundle,
+    )
   }
 }

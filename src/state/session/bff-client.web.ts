@@ -20,16 +20,34 @@ import {
 
 const BFF_LOGIN_PENDING_KEY = 'bff_oauth_login_pending'
 const BFF_COOKIE_RECOVERY_TIMEOUT_MS = 5_000
-const BFF_SESSION_HINT_COOKIE_NAME = 'bff_logged_in'
+const BFF_SESSION_HINT_COOKIE_PREFIX = 'bff_logged_in'
 
-export function hasBffSessionHintCookie(): boolean {
+export function getBffSessionHintCookieName(
+  bffOrigin: string = getBffOrigin(),
+): string {
+  try {
+    const hostname = new URL(bffOrigin).hostname.trim().toLowerCase()
+    if (!hostname) {
+      return BFF_SESSION_HINT_COOKIE_PREFIX
+    }
+    const normalized = hostname.replace(/[^a-z0-9-]/g, '_')
+    return `${BFF_SESSION_HINT_COOKIE_PREFIX}_${normalized}`
+  } catch {
+    return BFF_SESSION_HINT_COOKIE_PREFIX
+  }
+}
+
+export function hasBffSessionHintCookie(
+  bffOrigin: string = getBffOrigin(),
+): boolean {
   try {
     if (typeof document === 'undefined' || !document.cookie) {
       return false
     }
+    const cookieName = getBffSessionHintCookieName(bffOrigin)
     return document.cookie
       .split(';')
-      .some(pair => pair.trim() === `${BFF_SESSION_HINT_COOKIE_NAME}=1`)
+      .some(pair => pair.trim() === `${cookieName}=1`)
   } catch {
     return false
   }

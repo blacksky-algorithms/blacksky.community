@@ -6,6 +6,7 @@ import {useIsBlackskyPds} from '#/lib/hooks/useIsBlackskyPds'
 import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {useProfileQuery} from '#/state/queries/profile'
 import {useSession} from '#/state/session'
+import {isOAuthAccount} from '#/state/session/auth-kind'
 import * as SettingsList from '#/screens/Settings/components/SettingsList'
 import {atoms as a, useTheme} from '#/alf'
 import {isBotAccount} from '#/components/BotBadge'
@@ -46,7 +47,7 @@ export function AccountSettingsScreen({}: Props) {
   const deleteAccountControl = useDialogControl()
   const birthDateControl = useDialogControl()
 
-  const isOauth = currentAccount?.isOauthSession === true
+  const isOauth = isOAuthAccount(currentAccount)
   const isBskyPds = useIsBlackskyPds()
   const pdsAccountUrl = currentAccount?.service
     ? `${currentAccount.service}/account`

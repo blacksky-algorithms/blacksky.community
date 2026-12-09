@@ -1,5 +1,6 @@
 import {unregisterPushToken} from '#/lib/notifications/notifications'
 import {logger} from '#/lib/notifications/util'
+import {clearOAuthKind, isOAuthAccount} from './auth-kind'
 import {wrapSessionReducerForLogging} from './logging'
 import {createPublicSessionBundle} from './session-core'
 import {type AtpSessionEvent, type SessionAccount} from './types'
@@ -76,21 +77,6 @@ function createPublicBundleState(): BundleState {
     bundle: createPublicSessionBundle(),
     did: undefined,
   }
-}
-
-function isOAuthAccount(account: SessionAccount): boolean {
-  return Boolean(account.isOauthSession || account.isBffSession)
-}
-
-function clearOAuthFlags(account: SessionAccount): SessionAccount {
-  if (
-    account.isOauthSession === undefined &&
-    account.isBffSession === undefined
-  ) {
-    return account
-  }
-  const {isOauthSession: _oauth, isBffSession: _bff, ...rest} = account
-  return rest
 }
 
 export function getInitialState(persistedAccounts: SessionAccount[]): State {
@@ -233,7 +219,7 @@ let reducer = (state: State, action: Action): State => {
         accounts: state.accounts.map(a =>
           a.did === accountDid
             ? {
-                ...clearOAuthFlags(a),
+                ...clearOAuthKind(a),
                 refreshJwt: undefined,
                 accessJwt: undefined,
               }
@@ -257,7 +243,7 @@ let reducer = (state: State, action: Action): State => {
 
       return {
         accounts: state.accounts.map(a => ({
-          ...clearOAuthFlags(a),
+          ...clearOAuthKind(a),
           // Clear tokens for *every* account (this is a hard logout).
           refreshJwt: undefined,
           accessJwt: undefined,
@@ -274,7 +260,7 @@ let reducer = (state: State, action: Action): State => {
       if (!isCurrent && !shouldClearFromResume) return state
       return {
         accounts: state.accounts.map(a =>
-          a.did === action.accountDid ? clearOAuthFlags(a) : a,
+          a.did === action.accountDid ? clearOAuthKind(a) : a,
         ),
         currentBundleState: isCurrent
           ? createPublicBundleState()

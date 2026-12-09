@@ -3,8 +3,11 @@ import {type DidString, isValidNsid} from '@atproto/syntax'
 
 import {logger} from '#/logger'
 import {getBffOrigin, normalizeOrigin} from './bff-config'
+import {BffHttpError, formatBffError, formatBffErrorCode} from './bff-errors'
 import {emitOauthLifecycleEvent} from './oauth-lifecycle'
 import {categorizeOauthError, emitOauthTelemetry} from './oauth-telemetry'
+
+export {BffHttpError, formatBffError, formatBffErrorCode}
 
 export type BffFetch = (
   input: RequestInfo | URL,
@@ -81,30 +84,6 @@ export function withTimeout<T>(
     timer = setTimeout(() => reject(new Error(message)), timeoutMs)
   })
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
-}
-
-export class BffHttpError extends Error {
-  readonly status: number
-  readonly error?: string
-  readonly fromBffAuthHeader: boolean
-  readonly fromSessionEndpoint: boolean
-
-  constructor(
-    status: number,
-    message: string,
-    options?: {
-      error?: string
-      fromBffAuthHeader?: boolean
-      fromSessionEndpoint?: boolean
-    },
-  ) {
-    super(message)
-    this.name = 'BffHttpError'
-    this.status = status
-    this.error = options?.error
-    this.fromBffAuthHeader = options?.fromBffAuthHeader ?? false
-    this.fromSessionEndpoint = options?.fromSessionEndpoint ?? false
-  }
 }
 
 export function extractBffAuthError(res: Response): string | null {

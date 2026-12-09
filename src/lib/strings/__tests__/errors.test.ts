@@ -1,14 +1,9 @@
 import {LexError, XrpcResponseError} from '@atproto/lex'
-import {beforeAll, describe, expect, it, jest} from '@jest/globals'
+import {beforeAll, describe, expect, it} from '@jest/globals'
 import {i18n} from '@lingui/core'
 
-import {BffHttpError} from '#/state/session/bff-transport'
+import {BffHttpError, formatBffErrorCode} from '#/state/session/bff-errors'
 import {cleanError} from '../errors'
-
-jest.mock('#/analytics/features', () => ({
-  Features: {},
-  features: {isOn: () => false},
-}))
 
 /*
  * `cleanError` returns translated copy, so a locale has to be active. With no
@@ -236,14 +231,19 @@ describe('cleanError', () => {
     )
 
     it.each(codeCases)(
-      'maps raw string "$code" to user-friendly copy',
+      'maps exact BFF error code "$code" via formatBffErrorCode',
       ({code, expected}) => {
-        expect(cleanError(code)).toBe(expected)
-        expect(cleanError(new Error(`BFF returned ${code}`))).toBe(expected)
+        expect(formatBffErrorCode(code)).toBe(expected)
       },
     )
 
-    it('maps "authorization server discovery or PAR failed" for both BffHttpError and raw strings', () => {
+    it('returns undefined from formatBffErrorCode for unknown or substring-only values', () => {
+      expect(formatBffErrorCode(undefined)).toBeUndefined()
+      expect(formatBffErrorCode('callback_failed')).toBeUndefined()
+      expect(formatBffErrorCode('prefix_internal_error_suffix')).toBeUndefined()
+    })
+
+    it('maps "authorization server discovery or PAR failed" on BffHttpError only', () => {
       const expected =
         'Unable to connect to your hosting provider right now. Please try again in a moment.'
       const err = new BffHttpError(
@@ -252,7 +252,25 @@ describe('cleanError', () => {
       )
       expect(cleanError(err)).toBe(expected)
       expect(cleanError('authorization server discovery or PAR failed')).toBe(
-        expected,
+        'authorization server discovery or PAR failed',
+      )
+    })
+
+    it('does not rewrite unrelated app/XRPC/network errors whose text contains BFF code substrings', () => {
+      expect(cleanError(new Error('unexpected internal_error in feed'))).toBe(
+        'unexpected internal_error in feed',
+      )
+      expect(cleanError(new Error('invalid_state during upload'))).toBe(
+        'invalid_state during upload',
+      )
+      expect(cleanError(new Error('access_denied for resource'))).toBe(
+        'access_denied for resource',
+      )
+      expect(
+        cleanError(xrpcResponseError('InternalError', 'internal_error', 500)),
+      ).toBe('internal_error')
+      expect(cleanError(new Error('Failed to fetch (internal_error)'))).toBe(
+        'Unable to connect. Please check your internet connection and try again.',
       )
     })
   })

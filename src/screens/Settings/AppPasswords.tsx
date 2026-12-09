@@ -22,6 +22,7 @@ import {
   useAppPasswordsQuery,
 } from '#/state/queries/app-passwords'
 import {useSession} from '#/state/session'
+import {isOAuthAccount} from '#/state/session/auth-kind'
 import {EmptyState} from '#/view/com/util/EmptyState'
 import {ErrorScreen} from '#/view/com/util/error/ErrorScreen'
 import {atoms as a, useTheme} from '#/alf'
@@ -48,7 +49,7 @@ export function AppPasswordsScreen({}: Props) {
   const {_} = useLingui()
   const brand = useBrand()
   const {currentAccount} = useSession()
-  const isOauth = currentAccount?.isOauthSession === true
+  const isOauth = isOAuthAccount(currentAccount)
   const isBskyPds = useIsBlackskyPds()
   const useGatekeeper = isOauth && isBskyPds
 

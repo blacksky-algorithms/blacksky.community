@@ -19,12 +19,12 @@ import {AnalyticsContext, useAnalyticsBase, utils} from '#/analytics'
 import {IS_WEB} from '#/env'
 import {com} from '#/lexicons'
 import {emitSessionDropped} from '../events'
+import {getOAuthKind, isOAuthAccount} from './auth-kind'
 import {getPublicAppviewClient} from './clients'
 import {createSessionBundleAndCreateAccount} from './create-account'
 import {pickExpiryRescueCandidate} from './expiry-rescue'
 import {
   createOAuthSessionBundle,
-  isOAuthAccount,
   isTerminalOAuthResumeError,
   logoutEveryOAuthAccount,
   logoutOAuthAccount,
@@ -736,10 +736,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         (syncedAccount.refreshJwt || isOAuthAccount(syncedAccount))
       ) {
         const authModeChanged =
-          Boolean(prevCurrentAccount?.isBffSession) !==
-            Boolean(syncedAccount.isBffSession) ||
-          Boolean(prevCurrentAccount?.isOauthSession) !==
-            Boolean(syncedAccount.isOauthSession)
+          getOAuthKind(prevCurrentAccount) !== getOAuthKind(syncedAccount)
         if (
           syncedAccount.did !== state.currentBundleState.did ||
           authModeChanged

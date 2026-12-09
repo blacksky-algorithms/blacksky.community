@@ -214,7 +214,9 @@ export async function startBffSignIn({
   })
 
   if ('error' in handoff) {
-    throw new Error(handoff.errorDescription || handoff.error)
+    throw new BffHttpError(400, handoff.errorDescription || handoff.error, {
+      error: handoff.error,
+    })
   }
 
   let exchangeRes: Response
