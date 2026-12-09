@@ -164,7 +164,7 @@ export const LoginForm = ({
   }
 
   const signInWithIdentifier = async (identifier: string) => {
-    if (IS_E2E) {
+    if (IS_E2E && !isBffOAuthEnabled()) {
       if (!password) {
         setError(_(msg`Please enter your password`))
         return

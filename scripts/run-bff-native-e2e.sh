@@ -15,6 +15,10 @@ PDS_PORT="${PDS_PORT:-8090}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FLOW_DIR="${SCRIPT_DIR}/../__e2e__/flows/bff-oauth"
 
+if [[ -z "${JAVA_HOME:-}" && -d "/opt/homebrew/opt/openjdk@21" ]]; then
+  export JAVA_HOME="/opt/homebrew/opt/openjdk@21"
+fi
+
 MAESTRO_BIN=""
 if command -v maestro >/dev/null 2>&1; then
   MAESTRO_BIN="$(command -v maestro)"

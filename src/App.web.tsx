@@ -41,6 +41,7 @@ import {Provider as EmailVerificationProvider} from '#/state/email-verification'
 import {listenSessionDropped} from '#/state/events'
 import {Provider as HomeBadgeProvider} from '#/state/home-badge'
 import {MessagesProvider} from '#/state/messages'
+import * as persisted from '#/state/persisted'
 import {init as initPersistedState} from '#/state/persisted'
 import {Provider as PrefsStateProvider} from '#/state/preferences'
 import {BetaUserStorageSync} from '#/state/preferences/beta-user-sync'
@@ -57,6 +58,8 @@ import {
 import {
   completeBffWebCallback,
   consumePendingBffWebLogin,
+  isBffOAuthEnabled,
+  recoverBffWebSessionFromCookie,
 } from '#/state/session/bff-session'
 import {getOAuthClient} from '#/state/session/oauth-client'
 import {readLastActiveAccount} from '#/state/session/util'
@@ -189,6 +192,24 @@ function InnerApp() {
           await resumeSession(account, false, true)
         } else {
           await features.init
+          if (
+            isBffOAuthEnabled() &&
+            persisted.get('session').accounts.length === 0
+          ) {
+            const recovered = await recoverBffWebSessionFromCookie()
+            if (recovered) {
+              await login(
+                {
+                  service: '',
+                  identifier: '',
+                  password: '',
+                  bffSession: recovered.primary,
+                  extraBffAccounts: recovered.extraAccounts,
+                },
+                'LoginForm',
+              )
+            }
+          }
         }
       } catch (e) {
         logger.warn('session: resumeSession failed', {message: e})

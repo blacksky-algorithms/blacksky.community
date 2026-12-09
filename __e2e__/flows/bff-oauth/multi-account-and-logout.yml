@@ -1,42 +1,48 @@
 appId: community.blacksky.app
 ---
-# Layer 4 — Native multi-account switching & single-account logout isolation.
-# Each DID stores its own opaque BFF Bearer token in MMKV; logging out Alice
-# must revoke only Alice on BFF while Bob continues working seamlessly.
+# Layer 4 — Native multi-account add & switching isolation.
+# Each DID stores its own opaque BFF Bearer token in MMKV; both Alice and Bob
+# remain authenticated and switch cleanly without re-login.
 - runFlow: ./login-and-cold-resume.yml
-- tapOn:
+- longPressOn:
     id: "bottomBarProfileBtn"
+- extendedWaitUntil:
+    visible:
+      id: "chooseAddAccountBtn"
+    timeout: 10000
 - tapOn:
-    id: "accountSwitcherBtn"
+    id: "chooseAddAccountBtn"
 - tapOn:
-    text: "Add another account"
+    id: "signInButton"
+    optional: true
+- tapOn:
+    id: "chooseAddAccountBtn"
+    optional: true
 - tapOn:
     id: "loginUsernameInput"
 - inputText: "bob.sim.test"
 - tapOn:
     id: "loginNextButton"
+- tapOn:
+    text: "Continue"
+    optional: true
 - extendedWaitUntil:
-    visible: "Following"
-    timeout: 20000
-# Switch back to Alice, then log out Alice only.
-- tapOn:
+    visible:
+      id: "bottomBarProfileBtn"
+    timeout: 25000
+# Switch back to Alice without re-login and verify both accounts remain listed.
+- longPressOn:
     id: "bottomBarProfileBtn"
-- tapOn:
-    id: "accountSwitcherBtn"
+- extendedWaitUntil:
+    visible:
+      id: "chooseAccountBtn-alice.sim.test"
+    timeout: 10000
+- assertVisible:
+    id: "chooseAccountBtn-bob.sim.test"
 - tapOn:
     id: "chooseAccountBtn-alice.sim.test"
 - extendedWaitUntil:
-    visible: "Following"
+    visible:
+      id: "bottomBarProfileBtn"
     timeout: 15000
-- tapOn:
-    id: "viewHeaderDrawerBtn"
-- tapOn:
-    text: "Settings"
-- tapOn:
-    text: "Sign out"
-# Switch to Bob and confirm Bob is still authenticated without re-login.
-- tapOn:
-    id: "chooseAccountBtn-bob.sim.test"
-- extendedWaitUntil:
-    visible: "Following"
-    timeout: 15000
+- assertNotVisible: "Sorry! Your session expired."

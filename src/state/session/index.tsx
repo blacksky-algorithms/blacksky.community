@@ -23,6 +23,7 @@ import {
   bffLogoutAccount,
   bffLogoutEveryAccount,
   bffResumeSessionBundle,
+  isTerminalBffAuthFailure,
 } from './bff-session'
 import {getPublicAppviewClient} from './clients'
 import {createSessionBundleAndCreateAccount} from './create-account'
@@ -341,6 +342,7 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         type: 'switched-to-account',
         newBundle: bundle,
         newAccount: account,
+        extraAccounts: params.extraBffAccounts,
       })
       ax.metric(
         'account:loggedIn',
@@ -467,6 +469,14 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
             errorCategory: categorizeOauthError(e),
             message: (e instanceof Error ? e.message : String(e)).slice(0, 200),
           })
+          if (isTerminalBffAuthFailure(e)) {
+            store.dispatch({
+              type: 'oauth-session-terminated',
+              accountDid: storedAccount.did,
+            })
+            emitSessionDropped()
+            void clearPersistedQueryStorage(storedAccount.did)
+          }
           throw e
         }
       } else if (storedAccount.isOauthSession) {

@@ -39,6 +39,7 @@ export type SessionApiContext = {
       authFactorToken?: string | undefined
       oauthSession?: OAuthSession
       bffSession?: {account: SessionAccount; bundle: OAuthSessionBundle}
+      extraBffAccounts?: SessionAccount[]
     },
     logContext: Metrics['account:loggedIn']['logContext'],
   ) => Promise<void>

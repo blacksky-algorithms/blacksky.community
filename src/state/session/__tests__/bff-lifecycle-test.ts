@@ -12,6 +12,8 @@ import {
   createBffSessionHandle,
   hasPendingBffWebLogin,
   parseNativeBffHandoffUrl,
+  recoverBffWebSessionFromCookie,
+  resolveBffOrigin,
   signInBffNative,
 } from '#/state/session/bff-session'
 import {createMemoryBffTokenStore} from '#/state/session/bff-token-store'
@@ -694,6 +696,28 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     expect(categorizeOauthError('session_revoked')).toBe('sessionDeleted')
     expect(categorizeOauthError('session_expired')).toBe('sessionExpired')
 
+    // Native iOS / Android Expo fetch offline errors must classify as 'network'
+    // and keep the session alive on offline cold launch.
+    for (const msg of [
+      'fetch failed: The network connection was lost.',
+      'fetch failed: The Internet connection appears to be offline.',
+      'fetch failed: Could not connect to the server.',
+      'UnknownHostException: Unable to resolve host',
+    ]) {
+      const err = new Error(msg)
+      expect(categorizeOauthError(err)).toBe('network')
+      const degraded = await bffResumeSessionBundle({
+        account: storedAccount,
+        surface: 'native',
+        bffOrigin: BFF_ORIGIN,
+        tokenStore,
+        keepOnTransientFailure: true,
+        fetch: () => Promise.reject(err),
+      })
+      expect(degraded.account.did).toBe(ALICE_DID)
+      expect(await tokenStore.get(ALICE_DID)).toBe('token-alice')
+    }
+
     // Reducer clears isOauthSession & isBffSession on logout and termination.
     const signedIn = reducer(getInitialState([]), {
       type: 'switched-to-account',
@@ -710,5 +734,191 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Dual-stack)', () =>
     })
     expect(terminated.accounts[0].isOauthSession).toBeUndefined()
     expect(terminated.accounts[0].isBffSession).toBeUndefined()
+  })
+
+  it('derives same-site BFF origins across staging, prod, Acorn custom domains, local dev, and native', () => {
+    // Explicit EXPO_PUBLIC_BFF_ORIGIN overrides everything.
+    expect(
+      resolveBffOrigin({
+        configuredOrigin: 'https://custom-bff.example/',
+        brandBffOrigin: 'https://brand-bff.example',
+        webLocation: {
+          origin: 'https://blacksky.community',
+          hostname: 'blacksky.community',
+        },
+      }),
+    ).toBe('https://custom-bff.example')
+
+    // Brand config bffOrigin wins over hostname derivation when env override is unset.
+    expect(
+      resolveBffOrigin({
+        brandBffOrigin: 'https://auth.coolplace.org/',
+        webLocation: {
+          origin: 'https://coolplace.org',
+          hostname: 'coolplace.org',
+        },
+      }),
+    ).toBe('https://auth.coolplace.org')
+
+    // Staging, prod, www, and Acorn custom domains derive same-site subdomains.
+    expect(
+      resolveBffOrigin({
+        webLocation: {
+          origin: 'https://staging.blacksky.community',
+          hostname: 'staging.blacksky.community',
+        },
+      }),
+    ).toBe('https://staging-backend.blacksky.community')
+
+    expect(
+      resolveBffOrigin({
+        webLocation: {
+          origin: 'https://blacksky.community',
+          hostname: 'blacksky.community',
+        },
+      }),
+    ).toBe('https://backend.blacksky.community')
+
+    expect(
+      resolveBffOrigin({
+        webLocation: {
+          origin: 'https://www.blacksky.community',
+          hostname: 'www.blacksky.community',
+        },
+      }),
+    ).toBe('https://backend.blacksky.community')
+
+    expect(
+      resolveBffOrigin({
+        webLocation: {
+          origin: 'https://coolplace.org',
+          hostname: 'coolplace.org',
+        },
+      }),
+    ).toBe('https://backend.coolplace.org')
+
+    // Loopback and dev tunnels stay same-origin for local reverse proxies.
+    expect(
+      resolveBffOrigin({
+        webLocation: {
+          origin: 'http://127.0.0.1:8080',
+          hostname: '127.0.0.1',
+        },
+      }),
+    ).toBe('http://127.0.0.1:8080')
+
+    expect(
+      resolveBffOrigin({
+        webLocation: {
+          origin: 'https://demo.ngrok-free.dev',
+          hostname: 'demo.ngrok-free.dev',
+        },
+      }),
+    ).toBe('https://demo.ngrok-free.dev')
+
+    // Native (no webLocation) defaults to backend.blacksky.community or derives from staging OAUTH_BASE_URL.
+    expect(
+      resolveBffOrigin({
+        webLocation: null,
+        oauthBaseUrl: 'https://blacksky.community',
+      }),
+    ).toBe('https://backend.blacksky.community')
+
+    expect(
+      resolveBffOrigin({
+        webLocation: null,
+        oauthBaseUrl: 'https://staging.blacksky.community',
+      }),
+    ).toBe('https://staging-backend.blacksky.community')
+  })
+
+  it('recovers primary and linked multi-account sessions from surviving HttpOnly cookie after localStorage eviction', async () => {
+    const mockFetch = jest.fn(
+      (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = inputToUrl(input)
+        const headers = new Headers(init?.headers)
+        if (url === `${BFF_ORIGIN}/bff/auth/session`) {
+          expect(init?.credentials).toBe('include')
+          return Promise.resolve(
+            jsonResp({
+              did: ALICE_DID,
+              device_id: 'dev-1',
+              hostname: 'blacksky.community',
+              pds_endpoint: 'https://pds.example.com',
+              auth_server_issuer: 'https://pds.example.com',
+              generation: 2,
+              expires_at: '2026-12-09T00:00:00Z',
+              accounts: [
+                {
+                  did: ALICE_DID,
+                  pds_endpoint: 'https://pds.example.com',
+                  auth_server_issuer: 'https://pds.example.com',
+                },
+                {
+                  did: BOB_DID,
+                  pds_endpoint: 'https://pds.example.com',
+                  auth_server_issuer: 'https://pds.example.com',
+                },
+              ],
+            }),
+          )
+        }
+        if (url === `${BFF_ORIGIN}/bff/xrpc/com.atproto.server.getSession`) {
+          const reqDid = headers.get('x-bff-did')
+          if (reqDid === ALICE_DID) {
+            return Promise.resolve(
+              jsonResp({
+                did: ALICE_DID,
+                handle: 'alice.sim.test',
+                active: true,
+              }),
+            )
+          }
+          if (reqDid === BOB_DID) {
+            return Promise.resolve(
+              jsonResp({
+                did: BOB_DID,
+                handle: 'bob.sim.test',
+                active: true,
+              }),
+            )
+          }
+        }
+        return Promise.resolve(jsonResp({error: 'not_found'}, 404))
+      },
+    )
+
+    const recovered = await recoverBffWebSessionFromCookie({
+      bffOrigin: BFF_ORIGIN,
+      fetch: mockFetch,
+    })
+    expect(recovered).not.toBeNull()
+    expect(recovered!.primary.account.did).toBe(ALICE_DID)
+    expect(recovered!.primary.account.handle).toBe('alice.sim.test')
+    expect(recovered!.primary.account.isBffSession).toBe(true)
+    expect(recovered!.extraAccounts).toHaveLength(1)
+    expect(recovered!.extraAccounts[0].did).toBe(BOB_DID)
+    expect(recovered!.extraAccounts[0].handle).toBe('bob.sim.test')
+
+    // Merging into empty reducer state restores both accounts into accounts[].
+    const nextState = reducer(getInitialState([]), {
+      type: 'switched-to-account',
+      newBundle: recovered!.primary.bundle,
+      newAccount: recovered!.primary.account,
+      extraAccounts: recovered!.extraAccounts,
+    })
+    expect(nextState.currentBundleState.did).toBe(ALICE_DID)
+    expect(nextState.accounts.map(a => a.did)).toEqual([ALICE_DID, BOB_DID])
+
+    // When no cookie is present (401), recovery returns null cleanly.
+    const unauthFetch = jest.fn(() =>
+      Promise.resolve(jsonResp({error: 'missing_session'}, 401)),
+    )
+    expect(
+      await recoverBffWebSessionFromCookie({
+        bffOrigin: BFF_ORIGIN,
+        fetch: unauthFetch,
+      }),
+    ).toBeNull()
   })
 })

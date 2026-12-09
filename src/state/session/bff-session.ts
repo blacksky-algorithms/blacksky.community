@@ -131,16 +131,85 @@ function normalizeOrigin(origin: string): string {
   return origin.replace(/\/+$/, '')
 }
 
-export function getBffOrigin(): string {
-  const rawOrigin: unknown = process.env.EXPO_PUBLIC_BFF_ORIGIN
-  const configured = typeof rawOrigin === 'string' ? rawOrigin.trim() : ''
+function isLocalDevHost(hostname: string): boolean {
+  const host = hostname.toLowerCase()
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host === '::1' ||
+    host === '[::1]' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.ngrok-free.dev') ||
+    host.endsWith('.ngrok-free.app') ||
+    host.endsWith('.ngrok.io') ||
+    host.endsWith('.trycloudflare.com')
+  )
+}
+
+export function deriveBffOriginForHost(
+  hostname: string,
+  origin: string,
+): string {
+  const host = hostname.trim().toLowerCase()
+  if (
+    !host ||
+    isLocalDevHost(host) ||
+    host.startsWith('backend.') ||
+    host.startsWith('staging-backend.')
+  ) {
+    return normalizeOrigin(origin)
+  }
+  if (host === 'staging.blacksky.community') {
+    return 'https://staging-backend.blacksky.community'
+  }
+  const baseHost = host.startsWith('www.') ? host.slice(4) : host
+  return `https://backend.${baseHost}`
+}
+
+export function resolveBffOrigin({
+  configuredOrigin,
+  brandBffOrigin,
+  webLocation,
+  oauthBaseUrl = OAUTH_BASE_URL,
+}: {
+  configuredOrigin?: unknown
+  brandBffOrigin?: unknown
+  webLocation?: {origin?: string; hostname?: string} | null
+  oauthBaseUrl?: string
+}): string {
+  const configured =
+    typeof configuredOrigin === 'string' ? configuredOrigin.trim() : ''
   if (configured) {
     return normalizeOrigin(configured)
   }
-  if (typeof window !== 'undefined' && window.location?.origin) {
-    return normalizeOrigin(window.location.origin)
+  const brandOrigin =
+    typeof brandBffOrigin === 'string' ? brandBffOrigin.trim() : ''
+  if (brandOrigin) {
+    return normalizeOrigin(brandOrigin)
   }
-  return normalizeOrigin(OAUTH_BASE_URL)
+  if (webLocation?.origin && webLocation?.hostname) {
+    return deriveBffOriginForHost(webLocation.hostname, webLocation.origin)
+  }
+  try {
+    const parsed = new URL(oauthBaseUrl)
+    return deriveBffOriginForHost(parsed.hostname, parsed.origin)
+  } catch {
+    return 'https://backend.blacksky.community'
+  }
+}
+
+export function getBffOrigin(): string {
+  const brandConfig =
+    typeof window !== 'undefined'
+      ? (window as unknown as {__BRAND_CONFIG__?: {bffOrigin?: unknown}})
+          .__BRAND_CONFIG__
+      : undefined
+  return resolveBffOrigin({
+    configuredOrigin: process.env.EXPO_PUBLIC_BFF_ORIGIN,
+    brandBffOrigin: brandConfig?.bffOrigin,
+    webLocation: typeof window !== 'undefined' ? window.location : null,
+    oauthBaseUrl: OAUTH_BASE_URL,
+  })
 }
 
 export function isBffOAuthEnabled(): boolean {
@@ -602,6 +671,79 @@ export async function completeBffWebCallback({
     bffOrigin: origin,
     fetch: fetchFn,
   })
+}
+
+const BFF_COOKIE_RECOVERY_TIMEOUT_MS = 5_000
+
+export async function recoverBffWebSessionFromCookie({
+  bffOrigin = getBffOrigin(),
+  fetch: fetchFn = defaultFetch,
+}: {
+  bffOrigin?: string
+  fetch?: BffFetch
+} = {}): Promise<{
+  primary: OAuthBundleResult
+  extraAccounts: SessionAccount[]
+} | null> {
+  const origin = normalizeOrigin(bffOrigin)
+  let meta: BffSessionMetadata
+  try {
+    meta = await withTimeout(
+      fetchBffSessionMetadata({
+        surface: 'web',
+        bffOrigin: origin,
+        fetch: fetchFn,
+      }),
+      BFF_COOKIE_RECOVERY_TIMEOUT_MS,
+      'BFF cookie recovery timed out',
+    )
+  } catch {
+    return null
+  }
+
+  let primary: OAuthBundleResult
+  try {
+    primary = await buildBffBundleAndAccount({
+      meta,
+      surface: 'web',
+      bffOrigin: origin,
+      fetch: fetchFn,
+    })
+  } catch (e) {
+    logger.warn('recoverBffWebSessionFromCookie: failed to hydrate primary', {
+      error: e instanceof Error ? e.message : String(e),
+    })
+    return null
+  }
+
+  const secondaryLinked = (meta.accounts ?? []).filter(a => a.did !== meta.did)
+  const extraAccounts: SessionAccount[] = []
+  if (secondaryLinked.length > 0) {
+    const settled = await Promise.allSettled(
+      secondaryLinked.map(async linked => {
+        const res = await buildBffBundleAndAccount({
+          meta: {
+            ...meta,
+            did: linked.did,
+            pds_endpoint: linked.pds_endpoint,
+            auth_server_issuer: linked.auth_server_issuer,
+          },
+          surface: 'web',
+          bffOrigin: origin,
+          fetch: fetchFn,
+        })
+        disposeBundle(res.bundle)
+        return res.account
+      }),
+    )
+    for (const outcome of settled) {
+      if (outcome.status === 'fulfilled') {
+        extraAccounts.push(outcome.value)
+      }
+    }
+  }
+
+  return {primary, extraAccounts}
 }
 
 export type NativeUrlListener = (callback: (url: string) => void) => {

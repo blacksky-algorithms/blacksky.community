@@ -33,6 +33,7 @@ export type Action =
       type: 'switched-to-account'
       newBundle: OpaqueSessionBundle
       newAccount: SessionAccount
+      extraAccounts?: SessionAccount[]
     }
   | {
       // Replace an immutable session from synced or rescued tokens without rebroadcasting.
@@ -141,11 +142,19 @@ let reducer = (state: State, action: Action): State => {
       }
     }
     case 'switched-to-account': {
-      const {newAccount, newBundle} = action
+      const {newAccount, newBundle, extraAccounts} = action
+      const mergedExtras = (extraAccounts ?? []).filter(
+        a => a.did !== newAccount.did,
+      )
+      const replacedDids = new Set([
+        newAccount.did,
+        ...mergedExtras.map(a => a.did),
+      ])
       return {
         accounts: [
           newAccount,
-          ...state.accounts.filter(a => a.did !== newAccount.did),
+          ...mergedExtras,
+          ...state.accounts.filter(a => !replacedDids.has(a.did)),
         ],
         currentBundleState: {
           did: newAccount.did,

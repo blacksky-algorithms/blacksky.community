@@ -5,23 +5,33 @@ appId: community.blacksky.app
 # with SIM_PDS_ORIGIN configured to a short access-token TTL (e.g. 4s).
 - launchApp:
     clearState: true
+- extendedWaitUntil:
+    visible: "Sign in"
+    timeout: 20000
+- waitForAnimationToEnd
 - tapOn:
-    text: "Sign in"
+    id: "signInButton"
 - tapOn:
     id: "loginUsernameInput"
 - inputText: "alice.sim.test"
 - tapOn:
     id: "loginNextButton"
+# Accept iOS ASWebAuthenticationSession consent prompt if shown.
+- tapOn:
+    text: "Continue"
+    optional: true
 # sim_pds auto-approves /oauth/authorize and redirects to community.blacksky:/auth/handoff?code=...
 - extendedWaitUntil:
-    visible: "Following"
-    timeout: 20000
+    visible:
+      id: "bottomBarProfileBtn"
+    timeout: 25000
 # Kill the app completely, wait past the 4s access-token expiry on sim_pds, then relaunch.
 - stopApp
 - waitForAnimationToEnd:
-    timeout: 5000
+    timeout: 6000
 - launchApp
 - extendedWaitUntil:
-    visible: "Following"
-    timeout: 20000
+    visible:
+      id: "bottomBarProfileBtn"
+    timeout: 25000
 - assertNotVisible: "Sorry! Your session expired."

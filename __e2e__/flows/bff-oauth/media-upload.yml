@@ -9,7 +9,7 @@ appId: community.blacksky.app
     id: "composerTextInput"
 - inputText: "BFF native media upload test"
 - tapOn:
-    id: "openGalleryBtn"
+    id: "openMediaBtn"
 - waitForAnimationToEnd
 - tapOn:
     point: "20%,35%"
