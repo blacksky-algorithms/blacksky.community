@@ -1,3 +1,4 @@
+import {type OAuthSession} from '@atproto/oauth-client'
 import {type DidString} from '@atproto/syntax'
 import {beforeEach, describe, expect, it, jest} from '@jest/globals'
 
@@ -881,23 +882,12 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
     expect(
       resolveBffOrigin({
         configuredOrigin: 'https://custom-bff.example/',
-        brandBffOrigin: 'https://brand-bff.example',
         webLocation: {
           origin: 'https://blacksky.community',
           hostname: 'blacksky.community',
         },
       }),
     ).toBe('https://custom-bff.example')
-
-    expect(
-      resolveBffOrigin({
-        brandBffOrigin: 'https://auth.coolplace.org/',
-        webLocation: {
-          origin: 'https://coolplace.org',
-          hostname: 'coolplace.org',
-        },
-      }),
-    ).toBe('https://auth.coolplace.org')
 
     expect(
       resolveBffOrigin({
@@ -1051,10 +1041,12 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
     expect(created!.account.did).toBe(ALICE_DID)
     expect(created!.account.handle).toBe('alice.sim.test')
     expect(created!.account.authKind).toBe('bff')
+    expect(created!.account.isOauthSession).toBeUndefined()
     expect(created!.extraAccounts).toHaveLength(1)
     expect(created!.extraAccounts![0].did).toBe(BOB_DID)
     expect(created!.extraAccounts![0].handle).toBe('bob.sim.test')
     expect(created!.extraAccounts![0].authKind).toBe('bff')
+    expect(created!.extraAccounts![0].isOauthSession).toBeUndefined()
 
     // Only the primary account configures global moderation; secondary hydration must not overwrite it.
     expect(jest.mocked(configureModerationForAccount)).toHaveBeenCalledTimes(1)
@@ -1138,9 +1130,49 @@ describe('BffTokenStore & BFF auth lifecycle (Web + Native + Facade)', () => {
     expect(isOAuthAccount({...base, isOauthSession: true})).toBe(true)
 
     expect(clearOAuthKind(base)).toBe(base)
-    expect(
-      clearOAuthKind({...base, authKind: 'bff', isOauthSession: true}),
-    ).toEqual(base)
+    const clearedOAuth = clearOAuthKind({
+      ...base,
+      authKind: 'oauth',
+      isOauthSession: true,
+    })
+    expect(clearedOAuth).toEqual(base)
+    expect(clearedOAuth.authKind).toBeUndefined()
+    expect(clearedOAuth.isOauthSession).toBeUndefined()
+
+    const clearedBff = clearOAuthKind({
+      ...base,
+      authKind: 'bff',
+      isOauthSession: true,
+    })
+    expect(clearedBff).toEqual(base)
+    expect(clearedBff.authKind).toBeUndefined()
+    expect(clearedBff.isOauthSession).toBeUndefined()
+
+    expect(clearOAuthKind({...base, isOauthSession: true})).toEqual(base)
+  })
+
+  it('writes both authKind and isOauthSession when hydrating a public OAuth account', async () => {
+    const publicSession = {
+      did: ALICE_DID,
+      serverMetadata: {issuer: 'https://blacksky.app'},
+      getTokenInfo: () => Promise.resolve({aud: 'https://blacksky.app'}),
+      fetchHandler: () =>
+        Promise.resolve(
+          jsonResp({
+            did: ALICE_DID,
+            handle: 'alice.blacksky.app',
+            active: true,
+          }),
+        ),
+    } as unknown as OAuthSession
+
+    const created = await createOAuthSessionBundle({
+      kind: 'public',
+      session: publicSession,
+    })
+    expect(created).not.toBeNull()
+    expect(created!.account.authKind).toBe('oauth')
+    expect(created!.account.isOauthSession).toBe(true)
   })
 
   it('throws structured BffHttpError when native handoff callback returns an error', async () => {

@@ -44,12 +44,10 @@ export function deriveBffOriginForHost(
 
 export function resolveBffOrigin({
   configuredOrigin,
-  brandBffOrigin,
   webLocation,
   oauthBaseUrl = OAUTH_BASE_URL,
 }: {
   configuredOrigin?: unknown
-  brandBffOrigin?: unknown
   webLocation?: {origin?: string; hostname?: string} | null
   oauthBaseUrl?: string
 }): string {
@@ -57,11 +55,6 @@ export function resolveBffOrigin({
     typeof configuredOrigin === 'string' ? configuredOrigin.trim() : ''
   if (configured) {
     return normalizeOrigin(configured)
-  }
-  const brandOrigin =
-    typeof brandBffOrigin === 'string' ? brandBffOrigin.trim() : ''
-  if (brandOrigin) {
-    return normalizeOrigin(brandOrigin)
   }
   if (webLocation?.origin && webLocation?.hostname) {
     return deriveBffOriginForHost(webLocation.hostname, webLocation.origin)
@@ -75,11 +68,8 @@ export function resolveBffOrigin({
 }
 
 export function getBffOrigin(): string {
-  const brandConfig =
-    typeof window !== 'undefined' ? window.__BRAND_CONFIG__ : undefined
   return resolveBffOrigin({
     configuredOrigin: process.env.EXPO_PUBLIC_BFF_ORIGIN,
-    brandBffOrigin: brandConfig?.bffOrigin,
     webLocation: typeof window !== 'undefined' ? window.location : null,
     oauthBaseUrl: OAUTH_BASE_URL,
   })

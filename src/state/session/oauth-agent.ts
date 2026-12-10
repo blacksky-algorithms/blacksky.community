@@ -204,6 +204,7 @@ async function hydrateOAuthAccount(
     pdsUrl: meta.pdsUrl,
     isSelfHosted: !meta.issuer.startsWith(BSKY_SERVICE),
     authKind: meta.authKind,
+    ...(meta.authKind === 'oauth' ? {isOauthSession: true} : {}),
     ...(meta.communitySlug ? {communitySlug: meta.communitySlug} : {}),
   }
 }
