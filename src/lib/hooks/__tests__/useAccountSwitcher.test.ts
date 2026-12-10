@@ -39,7 +39,9 @@ describe('useAccountSwitcher', () => {
   })
 
   it.each([
-    ['OAuth', {...account, isOauthSession: true}],
+    ['OAuth', {...account, authKind: 'oauth' as const}],
+    ['BFF', {...account, authKind: 'bff' as const}],
+    ['legacy OAuth', {...account, isOauthSession: true}],
     ['legacy', {...account, accessJwt: 'saved-access-token'}],
   ])(
     'restores a saved %s account without asking for sign-in',
@@ -76,7 +78,7 @@ describe('useAccountSwitcher', () => {
 
   it('falls back to sign-in when OAuth restoration fails', async () => {
     mockResumeSession.mockRejectedValue(new Error('Session unavailable'))
-    const saved = {...account, isOauthSession: true}
+    const saved = {...account, authKind: 'oauth' as const}
     const {result} = renderHook(() => useAccountSwitcher())
 
     await act(async () => {

@@ -4,6 +4,7 @@ import {useLingui} from '@lingui/react'
 
 import {logger} from '#/logger'
 import {type SessionAccount, useSessionApi} from '#/state/session'
+import {isOAuthAccount} from '#/state/session/auth-kind'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import * as Toast from '#/components/Toast'
 import {useAnalytics} from '#/analytics'
@@ -28,7 +29,7 @@ export function useAccountSwitcher() {
       }
       try {
         setPendingDid(account.did)
-        if (account.isOauthSession || account.accessJwt) {
+        if (isOAuthAccount(account) || account.accessJwt) {
           if (IS_WEB) {
             // We're switching accounts, which remounts the entire app.
             // On mobile, this gets us Home, but on the web we also need reset the URL.

@@ -343,8 +343,9 @@ func serve(cctx *cli.Context) error {
 	e.GET("/oauth-client-metadata.json", server.OAuthClientMetadata)
 	e.GET("/oauth-client-metadata-native.json", server.OAuthClientMetadataNative)
 
-	// OAuth callback (serves SPA so React handles it client-side)
+	// OAuth callbacks (serve SPA so React handles them client-side)
 	e.GET("/auth/web/callback", server.WebGeneric)
+	e.GET("/auth/bff/callback", server.WebGeneric)
 
 	e.GET("/iframe/*", echo.WrapHandler(staticHandler))
 	e.GET("/static/*", echo.WrapHandler(http.StripPrefix("/static/", staticHandler)), func(next echo.HandlerFunc) echo.HandlerFunc {

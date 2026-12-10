@@ -1,7 +1,6 @@
-import {type OAuthSession} from '@atproto/oauth-client'
-
 import {type PersistedAccount} from '#/state/persisted'
 import {type Metrics} from '#/analytics/metrics'
+import {type OAuthSessionInput} from './oauth-agent'
 
 export type SessionAccount = PersistedAccount
 
@@ -36,8 +35,11 @@ export type SessionApiContext = {
       identifier: string
       password: string
       authFactorToken?: string | undefined
-      oauthSession?: OAuthSession
     },
+    logContext: Metrics['account:loggedIn']['logContext'],
+  ) => Promise<void>
+  loginWithOAuth: (
+    input: OAuthSessionInput,
     logContext: Metrics['account:loggedIn']['logContext'],
   ) => Promise<void>
   logoutCurrentAccount: (

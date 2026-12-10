@@ -9,6 +9,7 @@ import {useBrand} from '#/lib/community/BrandContext'
 import {useIsBlackskyPds} from '#/lib/hooks/useIsBlackskyPds'
 import {logger} from '#/logger'
 import {usePdsClient, useSession, useSessionApi} from '#/state/session'
+import {isOAuthAccount} from '#/state/session/auth-kind'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {type DialogOuterProps} from '#/components/Dialog'
@@ -48,14 +49,14 @@ function DeactivateAccountDialogInner({
   const [error, setError] = useState<string | undefined>()
   const [password, setPassword] = useState('')
 
-  const isOauth = currentAccount?.isOauthSession === true
+  const isOauth = isOAuthAccount(currentAccount)
   const isBskyPds = useIsBlackskyPds()
   const useGatekeeper = isOauth && isBskyPds
 
   const handleDeactivate = useCallback(async () => {
     try {
       setPending(true)
-      if (useGatekeeper) {
+      if (useGatekeeper && currentAccount) {
         if (!password) {
           setError(_(msg`Please enter your password.`))
           setPending(false)

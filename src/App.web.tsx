@@ -15,7 +15,7 @@ if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
   window.location.replace(url.toString())
 }
 
-import {Fragment, useEffect, useState} from 'react'
+import {Fragment, useEffect, useRef, useState} from 'react'
 import {KeyboardProvider as KeyboardControllerProvider} from 'react-native-keyboard-controller'
 import {SafeAreaProvider} from 'react-native-safe-area-context'
 import {BackgroundNotificationPreferencesProvider} from '@bsky.app/expo-background-notification-handler/src/BackgroundNotificationHandlerProvider'
@@ -41,6 +41,7 @@ import {Provider as EmailVerificationProvider} from '#/state/email-verification'
 import {listenSessionDropped} from '#/state/events'
 import {Provider as HomeBadgeProvider} from '#/state/home-badge'
 import {MessagesProvider} from '#/state/messages'
+import * as persisted from '#/state/persisted'
 import {init as initPersistedState} from '#/state/persisted'
 import {Provider as PrefsStateProvider} from '#/state/preferences'
 import {BetaUserStorageSync} from '#/state/preferences/beta-user-sync'
@@ -54,7 +55,8 @@ import {
   useSession,
   useSessionApi,
 } from '#/state/session'
-import {getOAuthClient} from '#/state/session/oauth-client'
+import {formatBffErrorCode} from '#/state/session/bff-errors'
+import {resolveWebOAuthLaunch} from '#/state/session/oauth-launch.web'
 import {readLastActiveAccount} from '#/state/session/util'
 import {Provider as ShellStateProvider} from '#/state/shell'
 import {Provider as ComposerProvider} from '#/state/shell/composer'
@@ -90,19 +92,11 @@ import {Provider as HideBottomBarBorderProvider} from './lib/hooks/useHideBottom
 void identifyDevice(getDeviceId(), setupDeviceId)
 void prefetchAppConfig()
 
-function hasOAuthCallbackParams(): boolean {
-  if (window.parent !== window) return false
-
-  const hash = new URLSearchParams(window.location.hash.slice(1))
-  const query = new URLSearchParams(window.location.search)
-  const params = hash.has('state') ? hash : query
-  return params.has('state') && (params.has('code') || params.has('error'))
-}
-
 function InnerApp() {
   const [isReady, setIsReady] = useState(false)
+  const pendingAuthErrorRef = useRef<string | null>(null)
   const {currentAccount} = useSession()
-  const {resumeSession, login} = useSessionApi()
+  const {resumeSession, loginWithOAuth} = useSessionApi()
   const theme = useColorModeTheme()
   const brand = useBrand()
   const {t: l} = useLingui()
@@ -112,26 +106,26 @@ function InnerApp() {
   useEffect(() => {
     async function onLaunch(account?: SessionAccount) {
       try {
-        // Check for OAuth callback params first (loopback redirects to /)
-        if (hasOAuthCallbackParams()) {
-          const client = getOAuthClient()
-          /* eslint-disable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access -- Expo OAuth types do not resolve under the web TS project in Linux CI */
-          const result = await client.init()
-          if (result?.session) {
-            await login(
-              {
-                service: '',
-                identifier: '',
-                password: '',
-                oauthSession: result.session,
-              },
-              'LoginForm',
-            )
-            // Clear hash fragment after processing
-            window.history.replaceState(null, '', window.location.pathname)
+        const launch = await resolveWebOAuthLaunch({
+          hasStoredAccount: Boolean(account),
+          hasPersistedAccounts: persisted.get('session').accounts.length > 0,
+        })
+        if (launch.kind === 'session') {
+          try {
+            await loginWithOAuth(launch.input, 'LoginForm')
+            await features.init
             return
+          } catch (e) {
+            logger.error('OAuth login failed on launch', {
+              source: launch.source,
+              error: e instanceof Error ? e.message : String(e),
+            })
+            if (launch.source === 'callback') {
+              pendingAuthErrorRef.current = 'callback_failed'
+            }
           }
-          /* eslint-enable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
+        } else if (launch.kind === 'error') {
+          pendingAuthErrorRef.current = launch.authError
         }
 
         if (account) {
@@ -147,7 +141,16 @@ function InnerApp() {
     }
     const account = readLastActiveAccount()
     void onLaunch(account)
-  }, [resumeSession, login])
+  }, [resumeSession, loginWithOAuth])
+
+  useEffect(() => {
+    if (!isReady || !pendingAuthErrorRef.current) return
+    const authError = pendingAuthErrorRef.current
+    pendingAuthErrorRef.current = null
+    const message =
+      formatBffErrorCode(authError) ?? l`Sign-in failed. Please try again.`
+    Toast.show(message, {type: 'error'})
+  }, [isReady, l])
 
   useEffect(() => {
     return listenSessionDropped(() => {
