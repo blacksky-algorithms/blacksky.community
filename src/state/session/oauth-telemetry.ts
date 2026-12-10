@@ -1,3 +1,4 @@
+import {isNetworkError} from '#/lib/network-error'
 import {type Metrics} from '#/analytics/metrics'
 
 type OauthTelemetryEvent =
@@ -72,7 +73,8 @@ export function categorizeOauthError(
   }
   if (
     str.includes('session was deleted by another process') ||
-    str.includes('The session was revoked')
+    str.includes('The session was revoked') ||
+    str.includes('session_revoked')
   ) {
     return 'sessionDeleted'
   }
@@ -82,6 +84,7 @@ export function categorizeOauthError(
   // deleting the local session.
   if (
     str.includes('Session expired') ||
+    str.includes('session_expired') ||
     (str.includes('invalid_grant') && str.includes('Session expired'))
   ) {
     return 'sessionExpired'
@@ -126,11 +129,13 @@ export function categorizeOauthError(
     return 'timeout'
   }
   if (
+    isNetworkError(err) ||
     str.includes('Failed to fetch') ||
     str.includes('Network request failed') ||
     str.includes('Load failed') ||
     // Firefox raw fetch failure when network is offline / URL is blocked
-    str.includes('NetworkError when attempting to fetch')
+    str.includes('NetworkError when attempting to fetch') ||
+    str.includes('Could not connect to the server')
   ) {
     return 'network'
   }

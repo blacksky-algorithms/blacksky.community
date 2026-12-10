@@ -1,5 +1,6 @@
 import {unregisterPushToken} from '#/lib/notifications/notifications'
 import {logger} from '#/lib/notifications/util'
+import {clearOAuthKind, isOAuthAccount} from './auth-kind'
 import {wrapSessionReducerForLogging} from './logging'
 import {createPublicSessionBundle} from './session-core'
 import {type AtpSessionEvent, type SessionAccount} from './types'
@@ -33,6 +34,7 @@ export type Action =
       type: 'switched-to-account'
       newBundle: OpaqueSessionBundle
       newAccount: SessionAccount
+      extraAccounts?: SessionAccount[]
     }
   | {
       // Replace an immutable session from synced or rescued tokens without rebroadcasting.
@@ -53,6 +55,7 @@ export type Action =
   | {
       type: 'oauth-session-terminated'
       accountDid: string
+      fromResume?: boolean
     }
   | {
       type: 'synced-accounts'
@@ -130,11 +133,19 @@ let reducer = (state: State, action: Action): State => {
       }
     }
     case 'switched-to-account': {
-      const {newAccount, newBundle} = action
+      const {newAccount, newBundle, extraAccounts} = action
+      const mergedExtras = (extraAccounts ?? []).filter(
+        a => a.did !== newAccount.did,
+      )
+      const replacedDids = new Set([
+        newAccount.did,
+        ...mergedExtras.map(a => a.did),
+      ])
       return {
         accounts: [
           newAccount,
-          ...state.accounts.filter(a => a.did !== newAccount.did),
+          ...mergedExtras,
+          ...state.accounts.filter(a => !replacedDids.has(a.did)),
         ],
         currentBundleState: {
           did: newAccount.did,
@@ -162,7 +173,7 @@ let reducer = (state: State, action: Action): State => {
 
       // side effect
       const account = state.accounts.find(a => a.did === accountDid)
-      if (account && !account.isOauthSession) {
+      if (account && !isOAuthAccount(account)) {
         createTemporaryClientsAndResume([account])
           .then(clients => unregisterPushToken(clients))
           .then(() =>
@@ -190,7 +201,7 @@ let reducer = (state: State, action: Action): State => {
       const accountDid = currentBundleState.did
       // side effect
       const account = state.accounts.find(a => a.did === accountDid)
-      if (account && accountDid && !account.isOauthSession) {
+      if (account && accountDid && !isOAuthAccount(account)) {
         createTemporaryClientsAndResume([account])
           .then(clients => unregisterPushToken(clients))
           .then(() =>
@@ -208,7 +219,7 @@ let reducer = (state: State, action: Action): State => {
         accounts: state.accounts.map(a =>
           a.did === accountDid
             ? {
-                ...a,
+                ...clearOAuthKind(a),
                 refreshJwt: undefined,
                 accessJwt: undefined,
               }
@@ -220,7 +231,7 @@ let reducer = (state: State, action: Action): State => {
     }
     case 'logged-out-every-account': {
       createTemporaryClientsAndResume(
-        state.accounts.filter(account => !account.isOauthSession),
+        state.accounts.filter(account => !isOAuthAccount(account)),
       )
         .then(clients => unregisterPushToken(clients))
         .then(() => logger.debug('Push token unregistered'))
@@ -232,7 +243,7 @@ let reducer = (state: State, action: Action): State => {
 
       return {
         accounts: state.accounts.map(a => ({
-          ...a,
+          ...clearOAuthKind(a),
           // Clear tokens for *every* account (this is a hard logout).
           refreshJwt: undefined,
           accessJwt: undefined,
@@ -242,10 +253,18 @@ let reducer = (state: State, action: Action): State => {
       }
     }
     case 'oauth-session-terminated': {
-      if (state.currentBundleState.did !== action.accountDid) return state
+      const isCurrent = state.currentBundleState.did === action.accountDid
+      const shouldClearFromResume =
+        Boolean(action.fromResume) &&
+        state.accounts.some(a => a.did === action.accountDid)
+      if (!isCurrent && !shouldClearFromResume) return state
       return {
-        accounts: state.accounts,
-        currentBundleState: createPublicBundleState(),
+        accounts: state.accounts.map(a =>
+          a.did === action.accountDid ? clearOAuthKind(a) : a,
+        ),
+        currentBundleState: isCurrent
+          ? createPublicBundleState()
+          : state.currentBundleState,
         needsPersist: true,
       }
     }

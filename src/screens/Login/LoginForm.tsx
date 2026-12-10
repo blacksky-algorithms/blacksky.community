@@ -1,4 +1,4 @@
-import {useRef, useState} from 'react'
+import {useEffect, useRef, useState} from 'react'
 import {Keyboard, LayoutAnimation, Platform, View} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
@@ -12,11 +12,10 @@ import {
 } from '#/lib/strings/handles'
 import {logger} from '#/logger'
 import {useSessionApi} from '#/state/session'
-import {getOAuthClient, signInNativeAndroid} from '#/state/session/oauth-client'
+import {isBffOAuthEnabled, signInWithOAuth} from '#/state/session/oauth-agent'
 import {
   isHandleResolutionError,
   resolveBareNameToHandles,
-  resolveDeactivatedHandle,
 } from '#/state/session/resolveForLogin'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
@@ -50,6 +49,12 @@ export const LoginForm = ({
   const [awaitingRedirect, setAwaitingRedirect] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   const processingRef = useRef(false)
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort()
+    }
+  }, [])
   const [identifierValue, setIdentifierValue] = useState<string>(
     initialHandle || '',
   )
@@ -57,7 +62,7 @@ export const LoginForm = ({
   const [showGuessConfirm, setShowGuessConfirm] = useState(false)
   const t = useTheme()
   const {_} = useLingui()
-  const {login} = useSessionApi()
+  const {login, loginWithOAuth} = useSessionApi()
   const ax = useAnalytics()
 
   const onPressNext = async () => {
@@ -153,7 +158,7 @@ export const LoginForm = ({
   }
 
   const signInWithIdentifier = async (identifier: string) => {
-    if (IS_E2E) {
+    if (IS_E2E && !isBffOAuthEnabled()) {
       if (!password) {
         setError(_(msg`Please enter your password`))
         return
@@ -182,38 +187,25 @@ export const LoginForm = ({
     }
 
     ax.metric('signin:submitted', {method: 'oauth'})
-    const client = getOAuthClient()
     const controller = Platform.OS === 'android' ? new AbortController() : null
     if (controller) {
       abortRef.current = controller
       setAwaitingRedirect(true)
     }
-    /* eslint-disable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access -- Expo OAuth types do not resolve in Linux CI */
-    const doSignIn = (id: string) =>
-      controller
-        ? signInNativeAndroid(client, id, {signal: controller.signal})
-        : client.signIn(id)
 
     try {
-      let session
-      try {
-        session = await doSignIn(identifier)
-      } catch (e) {
-        if (!isHandleResolutionError(e)) throw e
-        if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
-        const did = await resolveDeactivatedHandle(identifier)
-        if (controller?.signal.aborted) throw new Error('OAUTH_CANCELLED')
-        session = await doSignIn(did)
-      }
-      /* eslint-enable @typescript-eslint/no-unsafe-call, @typescript-eslint/no-unsafe-member-access */
-
-      // On native, signInNativeAndroid/signIn returns the session directly.
-      // On web, the browser redirects away and App.web.tsx handles the callback.
-      if (Platform.OS !== 'web' && session) {
-        await login(
-          {service: '', identifier: '', password: '', oauthSession: session},
-          'LoginForm',
-        )
+      setIsProcessing(true)
+      const oauthInput = await signInWithOAuth(identifier, {
+        signal: controller?.signal,
+      })
+      if (oauthInput) {
+        if (controller?.signal.aborted) {
+          if (oauthInput.kind === 'bff') {
+            await oauthInput.rollback?.()
+          }
+          throw new Error('OAUTH_CANCELLED')
+        }
+        await loginWithOAuth(oauthInput, 'LoginForm')
       }
     } catch (e) {
       const errMsg = String(e)
@@ -291,7 +283,7 @@ export const LoginForm = ({
         </View>
       </View>
       <FormError error={error} />
-      {IS_E2E && (
+      {IS_E2E && !isBffOAuthEnabled() && (
         <View>
           <TextField.LabelText>
             <Trans>Password</Trans>
@@ -354,7 +346,10 @@ export const LoginForm = ({
           variant="solid"
           color="secondary"
           size="large"
-          onPress={onPressBack}>
+          onPress={() => {
+            abortRef.current?.abort()
+            onPressBack()
+          }}>
           <ButtonText>
             <Trans>Back</Trans>
           </ButtonText>

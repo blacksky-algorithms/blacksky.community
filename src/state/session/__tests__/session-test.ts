@@ -1036,7 +1036,13 @@ describe('session', () => {
     ])
 
     expect(state.currentBundleState.did).toBeUndefined()
-    expect(state.accounts).toEqual([account])
+    expect(state.accounts).toEqual([
+      {
+        service: account.service,
+        did: account.did,
+        handle: account.handle,
+      },
+    ])
     expect(state.needsPersist).toBe(true)
   })
 

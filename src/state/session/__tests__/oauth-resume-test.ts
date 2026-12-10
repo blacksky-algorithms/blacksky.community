@@ -101,6 +101,8 @@ describe('resumeOAuthSessionBundleWithRetry', () => {
     )
 
     expect(account.handle).toBe('alice.fresh')
+    expect(account.authKind).toBe('oauth')
+    expect(account.isOauthSession).toBe(true)
     expect(mockRestore).toHaveBeenCalledTimes(2)
     expect(degradedEvents()).toEqual([])
   })

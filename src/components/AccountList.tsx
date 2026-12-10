@@ -9,6 +9,7 @@ import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {useProfilesQuery} from '#/state/queries/profile'
 import {type SessionAccount, useSession} from '#/state/session'
+import {isOAuthAccount} from '#/state/session/auth-kind'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
 import {Button} from '#/components/Button'
@@ -121,7 +122,7 @@ function AccountItem({
     onSelect(account)
   }, [account, onSelect])
 
-  const isLoggedOut = account.isOauthSession
+  const isLoggedOut = isOAuthAccount(account)
     ? false // OAuth sessions are managed by the OAuth client, not refreshJwt
     : !account.refreshJwt || isJwtExpired(account.refreshJwt)
 

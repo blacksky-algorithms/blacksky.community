@@ -3,6 +3,7 @@ import {t} from '@lingui/core/macro'
 
 import {isNetworkError} from '#/lib/network-error'
 import {isXrpcError} from '#/lib/xrpc-error'
+import {BffHttpError, formatBffError} from '#/state/session/bff-errors'
 
 export {isNetworkError} from '#/lib/network-error'
 
@@ -31,6 +32,12 @@ function toDisplayString(e: unknown, str: string): string {
 export function cleanError(e: unknown): string {
   if (!e) {
     return ''
+  }
+  if (e instanceof BffHttpError) {
+    const bffMessage = formatBffError(e)
+    if (bffMessage) {
+      return bffMessage
+    }
   }
   /*
    * Match against the full stringification rather than the display text: it

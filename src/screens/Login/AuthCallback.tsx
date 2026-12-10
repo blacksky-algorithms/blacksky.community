@@ -12,7 +12,7 @@ import * as Toast from '#/components/Toast'
 
 export function AuthCallback() {
   const {_} = useLingui()
-  const {login} = useSessionApi()
+  const {loginWithOAuth} = useSessionApi()
   const navigation = useNavigation<NavigationProp>()
 
   useEffect(() => {
@@ -21,15 +21,7 @@ export function AuthCallback() {
         const client = getOAuthClient()
         const session = await client.handleCallback()
         if (session) {
-          await login(
-            {
-              service: '',
-              identifier: '',
-              password: '',
-              oauthSession: session,
-            },
-            'LoginForm',
-          )
+          await loginWithOAuth({kind: 'public', session}, 'LoginForm')
         }
         navigation.dispatch(
           getHomeNavigationAction(navigation.getState(), 'replace'),
@@ -44,7 +36,7 @@ export function AuthCallback() {
         )
       }
     })()
-  }, [_, login, navigation])
+  }, [_, loginWithOAuth, navigation])
 
   return null
 }
