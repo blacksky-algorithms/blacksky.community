@@ -70,7 +70,7 @@ msgstr "(invalid chat invite link)"
 msgid "(message sent before you joined)"
 msgstr "(message sent before you joined)"
 
-#: src/screens/Settings/AccountSettings.tsx:87
+#: src/screens/Settings/AccountSettings.tsx:88
 msgid "(no email)"
 msgstr ""
 
@@ -1566,11 +1566,11 @@ msgid "Accessibility Settings"
 msgstr ""
 
 #: src/Navigation.tsx:493
-#: src/screens/Login/LoginForm.tsx:260
+#: src/screens/Login/LoginForm.tsx:252
 #: src/screens/ModerationInbox/components/hooks/useSubjectPreviewProfile.ts:22
 #: src/screens/ModerationInbox/components/hooks/useSubjectPreviewProfile.ts:23
 #: src/screens/ModerationInbox/components/ReportSubjectPreview/AccountSubjectPreview.tsx:74
-#: src/screens/Settings/AccountSettings.tsx:67
+#: src/screens/Settings/AccountSettings.tsx:68
 #: src/screens/Settings/Settings.tsx:183
 #: src/screens/Settings/Settings.tsx:186
 msgid "Account"
@@ -1597,15 +1597,15 @@ msgctxt "toast"
 msgid "Account followed"
 msgstr ""
 
-#: src/lib/strings/errors.ts:118
+#: src/lib/strings/errors.ts:125
 msgid "Account has been deleted"
 msgstr "Account has been deleted"
 
-#: src/lib/strings/errors.ts:109
+#: src/lib/strings/errors.ts:116
 msgid "Account has been suspended"
 msgstr ""
 
-#: src/lib/strings/errors.ts:115
+#: src/lib/strings/errors.ts:122
 msgid "Account has been taken down"
 msgstr "Account has been taken down"
 
@@ -1835,8 +1835,8 @@ msgstr "Add another statement"
 msgid "Add app password"
 msgstr ""
 
-#: src/screens/Settings/AppPasswords.tsx:169
-#: src/screens/Settings/AppPasswords.tsx:177
+#: src/screens/Settings/AppPasswords.tsx:170
+#: src/screens/Settings/AppPasswords.tsx:178
 #: src/screens/Settings/components/AddAppPasswordDialog.tsx:122
 msgid "Add App Password"
 msgstr ""
@@ -2151,7 +2151,7 @@ msgid "Allow group chat invites from"
 msgstr "Allow group chat invites from"
 
 #: src/screens/Settings/ActivityPrivacySettings.tsx:53
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:119
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:120
 msgid "Allow others to be notified of your posts"
 msgstr ""
 
@@ -2176,7 +2176,7 @@ msgstr ""
 msgid "Allow your followers to reply"
 msgstr ""
 
-#: src/screens/Settings/AppPasswords.tsx:301
+#: src/screens/Settings/AppPasswords.tsx:302
 msgid "Allows access to direct messages"
 msgstr ""
 
@@ -2195,7 +2195,7 @@ msgid "Already have an account?"
 msgstr ""
 
 #. placeholder {0}: account.handle
-#: src/screens/Login/ChooseAccountForm.tsx:45
+#: src/screens/Login/ChooseAccountForm.tsx:46
 msgid "Already signed in as @{0}"
 msgstr ""
 
@@ -2418,7 +2418,7 @@ msgstr "Anyone can request to join"
 
 #: src/screens/Settings/ActivityPrivacySettings.tsx:112
 #: src/screens/Settings/ActivityPrivacySettings.tsx:117
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:194
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:195
 msgid "Anyone who follows me"
 msgstr ""
 
@@ -2446,7 +2446,7 @@ msgstr ""
 msgid "App Password"
 msgstr ""
 
-#: src/screens/Settings/AppPasswords.tsx:247
+#: src/screens/Settings/AppPasswords.tsx:248
 msgctxt "toast"
 msgid "App password deleted"
 msgstr ""
@@ -2463,16 +2463,16 @@ msgstr "App password names can only contain letters, numbers, spaces, hyphens, a
 msgid "App password names must be at least 4 characters long"
 msgstr ""
 
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:80
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:91
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:98
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:101
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:81
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:92
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:99
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:102
 msgid "App passwords"
 msgstr ""
 
 #: src/Navigation.tsx:437
-#: src/screens/Settings/AppPasswords.tsx:90
-#: src/screens/Settings/AppPasswords.tsx:144
+#: src/screens/Settings/AppPasswords.tsx:91
+#: src/screens/Settings/AppPasswords.tsx:145
 msgid "App Passwords"
 msgstr ""
 
@@ -2608,7 +2608,7 @@ msgstr ""
 msgid "Archived post"
 msgstr ""
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:431
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:432
 msgid "Are you really, really sure?"
 msgstr ""
 
@@ -2631,7 +2631,7 @@ msgid "Are you searching for posts in {0}or {1}?"
 msgstr "Are you searching for posts in {0}or {1}?"
 
 #. placeholder {0}: appPassword.name
-#: src/screens/Settings/AppPasswords.tsx:310
+#: src/screens/Settings/AppPasswords.tsx:311
 msgid "Are you sure you want to delete the app password \"{0}\"?"
 msgstr ""
 
@@ -2712,7 +2712,7 @@ msgstr "Ask apps to hide my posts from algorithmic recommendations"
 msgid "At least 8 characters"
 msgstr ""
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:442
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:443
 msgid "AT Protocol FAQ"
 msgstr "AT Protocol FAQ"
 
@@ -2736,7 +2736,7 @@ msgstr "Attaches an event to this post"
 msgid "Audio"
 msgstr "Audio"
 
-#: src/lib/strings/errors.ts:97
+#: src/lib/strings/errors.ts:104
 msgid "Authentication error. Please try signing in again."
 msgstr "Authentication error. Please try signing in again."
 
@@ -2755,8 +2755,8 @@ msgstr "Automated account"
 msgid "Automatic"
 msgstr "Automatic"
 
-#: src/screens/Settings/AccountSettings.tsx:169
-#: src/screens/Settings/AccountSettings.tsx:172
+#: src/screens/Settings/AccountSettings.tsx:170
+#: src/screens/Settings/AccountSettings.tsx:173
 msgid "Automation label"
 msgstr "Automation label"
 
@@ -2793,12 +2793,12 @@ msgstr "Awaiting review"
 #: src/components/dms/InitiateChatFlow.tsx:863
 #: src/components/moderation/AppealForm.tsx:157
 #: src/components/moderation/AppealForm.tsx:158
-#: src/screens/Login/ChooseAccountForm.tsx:108
-#: src/screens/Login/ChooseAccountForm.tsx:112
+#: src/screens/Login/ChooseAccountForm.tsx:109
+#: src/screens/Login/ChooseAccountForm.tsx:113
 #: src/screens/Login/ForgotPasswordForm.tsx:123
 #: src/screens/Login/ForgotPasswordForm.tsx:128
-#: src/screens/Login/LoginForm.tsx:353
-#: src/screens/Login/LoginForm.tsx:359
+#: src/screens/Login/LoginForm.tsx:345
+#: src/screens/Login/LoginForm.tsx:354
 #: src/screens/Login/SetNewPasswordForm.tsx:136
 #: src/screens/Login/SetNewPasswordForm.tsx:142
 #: src/screens/Messages/components/ChatDisabled.tsx:163
@@ -2918,8 +2918,8 @@ msgstr "Bio"
 msgid "Birthdate"
 msgstr ""
 
-#: src/screens/Settings/AccountSettings.tsx:158
-#: src/screens/Settings/AccountSettings.tsx:163
+#: src/screens/Settings/AccountSettings.tsx:159
+#: src/screens/Settings/AccountSettings.tsx:164
 msgid "Birthday"
 msgstr ""
 
@@ -3305,8 +3305,8 @@ msgstr "Camera access needed"
 #: src/features/profileLinks/components/LinkFormDialog.tsx:267
 #: src/lib/media/picker.tsx:38
 #: src/screens/Deactivated.tsx:292
-#: src/screens/Login/LoginForm.tsx:366
-#: src/screens/Login/LoginForm.tsx:373
+#: src/screens/Login/LoginForm.tsx:361
+#: src/screens/Login/LoginForm.tsx:368
 #: src/screens/Messages/components/InviteLinkDialog.tsx:500
 #: src/screens/Messages/components/InviteLinkDialog.tsx:504
 #: src/screens/Messages/ConversationSettings/prompts.tsx:100
@@ -3379,7 +3379,7 @@ msgstr "Cancelled"
 msgid "Cancels signing in so you can check your username"
 msgstr "Cancels signing in so you can check your username"
 
-#: src/screens/Login/LoginForm.tsx:367
+#: src/screens/Login/LoginForm.tsx:362
 msgid "Cancels the sign-in process"
 msgstr "Cancels the sign-in process"
 
@@ -3646,7 +3646,7 @@ msgstr ""
 msgid "Chats"
 msgstr ""
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:343
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:344
 msgid "Check <0>{currentEmail}</0> for an email with the confirmation code to enter below:"
 msgstr ""
 
@@ -3823,8 +3823,8 @@ msgstr "Click here to add people to this group chat"
 msgid "Click here to create or manage an invite link for this group chat"
 msgstr "Click here to create or manage an invite link for this group chat"
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:373
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:382
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:374
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:383
 msgid "Click here to resend the email"
 msgstr "Click here to resend the email"
 
@@ -4093,7 +4093,7 @@ msgstr "Confirm with your account password"
 #: src/components/dialogs/EmailDialog/components/TokenField.tsx:71
 #: src/screens/Deactivated.tsx:243
 #: src/screens/Settings/components/ChangePasswordDialog.tsx:196
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:354
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:355
 #: src/screens/Settings/components/DisableEmail2FADialog.tsx:153
 msgid "Confirmation code"
 msgstr ""
@@ -4216,8 +4216,8 @@ msgstr ""
 #: src/screens/Onboarding/StepProfile/index.tsx:352
 #: src/screens/Onboarding/StepSuggestedAccounts/index.tsx:309
 #: src/screens/Onboarding/StepSuggestedStarterpacks/index.tsx:135
-#: src/screens/Settings/AppPasswords.tsx:120
-#: src/screens/Settings/AppPasswords.tsx:127
+#: src/screens/Settings/AppPasswords.tsx:121
+#: src/screens/Settings/AppPasswords.tsx:128
 #: src/screens/Signup/StepCommunity/index.tsx:135
 #: src/screens/Signup/StepHandle/index.tsx:381
 #: src/screens/Signup/StepInfo/index.tsx:367
@@ -4227,7 +4227,7 @@ msgid "Continue"
 msgstr ""
 
 #. placeholder {0}: account.handle
-#: src/components/AccountList.tsx:136
+#: src/components/AccountList.tsx:137
 msgid "Continue as {0} (currently signed in)"
 msgstr ""
 
@@ -4746,7 +4746,7 @@ msgstr "Create your profile"
 #. placeholder {0}: i18n.date(createdAt, { month: 'long', day: 'numeric', year: 'numeric', })
 #: src/screens/Messages/components/InviteLinkDialog.tsx:355
 #: src/screens/Messages/ConversationSettings/index.tsx:513
-#: src/screens/Settings/AppPasswords.tsx:274
+#: src/screens/Settings/AppPasswords.tsx:275
 msgid "Created {0}"
 msgstr ""
 
@@ -4835,9 +4835,9 @@ msgstr "Dawn"
 msgid "Day"
 msgstr "Day"
 
-#: src/screens/Settings/AccountSettings.tsx:191
-#: src/screens/Settings/AccountSettings.tsx:200
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:110
+#: src/screens/Settings/AccountSettings.tsx:192
+#: src/screens/Settings/AccountSettings.tsx:201
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:111
 msgid "Deactivate account"
 msgstr ""
 
@@ -4867,28 +4867,28 @@ msgstr ""
 #: src/components/PostControls/PostMenu/PostMenuItems.tsx:845
 #: src/features/events/components/EventHostMenu.tsx:163
 #: src/screens/ProfileList/components/MoreOptionsMenu.tsx:323
-#: src/screens/Settings/AppPasswords.tsx:313
+#: src/screens/Settings/AppPasswords.tsx:314
 #: src/screens/StarterPack/StarterPackScreen.tsx:632
 #: src/screens/StarterPack/StarterPackScreen.tsx:746
 #: src/screens/StarterPack/StarterPackScreen.tsx:877
 msgid "Delete"
 msgstr ""
 
-#: src/screens/Settings/AccountSettings.tsx:205
-#: src/screens/Settings/AccountSettings.tsx:214
+#: src/screens/Settings/AccountSettings.tsx:206
+#: src/screens/Settings/AccountSettings.tsx:215
 msgid "Delete account"
 msgstr ""
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:239
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:340
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:240
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:341
 msgid "Delete account “{currentHandle}”"
 msgstr ""
 
-#: src/screens/Settings/AppPasswords.tsx:287
+#: src/screens/Settings/AppPasswords.tsx:288
 msgid "Delete app password"
 msgstr ""
 
-#: src/screens/Settings/AppPasswords.tsx:308
+#: src/screens/Settings/AppPasswords.tsx:309
 msgid "Delete app password?"
 msgstr ""
 
@@ -4938,7 +4938,7 @@ msgstr ""
 msgid "Delete message for me"
 msgstr ""
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:413
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:414
 msgid "Delete my account"
 msgstr ""
 
@@ -5307,7 +5307,7 @@ msgstr ""
 msgid "Don't have a code or need a new one? <0>Click here.</0>"
 msgstr ""
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:379
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:380
 msgid "Don’t see a code? <0>Click here to resend.</0>"
 msgstr ""
 
@@ -5638,7 +5638,7 @@ msgstr ""
 msgid "Election 2026 on Blacksky"
 msgstr "Election 2026 on Blacksky"
 
-#: src/screens/Settings/AccountSettings.tsx:82
+#: src/screens/Settings/AccountSettings.tsx:83
 #: src/screens/Signup/StepInfo/index.tsx:231
 msgid "Email"
 msgstr ""
@@ -5648,7 +5648,7 @@ msgctxt "toast"
 msgid "Email 2FA disabled"
 msgstr ""
 
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:71
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:72
 msgid "Email 2FA enabled"
 msgstr ""
 
@@ -5664,7 +5664,7 @@ msgstr ""
 msgid "Email sent!"
 msgstr ""
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:370
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:371
 msgid "Email sent! <0>Click here to resend.</0>"
 msgstr ""
 
@@ -5864,7 +5864,7 @@ msgstr ""
 msgid "Enter your handle"
 msgstr "Enter your handle"
 
-#: src/screens/Login/LoginForm.tsx:287
+#: src/screens/Login/LoginForm.tsx:279
 msgid "Enter your handle (e.g. alice.bsky.social)"
 msgstr "Enter your handle (e.g. alice.bsky.social)"
 
@@ -5872,8 +5872,8 @@ msgstr "Enter your handle (e.g. alice.bsky.social)"
 msgid "Enter your handle to sign in"
 msgstr "Enter your handle to sign in"
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:261
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:399
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:262
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:400
 msgid "Enter your password"
 msgstr ""
 
@@ -5903,7 +5903,7 @@ msgstr ""
 msgid "Error loading post"
 msgstr ""
 
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:185
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:186
 msgid "Error loading preference"
 msgstr ""
 
@@ -6147,8 +6147,8 @@ msgstr ""
 msgid "Export my chat data"
 msgstr "Export my chat data"
 
-#: src/screens/Settings/AccountSettings.tsx:182
-#: src/screens/Settings/AccountSettings.tsx:186
+#: src/screens/Settings/AccountSettings.tsx:183
+#: src/screens/Settings/AccountSettings.tsx:187
 msgid "Export my data"
 msgstr ""
 
@@ -6785,7 +6785,7 @@ msgstr ""
 msgid "Finish"
 msgstr ""
 
-#: src/screens/Login/LoginForm.tsx:346
+#: src/screens/Login/LoginForm.tsx:338
 msgid "Finishing sign-in… complete it in your browser, or cancel."
 msgstr "Finishing sign-in… complete it in your browser, or cancel."
 
@@ -7023,7 +7023,7 @@ msgstr ""
 msgid "For more information about our appeals and redress process, please see our <0>Terms of Service</0>."
 msgstr "For more information about our appeals and redress process, please see our <0>Terms of Service</0>."
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:242
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:243
 msgid "For security reasons, we’ll need to send a confirmation code to your email address <0>{currentEmail}</0>."
 msgstr ""
 
@@ -7508,8 +7508,8 @@ msgstr ""
 msgid "Half way there!"
 msgstr ""
 
-#: src/screens/Settings/AccountSettings.tsx:148
-#: src/screens/Settings/AccountSettings.tsx:153
+#: src/screens/Settings/AccountSettings.tsx:149
+#: src/screens/Settings/AccountSettings.tsx:154
 #: src/screens/Signup/StepHandle/index.tsx:250
 msgid "Handle"
 msgstr ""
@@ -7884,7 +7884,7 @@ msgstr ""
 msgid "If you're a developer, you can host your own server."
 msgstr ""
 
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:129
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:130
 msgid "If you're trying to change your handle or email, do so before you deactivate."
 msgstr ""
 
@@ -8146,8 +8146,8 @@ msgctxt "toast"
 msgid "Invalid interaction settings."
 msgstr ""
 
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:85
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:138
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:86
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:139
 msgid "Invalid password. Please try again."
 msgstr "Invalid password. Please try again."
 
@@ -8470,8 +8470,8 @@ msgid "Learn more about this warning"
 msgstr ""
 
 #. placeholder {0}: brand.metadata.displayName
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:156
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:159
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:157
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:160
 msgid "Learn more about what is public on {0}."
 msgstr "Learn more about what is public on {0}."
 
@@ -8989,12 +8989,12 @@ msgstr "Locked"
 msgid "Log"
 msgstr ""
 
-#: src/components/AccountList.tsx:185
+#: src/components/AccountList.tsx:186
 msgid "Logged out"
 msgstr ""
 
-#: src/screens/Login/LoginForm.tsx:379
-#: src/screens/Login/LoginForm.tsx:386
+#: src/screens/Login/LoginForm.tsx:374
+#: src/screens/Login/LoginForm.tsx:381
 msgid "Login"
 msgstr "Login"
 
@@ -9873,7 +9873,7 @@ msgstr "No actions match this filter"
 msgid "No ads, no invasive tracking, no engagement traps. Blacksky respects your time and attention."
 msgstr "No ads, no invasive tracking, no engagement traps. Blacksky respects your time and attention."
 
-#: src/screens/Settings/AppPasswords.tsx:205
+#: src/screens/Settings/AppPasswords.tsx:206
 msgid "No app passwords yet"
 msgstr ""
 
@@ -10023,7 +10023,7 @@ msgstr ""
 
 #: src/screens/Settings/ActivityPrivacySettings.tsx:130
 #: src/screens/Settings/ActivityPrivacySettings.tsx:135
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:191
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:192
 msgctxt "enable for"
 msgid "No one"
 msgstr ""
@@ -10230,7 +10230,7 @@ msgid "Note about sharing"
 msgstr ""
 
 #. placeholder {0}: brand.metadata.displayName
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:145
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:146
 msgid "Note: {0} is part of the Atmosphere, an open public network. These settings ask other apps and websites to limit your visibility, but they can choose not to. Your public content may still appear elsewhere."
 msgstr "Note: {0} is part of the Atmosphere, an open public network. These settings ask other apps and websites to limit your visibility, but they can choose not to. Your public content may still appear elsewhere."
 
@@ -10298,7 +10298,7 @@ msgid "Number should be a mobile number"
 msgstr ""
 
 #: src/lib/moderation/useLabelBehaviorDescription.ts:14
-#: src/screens/Settings/AccountSettings.tsx:176
+#: src/screens/Settings/AccountSettings.tsx:177
 #: src/screens/Settings/NotificationSettings/components/SettingPreview.tsx:34
 msgid "Off"
 msgstr ""
@@ -10335,7 +10335,7 @@ msgstr ""
 msgid "Oldest replies first"
 msgstr ""
 
-#: src/screens/Settings/AccountSettings.tsx:176
+#: src/screens/Settings/AccountSettings.tsx:177
 msgid "On"
 msgstr "On"
 
@@ -10438,7 +10438,7 @@ msgstr "Only followers can join this group chat."
 
 #: src/screens/Settings/ActivityPrivacySettings.tsx:121
 #: src/screens/Settings/ActivityPrivacySettings.tsx:126
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:189
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:190
 msgid "Only followers who I follow"
 msgstr ""
 
@@ -10499,7 +10499,7 @@ msgstr "Oops, this profile doesn't exist. Try scanning another one."
 #: src/components/Lists.tsx:184
 #: src/components/StarterPack/ProfileStarterPacks.tsx:363
 #: src/components/StarterPack/ProfileStarterPacks.tsx:370
-#: src/screens/Settings/AppPasswords.tsx:152
+#: src/screens/Settings/AppPasswords.tsx:153
 #: src/screens/Settings/components/ChangeHandleDialog.tsx:108
 #: src/view/screens/Profile.tsx:167
 msgid "Oops!"
@@ -10739,11 +10739,11 @@ msgstr ""
 msgid "Opens captions and alt text dialog"
 msgstr ""
 
-#: src/screens/Settings/AccountSettings.tsx:159
+#: src/screens/Settings/AccountSettings.tsx:160
 msgid "Opens change birthday dialog"
 msgstr "Opens change birthday dialog"
 
-#: src/screens/Settings/AccountSettings.tsx:149
+#: src/screens/Settings/AccountSettings.tsx:150
 msgid "Opens change handle dialog"
 msgstr ""
 
@@ -10936,7 +10936,7 @@ msgstr ""
 msgid "Other"
 msgstr ""
 
-#: src/components/AccountList.tsx:93
+#: src/components/AccountList.tsx:94
 msgid "Other account"
 msgstr ""
 
@@ -11016,16 +11016,16 @@ msgid "Pass/Unsure"
 msgstr "Pass/Unsure"
 
 #: src/screens/Deactivated.tsx:223
-#: src/screens/Login/LoginForm.tsx:297
-#: src/screens/Login/LoginForm.tsx:302
-#: src/screens/Settings/AccountSettings.tsx:139
-#: src/screens/Settings/AccountSettings.tsx:143
-#: src/screens/Settings/AppPasswords.tsx:107
+#: src/screens/Login/LoginForm.tsx:289
+#: src/screens/Login/LoginForm.tsx:294
+#: src/screens/Settings/AccountSettings.tsx:140
+#: src/screens/Settings/AccountSettings.tsx:144
 #: src/screens/Settings/AppPasswords.tsx:108
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:145
+#: src/screens/Settings/AppPasswords.tsx:109
 #: src/screens/Settings/components/DeactivateAccountDialog.tsx:146
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:255
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:394
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:147
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:256
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:395
 #: src/screens/Signup/StepInfo/index.tsx:262
 msgid "Password"
 msgstr ""
@@ -11348,7 +11348,7 @@ msgstr ""
 msgid "Please enter the security code we sent to your previous email address."
 msgstr ""
 
-#: src/screens/Settings/AppPasswords.tsx:100
+#: src/screens/Settings/AppPasswords.tsx:101
 msgid "Please enter your account password to manage app passwords."
 msgstr "Please enter your account password to manage app passwords."
 
@@ -11369,20 +11369,20 @@ msgstr ""
 msgid "Please enter your new email address."
 msgstr ""
 
-#: src/screens/Login/LoginForm.tsx:158
+#: src/screens/Login/LoginForm.tsx:163
 msgid "Please enter your password"
 msgstr ""
 
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:140
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:141
 msgid "Please enter your password to continue."
 msgstr "Please enter your password to continue."
 
-#: src/screens/Settings/AppPasswords.tsx:76
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:60
+#: src/screens/Settings/AppPasswords.tsx:77
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:61
 msgid "Please enter your password."
 msgstr "Please enter your password."
 
-#: src/screens/Login/LoginForm.tsx:76
+#: src/screens/Login/LoginForm.tsx:81
 msgid "Please enter your username or handle"
 msgstr "Please enter your username or handle"
 
@@ -11413,8 +11413,8 @@ msgid "Please select a reason for this report"
 msgstr ""
 
 #. placeholder {0}: account.handle
-#: src/lib/hooks/useAccountSwitcher.ts:45
-#: src/lib/hooks/useAccountSwitcher.ts:54
+#: src/lib/hooks/useAccountSwitcher.ts:46
+#: src/lib/hooks/useAccountSwitcher.ts:55
 msgid "Please sign in as @{0}"
 msgstr ""
 
@@ -11728,7 +11728,7 @@ msgstr ""
 #: src/Navigation.tsx:517
 #: src/Navigation.tsx:525
 #: src/screens/Settings/ActivityPrivacySettings.tsx:41
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:53
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:54
 msgid "Privacy and Security"
 msgstr ""
 
@@ -11788,7 +11788,7 @@ msgid "Profile link copied"
 msgstr "Profile link copied"
 
 #: src/features/inviteFriends/InviteScannerScreen.tsx:215
-#: src/lib/strings/errors.ts:121
+#: src/lib/strings/errors.ts:128
 msgid "Profile not found"
 msgstr ""
 
@@ -13387,7 +13387,7 @@ msgstr "Select a label"
 msgid "Select a reason"
 msgstr ""
 
-#: src/screens/Login/ChooseAccountForm.tsx:91
+#: src/screens/Login/ChooseAccountForm.tsx:92
 msgid "Select account"
 msgstr ""
 
@@ -13571,7 +13571,7 @@ msgstr ""
 #: src/components/dialogs/EmailDialog/screens/Manage2FA/Disable.tsx:172
 #: src/components/dialogs/EmailDialog/screens/Manage2FA/Disable.tsx:179
 #: src/components/dialogs/EmailDialog/screens/Verify.tsx:311
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:304
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:305
 msgid "Send email"
 msgstr ""
 
@@ -13638,11 +13638,11 @@ msgstr ""
 msgid "Server address"
 msgstr ""
 
-#: src/lib/strings/errors.ts:106
+#: src/lib/strings/errors.ts:113
 msgid "Session data is corrupted. Please sign in again."
 msgstr "Session data is corrupted. Please sign in again."
 
-#: src/lib/strings/errors.ts:91
+#: src/lib/strings/errors.ts:98
 msgid "Session storage is unavailable. Please sign in again."
 msgstr "Session storage is unavailable. Please sign in again."
 
@@ -13686,7 +13686,7 @@ msgstr ""
 msgid "Settings for activity from others"
 msgstr ""
 
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:112
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:113
 msgid "Settings for allowing others to be notified of your posts"
 msgstr ""
 
@@ -14062,7 +14062,7 @@ msgstr ""
 #: src/screens/Hashtag.tsx:233
 #: src/screens/Login/index.tsx:136
 #: src/screens/Login/index.tsx:152
-#: src/screens/Login/LoginForm.tsx:257
+#: src/screens/Login/LoginForm.tsx:249
 #: src/screens/Messages/JoinRequest.tsx:294
 #: src/screens/Messages/JoinRequest.tsx:300
 #: src/screens/Search/SearchResults.tsx:376
@@ -14082,7 +14082,7 @@ msgid "Sign in"
 msgstr ""
 
 #. placeholder {0}: account.handle
-#: src/components/AccountList.tsx:137
+#: src/components/AccountList.tsx:138
 msgid "Sign in as {0}"
 msgstr ""
 
@@ -14090,19 +14090,19 @@ msgstr ""
 msgid "Sign in as {fullDraftHandle}"
 msgstr "Sign in as {fullDraftHandle}"
 
-#: src/screens/Login/LoginForm.tsx:326
+#: src/screens/Login/LoginForm.tsx:318
 msgid "Sign in as {handle}"
 msgstr "Sign in as {handle}"
 
-#: src/screens/Login/ChooseAccountForm.tsx:96
+#: src/screens/Login/ChooseAccountForm.tsx:97
 msgid "Sign in as…"
 msgstr "Sign in as…"
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:279
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:280
 msgid "Sign in code"
 msgstr "Sign in code"
 
-#: src/screens/Login/ChooseAccountForm.tsx:71
+#: src/screens/Login/ChooseAccountForm.tsx:72
 msgid "Sign in failed. Please try again."
 msgstr "Sign in failed. Please try again."
 
@@ -14110,7 +14110,7 @@ msgstr "Sign in failed. Please try again."
 msgid "Sign in instead"
 msgstr "Sign in instead"
 
-#: src/lib/strings/errors.ts:100
+#: src/lib/strings/errors.ts:107
 msgid "Sign in is taking too long. Please try again."
 msgstr "Sign in is taking too long. Please try again."
 
@@ -14128,7 +14128,7 @@ msgstr "Sign in to {0} or create a new account"
 msgid "Sign in to accept invite."
 msgstr "Sign in to accept invite."
 
-#: src/components/AccountList.tsx:70
+#: src/components/AccountList.tsx:71
 msgid "Sign in to account that is not listed"
 msgstr ""
 
@@ -14171,8 +14171,14 @@ msgstr ""
 msgid "Sign out?"
 msgstr ""
 
-#: src/screens/Login/AuthCallback.tsx:41
-#: src/screens/Login/AuthCallback.web.tsx:39
+#: src/state/session/bff-errors.ts:43
+msgid "Sign-in couldn't be completed. Make sure cookies are enabled and try again."
+msgstr "Sign-in couldn't be completed. Make sure cookies are enabled and try again."
+
+#: src/App.web.tsx:151
+#: src/screens/Login/AuthCallback.tsx:33
+#: src/screens/Login/AuthCallback.web.tsx:34
+#: src/state/session/bff-errors.ts:55
 msgid "Sign-in failed. Please try again."
 msgstr "Sign-in failed. Please try again."
 
@@ -14181,9 +14187,17 @@ msgstr "Sign-in failed. Please try again."
 msgid "Sign-in Required"
 msgstr ""
 
+#: src/state/session/bff-errors.ts:41
+msgid "Sign-in timed out. Please try signing in again."
+msgstr "Sign-in timed out. Please try signing in again."
+
+#: src/state/session/bff-errors.ts:39
+msgid "Sign-in was canceled."
+msgstr "Sign-in was canceled."
+
 #. placeholder {0}: account.handle
-#: src/lib/hooks/useAccountSwitcher.ts:42
-#: src/screens/Login/ChooseAccountForm.tsx:63
+#: src/lib/hooks/useAccountSwitcher.ts:43
+#: src/screens/Login/ChooseAccountForm.tsx:64
 msgid "Signed in as @{0}"
 msgstr ""
 
@@ -14353,7 +14367,7 @@ msgid "Something went wrong"
 msgstr ""
 
 #: src/components/moderation/ReportDialog/index.tsx:367
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:88
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:89
 #: src/view/screens/Storybook/Admonitions.tsx:56
 msgid "Something went wrong, please try again"
 msgstr ""
@@ -14392,7 +14406,7 @@ msgid "Sorry, we're unable to load account suggestions at this time."
 msgstr ""
 
 #: src/App.tsx:126
-#: src/App.web.tsx:154
+#: src/App.web.tsx:157
 msgid "Sorry! Your session expired. Please sign in again."
 msgstr ""
 
@@ -14537,7 +14551,7 @@ msgstr ""
 msgid "Starting discussion..."
 msgstr "Starting discussion..."
 
-#: src/screens/Login/LoginForm.tsx:380
+#: src/screens/Login/LoginForm.tsx:375
 msgid "Starts the sign-in process"
 msgstr "Starts the sign-in process"
 
@@ -14972,7 +14986,7 @@ msgstr ""
 msgid "Tell us why you believe this decision was a mistake. We will review your appeal along with the original content."
 msgstr "Tell us why you believe this decision was a mistake. We will review your appeal along with the original content."
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:324
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:325
 msgid "Temporarily deactivate your account"
 msgstr "Temporarily deactivate your account"
 
@@ -15220,7 +15234,7 @@ msgid "The selected video uses an unsupported format."
 msgstr "The selected video uses an unsupported format."
 
 #: src/lib/hooks/useCleanError.ts:43
-#: src/lib/strings/errors.ts:57
+#: src/lib/strings/errors.ts:64
 msgid "The server appears to be experiencing issues. Please try again in a few moments."
 msgstr ""
 
@@ -15266,7 +15280,7 @@ msgstr ""
 msgid "There is no invite link for this group chat."
 msgstr "There is no invite link for this group chat."
 
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:123
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:124
 msgid "There is no time limit for account deactivation, come back any time."
 msgstr ""
 
@@ -15309,7 +15323,7 @@ msgstr ""
 msgid "There was an issue fetching the list. Tap here to try again."
 msgstr ""
 
-#: src/screens/Settings/AppPasswords.tsx:153
+#: src/screens/Settings/AppPasswords.tsx:154
 msgid "There was an issue fetching your app passwords"
 msgstr ""
 
@@ -15621,7 +15635,7 @@ msgid "This feature is in beta."
 msgstr "This feature is in beta."
 
 #: src/lib/hooks/useCleanError.ts:70
-#: src/lib/strings/errors.ts:72
+#: src/lib/strings/errors.ts:79
 msgid "This feature is not available when signed in with OAuth. Please manage your account through your hosting provider's website."
 msgstr "This feature is not available when signed in with OAuth. Please manage your account through your hosting provider's website."
 
@@ -15629,11 +15643,11 @@ msgstr "This feature is not available when signed in with OAuth. Please manage y
 msgid "This feature is not available while using an app password. Please sign in with your main password."
 msgstr ""
 
-#: src/lib/strings/errors.ts:69
+#: src/lib/strings/errors.ts:76
 msgid "This feature is not available while using an App Password. Please sign in with your main password."
 msgstr ""
 
-#: src/lib/strings/errors.ts:78
+#: src/lib/strings/errors.ts:85
 msgid "This feature is not available with your current session. Please manage your account through your hosting provider's website, or sign out and sign back in to refresh your permissions."
 msgstr "This feature is not available with your current session. Please manage your account through your hosting provider's website, or sign out and sign back in to refresh your permissions."
 
@@ -15926,7 +15940,7 @@ msgstr "This will create a new list with the same name, description, and members
 msgid "This will delete \"{0}\" from your muted words. You can always add it back later."
 msgstr ""
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:434
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:435
 msgid "This will irreversibly delete your Blacksky account <0>{currentHandle}</0> and all associated data. Note that this will affect any other <1>AT Protocol</1> services you use with this account."
 msgstr "This will irreversibly delete your Blacksky account <0>{currentHandle}</0> and all associated data. Note that this will affect any other <1>AT Protocol</1> services you use with this account."
 
@@ -16189,7 +16203,7 @@ msgstr "Twilight"
 msgid "Two"
 msgstr "Two"
 
-#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:73
+#: src/screens/Settings/PrivacyAndSecuritySettings.tsx:74
 msgid "Two-factor authentication (2FA)"
 msgstr ""
 
@@ -16197,8 +16211,13 @@ msgstr ""
 msgid "Type:"
 msgstr ""
 
+#: src/state/session/bff-errors.ts:37
+#: src/state/session/bff-errors.ts:67
+msgid "Unable to connect to your hosting provider right now. Please try again in a moment."
+msgstr "Unable to connect to your hosting provider right now. Please try again in a moment."
+
 #: src/lib/hooks/useCleanError.ts:32
-#: src/lib/strings/errors.ts:44
+#: src/lib/strings/errors.ts:51
 msgid "Unable to connect. Please check your internet connection and try again."
 msgstr ""
 
@@ -16210,10 +16229,10 @@ msgstr ""
 #: src/screens/Deactivated.tsx:140
 #: src/screens/Login/ForgotPasswordForm.tsx:70
 #: src/screens/Login/index.tsx:110
-#: src/screens/Login/LoginForm.tsx:91
-#: src/screens/Login/LoginForm.tsx:131
-#: src/screens/Login/LoginForm.tsx:172
-#: src/screens/Login/LoginForm.tsx:231
+#: src/screens/Login/LoginForm.tsx:96
+#: src/screens/Login/LoginForm.tsx:136
+#: src/screens/Login/LoginForm.tsx:177
+#: src/screens/Login/LoginForm.tsx:223
 #: src/screens/Login/SetNewPasswordForm.tsx:82
 msgid "Unable to contact your service. Please check your Internet connection."
 msgstr ""
@@ -16240,7 +16259,7 @@ msgstr "Unable to find a selected recipient."
 msgid "Unable to find the selected recipient."
 msgstr "Unable to find the selected recipient."
 
-#: src/lib/strings/errors.ts:124
+#: src/lib/strings/errors.ts:131
 msgid "Unable to resolve handle"
 msgstr ""
 
@@ -16544,8 +16563,8 @@ msgstr "Update {0} in Lists"
 
 #: src/components/dialogs/EmailDialog/screens/Update.tsx:293
 #: src/components/dialogs/EmailDialog/screens/Update.tsx:304
-#: src/screens/Settings/AccountSettings.tsx:123
-#: src/screens/Settings/AccountSettings.tsx:133
+#: src/screens/Settings/AccountSettings.tsx:124
+#: src/screens/Settings/AccountSettings.tsx:134
 msgid "Update email"
 msgstr ""
 
@@ -16646,7 +16665,7 @@ msgid "Uploading video..."
 msgstr ""
 
 #. placeholder {0}: brand.metadata.displayName
-#: src/screens/Settings/AppPasswords.tsx:160
+#: src/screens/Settings/AppPasswords.tsx:161
 msgid "Use app passwords to sign in to other {0} clients without giving full access to your account or password."
 msgstr "Use app passwords to sign in to other {0} clients without giving full access to your account or password."
 
@@ -16766,7 +16785,7 @@ msgstr "Username must be at least 3 characters"
 msgid "Username must only contain letters (a-z), numbers, and hyphens"
 msgstr ""
 
-#: src/screens/Login/LoginForm.tsx:267
+#: src/screens/Login/LoginForm.tsx:259
 msgid "Username or handle"
 msgstr "Username or handle"
 
@@ -16853,8 +16872,8 @@ msgid "Verify this account?"
 msgstr ""
 
 #: src/components/dialogs/EmailDialog/screens/Verify.tsx:221
-#: src/screens/Settings/AccountSettings.tsx:97
-#: src/screens/Settings/AccountSettings.tsx:117
+#: src/screens/Settings/AccountSettings.tsx:98
+#: src/screens/Settings/AccountSettings.tsx:118
 msgid "Verify your email"
 msgstr ""
 
@@ -17318,11 +17337,11 @@ msgstr ""
 msgid "We couldn't find an account at {didOrHandle}."
 msgstr "We couldn't find an account at {didOrHandle}."
 
-#: src/screens/Login/LoginForm.tsx:112
+#: src/screens/Login/LoginForm.tsx:117
 msgid "We couldn't find an account for \"{identifier}\". Enter your full handle including its domain (like {examples})"
 msgstr "We couldn't find an account for \"{identifier}\". Enter your full handle including its domain (like {examples})"
 
-#: src/screens/Login/LoginForm.tsx:241
+#: src/screens/Login/LoginForm.tsx:233
 msgid "We couldn't find an account with the handle \"{identifier}\". Check the spelling, or create a new account if you don't have one yet."
 msgstr "We couldn't find an account with the handle \"{identifier}\". Check the spelling, or create a new account if you don't have one yet."
 
@@ -17334,6 +17353,10 @@ msgstr ""
 #: src/screens/Topic.tsx:347
 msgid "We couldn't find any results for that topic."
 msgstr ""
+
+#: src/state/session/bff-errors.ts:32
+msgid "We couldn't find that account. Check your handle and try again."
+msgstr "We couldn't find that account. Check your handle and try again."
 
 #: src/screens/Messages/Conversation.tsx:127
 msgid "We couldn't load this conversation"
@@ -17363,11 +17386,11 @@ msgstr ""
 msgid "We estimate {estimatedTime} until your account is ready."
 msgstr ""
 
-#: src/screens/Login/LoginForm.tsx:338
+#: src/screens/Login/LoginForm.tsx:330
 msgid "We filled in our best guess at your full handle. If it looks right, press Login to continue"
 msgstr "We filled in our best guess at your full handle. If it looks right, press Login to continue"
 
-#: src/screens/Login/LoginForm.tsx:318
+#: src/screens/Login/LoginForm.tsx:310
 msgid "We found more than one account with that name. Which one is yours?"
 msgstr "We found more than one account with that name. Which one is yours?"
 
@@ -17717,12 +17740,12 @@ msgstr "Yes"
 msgid "Yes GIFs"
 msgstr "Yes GIFs"
 
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:163
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:166
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:164
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:167
 msgid "Yes, deactivate"
 msgstr ""
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:452
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:453
 msgid "Yes, delete my account"
 msgstr ""
 
@@ -17812,7 +17835,7 @@ msgstr "You can adjust these settings to configure how AI systems may use your d
 msgid "You can adjust your interests at any time from \"Content and media\" settings."
 msgstr ""
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:321
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:322
 msgid "You can also <0>temporarily deactivate</0> your account instead. Your profile, posts, feeds, and lists will no longer be visible to other Blacksky users. You can reactivate your account at any time by logging in."
 msgstr "You can also <0>temporarily deactivate</0> your account instead. Your profile, posts, feeds, and lists will no longer be visible to other Blacksky users. You can reactivate your account at any time by logging in."
 
@@ -17897,7 +17920,7 @@ msgid "You cannot create a group chat yet."
 msgstr "You cannot create a group chat yet."
 
 #: src/lib/hooks/useCleanError.ts:56
-#: src/lib/strings/errors.ts:66
+#: src/lib/strings/errors.ts:73
 msgid "You cannot update your birthdate while using an app password. Please sign in with your main password to update your birthdate."
 msgstr ""
 
@@ -18226,7 +18249,7 @@ msgstr ""
 msgid "You're set"
 msgstr "You're set"
 
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:80
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:81
 msgid "You're signed in with an App Password. Please sign in with your main password to continue deactivating your account."
 msgstr ""
 
@@ -18267,6 +18290,10 @@ msgstr ""
 msgid "You've reached the maximum number of requests allowed. Please try again later."
 msgstr ""
 
+#: src/state/session/bff-errors.ts:45
+msgid "You've reached the maximum number of signed-in accounts on this browser. Sign out of an account to add another."
+msgstr "You've reached the maximum number of signed-in accounts on this browser. Sign out of an account to add another."
+
 #: src/screens/Search/components/AdvancedSearchDialog/index.tsx:430
 msgid "You’ve reached the maximum of {MAX_FILTERS, plural, one {# filter} other {# filters}}. Add more values to an existing filter instead of creating new ones."
 msgstr "You’ve reached the maximum of {MAX_FILTERS, plural, one {# filter} other {# filters}}. Add more values to an existing filter instead of creating new ones."
@@ -18304,7 +18331,7 @@ msgstr "Your account cannot submit reports while it is suspended."
 msgid "Your account credentials were revoked"
 msgstr "Your account credentials were revoked"
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:184
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:185
 msgid "Your account has been deleted, see ya! ✌️"
 msgstr ""
 
@@ -18325,7 +18352,7 @@ msgstr "Your account has strikes against it"
 msgid "Your account has strikes against it. Strikes come off your record over time."
 msgstr "Your account has strikes against it. Strikes come off your record over time."
 
-#: src/screens/Settings/components/DeleteAccountDialog.tsx:293
+#: src/screens/Settings/components/DeleteAccountDialog.tsx:294
 msgid "Your account has two-factor authentication enabled. A sign in code has been sent to your email address — enter it above, then press Send email again."
 msgstr "Your account has two-factor authentication enabled. A sign in code has been sent to your email address — enter it above, then press Send email again."
 
@@ -18333,7 +18360,7 @@ msgstr "Your account has two-factor authentication enabled. A sign in code has b
 msgid "Your account is at risk of permanent suspension"
 msgstr "Your account is at risk of permanent suspension"
 
-#: src/lib/strings/errors.ts:112
+#: src/lib/strings/errors.ts:119
 msgid "Your account is deactivated. If you recently moved to a new hosting provider, reactivate to complete the migration."
 msgstr "Your account is deactivated. If you recently moved to a new hosting provider, reactivate to complete the migration."
 
@@ -18462,7 +18489,7 @@ msgstr ""
 msgid "Your declared age is under 18, so adult content is turned off and cannot be enabled. If this is a mistake, you can <0>update your birthdate</0>."
 msgstr "Your declared age is under 18, so adult content is turned off and cannot be enabled. If this is a mistake, you can <0>update your birthdate</0>."
 
-#: src/lib/strings/errors.ts:94
+#: src/lib/strings/errors.ts:101
 msgid "Your device clock appears to be incorrect. Please check your system time settings and try again."
 msgstr "Your device clock appears to be incorrect. Please check your system time settings and try again."
 
@@ -18588,7 +18615,7 @@ msgid "Your profile picture surrounded by concentric circles of other users' pro
 msgstr ""
 
 #. placeholder {0}: brand.metadata.displayName
-#: src/screens/Settings/components/DeactivateAccountDialog.tsx:112
+#: src/screens/Settings/components/DeactivateAccountDialog.tsx:113
 msgid "Your profile, posts, feeds, and lists will no longer be visible to other {0} users. You can reactivate your account at any time by logging in."
 msgstr "Your profile, posts, feeds, and lists will no longer be visible to other {0} users. You can reactivate your account at any time by logging in."
 
@@ -18631,7 +18658,8 @@ msgstr ""
 msgid "Your service is receiving too many requests. Please wait a few minutes and try again."
 msgstr "Your service is receiving too many requests. Please wait a few minutes and try again."
 
-#: src/lib/strings/errors.ts:85
+#: src/lib/strings/errors.ts:92
+#: src/state/session/bff-errors.ts:49
 msgid "Your session has expired. Please sign in again."
 msgstr "Your session has expired. Please sign in again."
 
