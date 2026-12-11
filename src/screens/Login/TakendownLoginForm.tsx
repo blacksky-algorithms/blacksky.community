@@ -1,5 +1,6 @@
 import {useState} from 'react'
 import {Keyboard, View} from 'react-native'
+import {PasswordSession} from '@atproto/lex-password-session'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
@@ -19,6 +20,7 @@ import {Text} from '#/components/Typography'
 import {FormContainer} from './FormContainer'
 
 export type TakendownLoginErrorKind =
+  | 'takendown'
   | 'needs2fa'
   | 'invalid2fa'
   | 'wrongPassword'
@@ -30,6 +32,7 @@ export function classifyTakendownLoginError(
   e: unknown,
 ): TakendownLoginErrorKind {
   if (isNetworkError(e)) return 'network'
+  if (getErrorName(e) === 'AccountTakedown') return 'takendown'
   if (getErrorName(e) === 'AuthFactorTokenRequired') return 'needs2fa'
   if (e instanceof Error && e.message.includes('Token is invalid')) {
     return 'invalid2fa'
@@ -44,13 +47,41 @@ export function classifyTakendownLoginError(
   return 'unknown'
 }
 
+/**
+ * Signs in without `allowTakendown`, so the server answers `AccountTakedown`
+ * for a taken-down account. A session it does create is revoked straight away
+ * and never stored.
+ */
+export async function isAccountActive(params: {
+  service: string
+  identifier: string
+  password: string
+  authFactorToken?: string
+}): Promise<boolean> {
+  let session: PasswordSession
+  try {
+    session = await PasswordSession.login(params)
+  } catch (e) {
+    if (getErrorName(e) === 'AccountTakedown') return false
+    throw e
+  }
+  try {
+    await session.logout()
+  } catch {
+    // best-effort cleanup; the throwaway session expires anyway
+  }
+  return true
+}
+
 export function TakendownLoginForm({
   identifier,
   service,
+  confirmed: initialConfirmed,
   onPressBack,
 }: {
   identifier: string
   service: string
+  confirmed: boolean
   onPressBack: () => void
 }) {
   const {_} = useLingui()
@@ -59,6 +90,8 @@ export function TakendownLoginForm({
   const [password, setPassword] = useState('')
   const [authFactorToken, setAuthFactorToken] = useState('')
   const [needs2fa, setNeeds2fa] = useState(false)
+  const [codeResent, setCodeResent] = useState(false)
+  const [confirmed, setConfirmed] = useState(initialConfirmed)
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState('')
 
@@ -72,13 +105,29 @@ export function TakendownLoginForm({
     Keyboard.dismiss()
     setError('')
     setIsProcessing(true)
+    const code = needs2fa ? authFactorToken.trim() : undefined
+    let codeUsed = false
     try {
+      if (!confirmed) {
+        const active = await isAccountActive({
+          service,
+          identifier,
+          password,
+          authFactorToken: code,
+        })
+        if (active) {
+          setError(_(msg`This account is active. Go back and sign in.`))
+          return
+        }
+        setConfirmed(true)
+        codeUsed = !!code
+      }
       await login(
         {
           service,
           identifier,
           password,
-          authFactorToken: needs2fa ? authFactorToken.trim() : undefined,
+          authFactorToken: codeUsed ? undefined : code,
         },
         'LoginForm',
       )
@@ -86,6 +135,8 @@ export function TakendownLoginForm({
       const kind = classifyTakendownLoginError(e)
       switch (kind) {
         case 'needs2fa':
+          setCodeResent(codeUsed)
+          if (codeUsed) setAuthFactorToken('')
           setNeeds2fa(true)
           return
         case 'invalid2fa':
@@ -123,10 +174,17 @@ export function TakendownLoginForm({
       testID="takendownLoginForm"
       titleText={<Trans>Account taken down</Trans>}>
       <Text style={[a.text_md, a.leading_snug]}>
-        <Trans>
-          @{identifier} has been taken down. To appeal, sign in with your
-          password.
-        </Trans>
+        {confirmed ? (
+          <Trans>
+            @{identifier} has been taken down. To appeal, sign in with your
+            password.
+          </Trans>
+        ) : (
+          <Trans>
+            If @{identifier} has been taken down, sign in with your password to
+            appeal.
+          </Trans>
+        )}
       </Text>
       <View>
         <TextField.LabelText>
@@ -170,9 +228,15 @@ export function TakendownLoginForm({
             />
           </TextField.Root>
           <Text style={[a.text_sm, a.pt_xs, t.atoms.text_contrast_medium]}>
-            <Trans>
-              Check your email for a sign-in code and enter it here.
-            </Trans>
+            {codeResent ? (
+              <Trans>
+                Check your email for a new sign-in code and enter it here.
+              </Trans>
+            ) : (
+              <Trans>
+                Check your email for a sign-in code and enter it here.
+              </Trans>
+            )}
           </Text>
         </View>
       )}
