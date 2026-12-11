@@ -56,6 +56,12 @@ export async function resolveBareNameToHandles(
   return matches
 }
 
+export class AccountTakendownError extends Error {
+  constructor(readonly service: string) {
+    super('Account has been taken down')
+  }
+}
+
 export async function resolveDeactivatedHandle(
   identifier: string,
 ): Promise<string> {
@@ -94,7 +100,7 @@ export async function resolveDeactivatedHandle(
     return did
   }
   if (status === 'takendown') {
-    throw new Error('Account has been taken down')
+    throw new AccountTakendownError(BSKY_SERVICE)
   }
   if (status === 'suspended') {
     throw new Error('Account has been suspended')

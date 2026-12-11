@@ -14,6 +14,7 @@ import {logger} from '#/logger'
 import {useSessionApi} from '#/state/session'
 import {isBffOAuthEnabled, signInWithOAuth} from '#/state/session/oauth-agent'
 import {
+  AccountTakendownError,
   isHandleResolutionError,
   resolveBareNameToHandles,
 } from '#/state/session/resolveForLogin'
@@ -28,6 +29,7 @@ import {useAnalytics} from '#/analytics'
 import {IS_E2E} from '#/env'
 import {type com} from '#/lexicons'
 import {FormContainer} from './FormContainer'
+import {TakendownLoginForm} from './TakendownLoginForm'
 
 export const LoginForm = ({
   error,
@@ -60,6 +62,10 @@ export const LoginForm = ({
   )
   const [handleOptions, setHandleOptions] = useState<string[] | null>(null)
   const [showGuessConfirm, setShowGuessConfirm] = useState(false)
+  const [takendown, setTakendown] = useState<{
+    identifier: string
+    service: string
+  } | null>(null)
   const t = useTheme()
   const {_} = useLingui()
   const {login, loginWithOAuth} = useSessionApi()
@@ -223,6 +229,9 @@ export const LoginForm = ({
             msg`Unable to contact your service. Please check your Internet connection.`,
           ),
         )
+      } else if (e instanceof AccountTakendownError) {
+        ax.metric('signin:failure', {reason: 'unknown'})
+        setTakendown({identifier, service: e.service})
       } else if (isHandleResolutionError(e)) {
         logger.warn('Failed to resolve handle during sign-in', {
           error: errMsg,
@@ -243,6 +252,16 @@ export const LoginForm = ({
       setAwaitingRedirect(false)
       abortRef.current = null
     }
+  }
+
+  if (takendown) {
+    return (
+      <TakendownLoginForm
+        identifier={takendown.identifier}
+        service={takendown.service}
+        onPressBack={() => setTakendown(null)}
+      />
+    )
   }
 
   return (
