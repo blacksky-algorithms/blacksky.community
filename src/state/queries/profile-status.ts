@@ -62,6 +62,7 @@ export function classifyProfileError(error: unknown): ProfileErrorKind {
 
 export type ProfileStatusSource = {
   src: string
+  val: string
   handle: string
   email: string
   appealUrl?: string
@@ -115,7 +116,7 @@ export function useProfileStatusSource(
         // resolved on our AppView.
       }
 
-      return {src, handle, email, appealUrl}
+      return {src, val: label.val, handle, email, appealUrl}
     },
   })
 }

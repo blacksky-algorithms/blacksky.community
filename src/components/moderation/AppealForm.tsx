@@ -10,7 +10,6 @@ import {useLabelSubject} from '#/lib/moderation'
 import {useLabelInfo} from '#/lib/moderation/useLabelInfo'
 import {makeProfileLink} from '#/lib/routes/links'
 import {sanitizeHandle} from '#/lib/strings/handles'
-import {matchXrpcError} from '#/lib/xrpc-error'
 import {logger} from '#/logger'
 import {useAppviewClient} from '#/state/session'
 import {
@@ -23,6 +22,10 @@ import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import {InlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
+import {
+  appealErrorMessage,
+  classifyAppealError,
+} from '#/components/moderation/appealErrors'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {IS_ANDROID} from '#/env'
@@ -37,7 +40,7 @@ export function AppealForm({
   control: Dialog.DialogOuterProps['control']
   onPressBack: () => void
 }) {
-  const {_} = useLingui()
+  const {_, i18n} = useLingui()
   const {labeler, strings} = useLabelInfo(label)
   const {gtMobile} = useBreakpoints()
   const [details, setDetails] = useState('')
@@ -58,6 +61,11 @@ export function AppealForm({
       ? labeler.creator
       : {did: label.src, handle: ''}
   const [error, setError] = useState<string | null>(null)
+
+  const onSubmitted = () => {
+    control.close()
+    Toast.show(_(msg({message: 'Appeal submitted', context: 'toast'})))
+  }
 
   const {mutate, isPending} = useMutation({
     mutationFn: async () => {
@@ -89,24 +97,21 @@ export function AppealForm({
       )
     },
     onError: err => {
-      if (
-        matchXrpcError(err, tools.ozone.inbox.appealActionedSubject) ===
-        'AlreadyAppealed'
-      ) {
-        setError(
-          _(
-            msg`You've already appealed this label and it's being reviewed by our moderation team.`,
-          ),
-        )
-      } else {
-        setError(_(msg`Failed to submit appeal, please try again.`))
+      const kind = classifyAppealError(err)
+      if (kind === 'recorded') {
+        onSubmitted()
+        return
       }
+      setError(
+        kind === 'pending'
+          ? _(
+              msg`You've already appealed this label and it's being reviewed by our moderation team.`,
+            )
+          : appealErrorMessage(i18n, kind),
+      )
       logger.error('Failed to submit label appeal', {message: err})
     },
-    onSuccess: () => {
-      control.close()
-      Toast.show(_(msg({message: 'Appeal submitted', context: 'toast'})))
-    },
+    onSuccess: onSubmitted,
   })
 
   const onSubmit = () => mutate()

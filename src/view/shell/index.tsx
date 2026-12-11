@@ -26,7 +26,7 @@ import {
 import {useCloseAnyActiveElement} from '#/state/util'
 import {ErrorBoundary} from '#/view/com/util/ErrorBoundary'
 import {Deactivated} from '#/screens/Deactivated'
-import {Takendown} from '#/screens/Takendown'
+import {Takendown, useTakendownScreen} from '#/screens/Takendown'
 import {atoms as a, select, useBreakpoints, useTheme} from '#/alf'
 import {setSystemUITheme} from '#/alf/util/systemUI'
 import {EmailDialog} from '#/components/dialogs/EmailDialog'
@@ -214,6 +214,7 @@ function DrawerLayout({children}: {children: React.ReactNode}) {
 export function Shell() {
   const t = useTheme()
   const {currentAccount} = useSession()
+  const takendown = useTakendownScreen()
   const fullyExpandedCount = useDialogFullyExpandedCountContext()
   const {gtMobile} = useBreakpoints()
 
@@ -241,8 +242,8 @@ export function Shell() {
         hidden={false}
         style={t.name !== 'light' ? 'light' : 'dark'}
       />
-      {currentAccount?.status === 'takendown' ? (
-        <Takendown />
+      {takendown ? (
+        <Takendown {...takendown} />
       ) : currentAccount?.status === 'deactivated' ? (
         <Deactivated />
       ) : (
