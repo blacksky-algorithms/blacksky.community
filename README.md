@@ -30,10 +30,7 @@ Blacksky ships everything you expect from the upstream Bluesky client **plus** c
 | **On-boarding** | • New users sign up on the **Blacksky PDS** and receive `*.blacksky.app` handles |
 | **Events** | • Create, discover, share, manage, and RSVP to community events directly in the app |
 | **Discussions** | • Built-in community discussions powered by Blacksky People’s Assembly, embedded directly in feeds and the composer |
-
-### WIP / Planned
-
-- Private, community-only posts, [similar to Hometown](https://github.com/hometown-fork/hometown/wiki/Local-only-posting)
+| **Blacksky-only posts** | • Posts only visible to Blacksky community members
 
 ---
 
