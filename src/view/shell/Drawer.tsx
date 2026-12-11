@@ -12,7 +12,7 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {type NavigationState} from '@react-navigation/native'
 import {StackActions, useNavigation} from '@react-navigation/native'
 
-import {useBrand} from '#/lib/community/BrandContext'
+import {DONATIONS_ENABLED, useBrand} from '#/lib/community/BrandContext'
 import {
   FEEDBACK_FORM_URL,
   HELP_DESK_URL,
@@ -81,7 +81,7 @@ import {OTAChannelNotice} from '#/components/OTAChannelNotice'
 import {ProfileBadges} from '#/components/ProfileBadges'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
-import {IS_ANDROID, IS_NATIVE, IS_WEB} from '#/env'
+import {IS_NATIVE, IS_WEB} from '#/env'
 import {InviteFriendsDialog} from '#/features/inviteFriends'
 import {useActorStatus} from '#/features/liveNow'
 
@@ -460,7 +460,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
               onPress={onPressProfile}
             />
             <SettingsMenuItem onPress={onPressSettings} />
-            {!IS_ANDROID && <SupportMenuItem onPress={onPressSupport} />}
+            {DONATIONS_ENABLED && <SupportMenuItem onPress={onPressSupport} />}
           </>
         ) : (
           <>
@@ -482,7 +482,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
         onPressDiscuss={onPressDiscuss}
         onPressContribute={onPressContribute}
         showDiscuss={!!brand.web.links.community}
-        showContribute={!IS_ANDROID && !!brand.web.links.contribute}
+        showContribute={DONATIONS_ENABLED && !!brand.web.links.contribute}
       />
       <InviteFriendsDialog control={inviteFriendsControl} />
     </View>

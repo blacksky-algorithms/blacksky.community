@@ -20,6 +20,7 @@ import {
 import {setPendingAppEntry, takePendingAppEntry} from '#/lib/appEntry'
 import {useOnAppStateChange} from '#/lib/appState'
 import {timeout} from '#/lib/async/timeout'
+import {DONATIONS_ENABLED} from '#/lib/community/BrandContext'
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
 import {useColorSchemeStyle} from '#/lib/hooks/useColorSchemeStyle'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
@@ -169,7 +170,7 @@ import {
 } from '#/components/dialogs/EmailDialog'
 import {type Metrics, useAnalytics} from '#/analytics'
 import {setNavigationMetadata} from '#/analytics/metadata'
-import {IS_ANDROID, IS_LIQUID_GLASS, IS_NATIVE, IS_WEB} from '#/env'
+import {IS_LIQUID_GLASS, IS_NATIVE, IS_WEB} from '#/env'
 import {HomeScreen} from '#/features/followingV2/home'
 import {InviteScannerScreen} from '#/features/inviteFriends'
 import {router} from '#/routes'
@@ -403,7 +404,9 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       />
       <Stack.Screen
         name="Support"
-        getComponent={() => (IS_ANDROID ? NotFoundScreen : SupportScreen)}
+        getComponent={() =>
+          DONATIONS_ENABLED ? SupportScreen : NotFoundScreen
+        }
         options={{title: title(msg`Support`)}}
       />
       <Stack.Screen
