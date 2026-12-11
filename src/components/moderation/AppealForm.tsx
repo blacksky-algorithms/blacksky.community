@@ -13,6 +13,7 @@ import {sanitizeHandle} from '#/lib/strings/handles'
 import {matchXrpcError} from '#/lib/xrpc-error'
 import {logger} from '#/logger'
 import {useAppviewClient} from '#/state/session'
+import {getLabelAppealService} from '#/state/session/additional-moderation-authorities'
 import {atoms as a, useBreakpoints} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
@@ -71,8 +72,7 @@ export function AppealForm({
               },
           reason: details,
         },
-        // the appeal goes to the labeler that applied the label
-        {service: `${label.src}#atproto_labeler`},
+        {service: getLabelAppealService(label)},
       )
     },
     onError: err => {

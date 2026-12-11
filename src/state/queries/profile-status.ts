@@ -4,10 +4,13 @@ import {useQuery} from '@tanstack/react-query'
 import {isXrpcError} from '#/lib/xrpc-error'
 import {STALE} from '#/state/queries'
 import {useAppviewClient} from '#/state/session'
-import {BLACKSKY_LABELER} from '#/state/session/additional-moderation-authorities'
+import {
+  BLACKSKY_LABELER,
+  BLUESKY_MOD_LABELER,
+} from '#/state/session/additional-moderation-authorities'
 import {app, com} from '#/lexicons'
 
-export const BLUESKY_MOD_DID = 'did:plc:ar7c4by46qjdydhdevvrndac'
+export const BLUESKY_MOD_DID = BLUESKY_MOD_LABELER
 export const BLUESKY_MOD_EMAIL = 'moderation@blueskyweb.xyz'
 
 export const BLACKSKY_MOD_DID = BLACKSKY_LABELER

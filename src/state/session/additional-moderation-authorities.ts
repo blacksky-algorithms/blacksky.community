@@ -1,4 +1,5 @@
 import {Client, type Service} from '@atproto/lex'
+import {type DidString} from '@atproto/syntax'
 
 import {logger} from '#/logger'
 import {MOD_PROXY_DID} from '#/env'
@@ -27,6 +28,27 @@ export const BLACKSKY_LABELER = 'did:plc:d2mkddsbmnrgr3domzg5qexf'
  * defaults to Bluesky's, which stays right for chat and live access appeals.
  */
 export const BLACKSKY_MOD_SERVICE: Service = `${MOD_PROXY_DID || BLACKSKY_LABELER}#atproto_labeler`
+
+/**
+ * Bluesky's moderation labeler (mod.bsky.app). This app mirrors its account
+ * takedown and suspension labels, so only this app's moderators can lift them.
+ */
+export const BLUESKY_MOD_LABELER = 'did:plc:ar7c4by46qjdydhdevvrndac'
+
+const MIRRORED_ACCOUNT_ACTION_LABELS = new Set(['!takedown', '!suspend'])
+
+export function getLabelAppealService(label: {
+  src: DidString
+  val: string
+}): Service {
+  if (
+    label.src === BLUESKY_MOD_LABELER &&
+    MIRRORED_ACCOUNT_ACTION_LABELS.has(label.val)
+  ) {
+    return BLACKSKY_MOD_SERVICE
+  }
+  return `${label.src}#atproto_labeler`
+}
 
 const MODERATION_AUTHORITIES: {
   [countryCode: string]: string[]
