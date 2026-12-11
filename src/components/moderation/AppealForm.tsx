@@ -13,7 +13,10 @@ import {sanitizeHandle} from '#/lib/strings/handles'
 import {matchXrpcError} from '#/lib/xrpc-error'
 import {logger} from '#/logger'
 import {useAppviewClient} from '#/state/session'
-import {getLabelAppealService} from '#/state/session/additional-moderation-authorities'
+import {
+  BLACKSKY_MOD_SERVICE_DID,
+  getLabelAppealService,
+} from '#/state/session/additional-moderation-authorities'
 import {atoms as a, useBreakpoints} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
@@ -44,6 +47,16 @@ export function AppealForm({
   const sourceName = labeler
     ? sanitizeHandle(labeler.creator.handle, '@')
     : label.src
+  const appealService = getLabelAppealService(label)
+  const isRedirected = appealService !== `${label.src}#atproto_labeler`
+  const destinationName = isRedirected
+    ? _(msg`Blacksky Moderation Service`)
+    : sourceName
+  const destinationProfile = isRedirected
+    ? {did: BLACKSKY_MOD_SERVICE_DID, handle: ''}
+    : labeler
+      ? labeler.creator
+      : {did: label.src, handle: ''}
   const [error, setError] = useState<string | null>(null)
 
   const {mutate, isPending} = useMutation({
@@ -72,7 +85,7 @@ export function AppealForm({
               },
           reason: details,
         },
-        {service: getLabelAppealService(label)},
+        {service: appealService},
       )
     },
     onError: err => {
@@ -108,13 +121,11 @@ export function AppealForm({
           <Trans>
             This appeal will be sent to{' '}
             <InlineLinkText
-              label={sourceName}
-              to={makeProfileLink(
-                labeler ? labeler.creator : {did: label.src, handle: ''},
-              )}
+              label={destinationName}
+              to={makeProfileLink(destinationProfile)}
               onPress={() => control.close()}
               style={[a.text_md, a.leading_snug]}>
-              {sourceName}
+              {destinationName}
             </InlineLinkText>
             .
           </Trans>
