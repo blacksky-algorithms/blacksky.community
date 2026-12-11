@@ -11,7 +11,7 @@ import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation, useNavigationState} from '@react-navigation/native'
 
-import {DONATIONS_ENABLED, useBrand} from '#/lib/community/BrandContext'
+import {CONTRIBUTIONS_ENABLED, useBrand} from '#/lib/community/BrandContext'
 import {UNREAD_NOTIFICATION_CAP} from '#/lib/constants'
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
@@ -847,7 +847,7 @@ export function DesktopLeftNav({
             count={numUnreadModerationInbox}
             icons={{inactive: SettingsIcon, active: SettingsFilledIcon}}
           />
-          {DONATIONS_ENABLED && (
+          {CONTRIBUTIONS_ENABLED && (
             <NavItem
               label={l`Support`}
               href="/support"

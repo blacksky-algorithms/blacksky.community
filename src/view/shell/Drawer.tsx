@@ -12,7 +12,7 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {type NavigationState} from '@react-navigation/native'
 import {StackActions, useNavigation} from '@react-navigation/native'
 
-import {DONATIONS_ENABLED, useBrand} from '#/lib/community/BrandContext'
+import {CONTRIBUTIONS_ENABLED, useBrand} from '#/lib/community/BrandContext'
 import {
   FEEDBACK_FORM_URL,
   HELP_DESK_URL,
@@ -460,7 +460,9 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
               onPress={onPressProfile}
             />
             <SettingsMenuItem onPress={onPressSettings} />
-            {DONATIONS_ENABLED && <SupportMenuItem onPress={onPressSupport} />}
+            {CONTRIBUTIONS_ENABLED && (
+              <SupportMenuItem onPress={onPressSupport} />
+            )}
           </>
         ) : (
           <>
@@ -482,7 +484,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
         onPressDiscuss={onPressDiscuss}
         onPressContribute={onPressContribute}
         showDiscuss={!!brand.web.links.community}
-        showContribute={DONATIONS_ENABLED && !!brand.web.links.contribute}
+        showContribute={CONTRIBUTIONS_ENABLED && !!brand.web.links.contribute}
       />
       <InviteFriendsDialog control={inviteFriendsControl} />
     </View>

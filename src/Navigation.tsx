@@ -20,7 +20,7 @@ import {
 import {setPendingAppEntry, takePendingAppEntry} from '#/lib/appEntry'
 import {useOnAppStateChange} from '#/lib/appState'
 import {timeout} from '#/lib/async/timeout'
-import {DONATIONS_ENABLED} from '#/lib/community/BrandContext'
+import {CONTRIBUTIONS_ENABLED} from '#/lib/community/BrandContext'
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
 import {useColorSchemeStyle} from '#/lib/hooks/useColorSchemeStyle'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
@@ -405,7 +405,7 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
       <Stack.Screen
         name="Support"
         getComponent={() =>
-          DONATIONS_ENABLED ? SupportScreen : NotFoundScreen
+          CONTRIBUTIONS_ENABLED ? SupportScreen : NotFoundScreen
         }
         options={{title: title(msg`Support`)}}
       />
