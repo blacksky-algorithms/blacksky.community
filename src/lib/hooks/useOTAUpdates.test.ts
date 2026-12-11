@@ -66,19 +66,30 @@ jest.mock('#/alf', () => ({
 function mockCurrentlyRunning({
   buildChannel = 'testflight',
   channel,
+  branch,
   updateId = 'current-update',
 }: {
   buildChannel?: string
   channel?: string
+  branch?: string
   updateId?: string
 } = {}) {
+  const hasMetadata = channel !== undefined || branch !== undefined
   const currentlyRunning = {
     channel: buildChannel,
     emergencyLaunchReason: null,
-    isEmbeddedLaunch: !channel,
+    isEmbeddedLaunch: !hasMetadata,
     isEmergencyLaunch: false,
     updateId,
-    manifest: channel ? {id: updateId, metadata: {channel}} : undefined,
+    manifest: hasMetadata
+      ? {
+          id: updateId,
+          metadata: {
+            ...(channel !== undefined ? {channel} : {}),
+            ...(branch !== undefined ? {branch} : {}),
+          },
+        }
+      : undefined,
   }
   jest.mocked(useUpdates).mockReturnValue({
     currentlyRunning,
@@ -108,6 +119,46 @@ describe('useApplyPullRequestOTAUpdate', () => {
     expect(result.current.currentChannel).toBe('pull-request-123')
     expect(result.current.isCurrentlyRunningPullRequestDeployment).toBe(true)
     expect(result.current.isCurrentlyRunningNonStandardChannel).toBe(true)
+  })
+
+  it('falls back to manifest metadata branch when channel is absent', () => {
+    mockCurrentlyRunning({
+      buildChannel: 'testflight',
+      branch: 'pull-request-276',
+    })
+
+    const {result} = renderHook(() => useApplyPullRequestOTAUpdate())
+
+    expect(result.current.currentChannel).toBe('pull-request-276')
+    expect(result.current.isCurrentlyRunningPullRequestDeployment).toBe(true)
+    expect(result.current.isCurrentlyRunningNonStandardChannel).toBe(true)
+  })
+
+  it('prefers manifest metadata channel over branch when both are present', () => {
+    mockCurrentlyRunning({
+      buildChannel: 'testflight',
+      channel: 'pull-request-123',
+      branch: 'pull-request-276',
+    })
+
+    const {result} = renderHook(() => useApplyPullRequestOTAUpdate())
+
+    expect(result.current.currentChannel).toBe('pull-request-123')
+    expect(result.current.isCurrentlyRunningPullRequestDeployment).toBe(true)
+    expect(result.current.isCurrentlyRunningNonStandardChannel).toBe(true)
+  })
+
+  it('treats a standard manifest metadata branch as a standard channel', () => {
+    mockCurrentlyRunning({
+      buildChannel: 'testflight',
+      branch: 'testflight',
+    })
+
+    const {result} = renderHook(() => useApplyPullRequestOTAUpdate())
+
+    expect(result.current.currentChannel).toBe('testflight')
+    expect(result.current.isCurrentlyRunningPullRequestDeployment).toBe(false)
+    expect(result.current.isCurrentlyRunningNonStandardChannel).toBe(false)
   })
 
   it('treats a standard downloaded update as a standard channel', () => {

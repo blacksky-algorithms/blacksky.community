@@ -5,6 +5,7 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {cleanError} from '#/lib/strings/errors'
 import {logger} from '#/logger'
 import {type SessionAccount, useSession, useSessionApi} from '#/state/session'
+import {isOAuthAccount} from '#/state/session/auth-kind'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {atoms as a, web} from '#/alf'
 import {AccountList} from '#/components/AccountList'
@@ -35,7 +36,7 @@ export const ChooseAccountForm = ({
         // The session API isn't resilient to race conditions so let's just ignore this.
         return
       }
-      if (!account.isOauthSession && !account.accessJwt) {
+      if (!isOAuthAccount(account) && !account.accessJwt) {
         // Move to login form.
         onSelectAccount(account)
         return

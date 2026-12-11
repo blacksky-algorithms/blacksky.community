@@ -2,6 +2,7 @@ import {LexError, XrpcResponseError} from '@atproto/lex'
 import {beforeAll, describe, expect, it} from '@jest/globals'
 import {i18n} from '@lingui/core'
 
+import {BffHttpError, formatBffErrorCode} from '#/state/session/bff-errors'
 import {cleanError} from '../errors'
 
 /*
@@ -121,5 +122,156 @@ describe('cleanError', () => {
     expect(cleanError('Something broke')).toBe('Something broke')
     expect(cleanError('')).toBe('')
     expect(cleanError(undefined)).toBe('')
+  })
+
+  describe('BFF OAuth error mappings', () => {
+    const codeCases: Array<{code: string; status: number; expected: string}> = [
+      {
+        code: 'identity_resolution_failed',
+        status: 400,
+        expected:
+          "We couldn't find that account. Check your handle and try again.",
+      },
+      {
+        code: 'upstream_oauth_error',
+        status: 502,
+        expected:
+          'Unable to connect to your hosting provider right now. Please try again in a moment.',
+      },
+      {
+        code: 'token_exchange_failed',
+        status: 502,
+        expected:
+          'Unable to connect to your hosting provider right now. Please try again in a moment.',
+      },
+      {
+        code: 'upstream_unavailable',
+        status: 503,
+        expected:
+          'Unable to connect to your hosting provider right now. Please try again in a moment.',
+      },
+      {
+        code: 'database_unavailable',
+        status: 503,
+        expected:
+          'Unable to connect to your hosting provider right now. Please try again in a moment.',
+      },
+      {
+        code: 'access_denied',
+        status: 400,
+        expected: 'Sign-in was canceled.',
+      },
+      {
+        code: 'invalid_state',
+        status: 400,
+        expected: 'Sign-in timed out. Please try signing in again.',
+      },
+      {
+        code: 'login_csrf_rejected',
+        status: 403,
+        expected:
+          "Sign-in couldn't be completed. Make sure cookies are enabled and try again.",
+      },
+      {
+        code: 'account_limit_exceeded',
+        status: 409,
+        expected:
+          "You've reached the maximum number of signed-in accounts on this browser. Sign out of an account to add another.",
+      },
+      {
+        code: 'session_revoked',
+        status: 401,
+        expected: 'Your session has expired. Please sign in again.',
+      },
+      {
+        code: 'session_expired',
+        status: 401,
+        expected: 'Your session has expired. Please sign in again.',
+      },
+      {
+        code: 'invalid_session',
+        status: 401,
+        expected: 'Your session has expired. Please sign in again.',
+      },
+      {
+        code: 'issuer_verification_failed',
+        status: 400,
+        expected: 'Sign-in failed. Please try again.',
+      },
+      {
+        code: 'invalid_oauth_response',
+        status: 400,
+        expected: 'Sign-in failed. Please try again.',
+      },
+      {
+        code: 'missing_refresh_token',
+        status: 400,
+        expected: 'Sign-in failed. Please try again.',
+      },
+      {
+        code: 'oauth_error',
+        status: 400,
+        expected: 'Sign-in failed. Please try again.',
+      },
+      {
+        code: 'internal_error',
+        status: 500,
+        expected: 'Sign-in failed. Please try again.',
+      },
+    ]
+
+    it.each(codeCases)(
+      'maps structured BffHttpError($code) to user-friendly copy',
+      ({code, status, expected}) => {
+        const err = new BffHttpError(status, 'Internal server detail', {
+          error: code,
+        })
+        expect(cleanError(err)).toBe(expected)
+      },
+    )
+
+    it.each(codeCases)(
+      'maps exact BFF error code "$code" via formatBffErrorCode',
+      ({code, expected}) => {
+        expect(formatBffErrorCode(code)).toBe(expected)
+      },
+    )
+
+    it('returns undefined from formatBffErrorCode for unknown or substring-only values', () => {
+      expect(formatBffErrorCode(undefined)).toBeUndefined()
+      expect(formatBffErrorCode('callback_failed')).toBeUndefined()
+      expect(formatBffErrorCode('prefix_internal_error_suffix')).toBeUndefined()
+    })
+
+    it('maps "authorization server discovery or PAR failed" on BffHttpError only', () => {
+      const expected =
+        'Unable to connect to your hosting provider right now. Please try again in a moment.'
+      const err = new BffHttpError(
+        502,
+        'authorization server discovery or PAR failed',
+      )
+      expect(cleanError(err)).toBe(expected)
+      expect(cleanError('authorization server discovery or PAR failed')).toBe(
+        'authorization server discovery or PAR failed',
+      )
+    })
+
+    it('does not rewrite unrelated app/XRPC/network errors whose text contains BFF code substrings', () => {
+      expect(cleanError(new Error('unexpected internal_error in feed'))).toBe(
+        'unexpected internal_error in feed',
+      )
+      expect(cleanError(new Error('invalid_state during upload'))).toBe(
+        'invalid_state during upload',
+      )
+      expect(cleanError(new Error('access_denied for resource'))).toBe(
+        'access_denied for resource',
+      )
+      expect(
+        cleanError(xrpcResponseError('InternalError', 'internal_error', 500)),
+      ).toBe('internal_error')
+      expect(cleanError(new Error('Failed to fetch (internal_error)'))).toBe(
+        'Unable to connect. Please check your internet connection and try again.',
+      )
+    })
   })
 })

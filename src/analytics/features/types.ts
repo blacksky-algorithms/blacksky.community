@@ -26,6 +26,7 @@ export enum Features {
   NotificationsV2Enable = 'notifications_v2:enable',
   ImageUploadsNativeCompressionEnable = 'image_uploads:native_compression:enable',
   ImageUploadsWebCompressionEnable = 'image_uploads:web_compression:enable',
+  ConfidentialOauthBffEnable = 'confidential_oauth_bff:enable',
 
   // values
   AppviewFallbackMode = 'appview_fallback:mode',

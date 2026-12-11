@@ -16,6 +16,7 @@ import {
   useSession,
   useSessionApi,
 } from '#/state/session'
+import {isOAuthAccount} from '#/state/session/auth-kind'
 import {atoms as a, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {type DialogOuterProps} from '#/components/Dialog'
@@ -99,7 +100,7 @@ function DeleteAccountDialogInner({
   // requires a full password session), so on gatekeeper-fronted PDSes we
   // route the request through the gatekeeper, which verifies the password
   // and mints a session server-side. Same pattern as DeactivateAccountDialog.
-  const isOauth = currentAccount?.isOauthSession === true
+  const isOauth = isOAuthAccount(currentAccount)
   const isBlackskyPds = useIsBlackskyPds()
   const useGatekeeper = isOauth && isBlackskyPds
 

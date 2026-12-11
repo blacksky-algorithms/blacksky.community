@@ -10,6 +10,7 @@ import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {useNotificationDeclarationQuery} from '#/state/queries/activity-subscriptions'
 import {useAppPasswordsQuery} from '#/state/queries/app-passwords'
 import {useSession} from '#/state/session'
+import {isOAuthAccount} from '#/state/session/auth-kind'
 import * as SettingsList from '#/screens/Settings/components/SettingsList'
 import {atoms as a, useTheme} from '#/alf'
 import * as Admonition from '#/components/Admonition'
@@ -35,7 +36,7 @@ export function PrivacyAndSecuritySettingsScreen({}: Props) {
   const brand = useBrand()
   const t = useTheme()
   const {currentAccount} = useSession()
-  const isOauth = currentAccount?.isOauthSession === true
+  const isOauth = isOAuthAccount(currentAccount)
   const isBskyPds = useIsBlackskyPds()
   const {data: appPasswords} = useAppPasswordsQuery()
   const {

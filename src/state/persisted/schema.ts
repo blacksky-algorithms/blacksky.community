@@ -40,7 +40,9 @@ const accountSchema = z.object({
   status: z.string().optional(),
   pdsUrl: z.string().optional(),
   isSelfHosted: z.boolean().optional(),
+  /** @deprecated Legacy boolean for public OAuth accounts persisted before `authKind`. */
   isOauthSession: z.boolean().optional(),
+  authKind: z.enum(['oauth', 'bff']).optional(),
   /**
    * Slug of the community this account was created in (chosen at signup).
    * Used on native to deterministically resolve the account's brand — and to

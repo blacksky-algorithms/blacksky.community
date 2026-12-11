@@ -79,10 +79,14 @@ function getRunningChannel(
    * entirely from embedded manifests, so narrow it ourselves.
    */
   const manifest = currentlyRunning?.manifest as
-    {metadata?: {channel?: unknown}} | undefined
+    {metadata?: {channel?: unknown; branch?: unknown}} | undefined
   const channel = manifest?.metadata?.channel
   if (typeof channel === 'string' && channel) {
     return channel
+  }
+  const branch = manifest?.metadata?.branch
+  if (typeof branch === 'string' && branch) {
+    return branch
   }
   // The build constant is an empty string rather than null when unconfigured.
   return currentlyRunning?.channel || undefined

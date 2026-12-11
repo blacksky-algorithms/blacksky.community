@@ -503,6 +503,7 @@ export function disposeBundle(bundle: SessionBundle | PublicSessionBundle) {
   }
   if (session instanceof OAuthCore) {
     session.destroyed = true
+    bundleKillSwitches.get(bundle)?.()
     return
   }
   bundleKillSwitches.get(bundle)?.()
