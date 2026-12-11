@@ -152,6 +152,7 @@ jobs:
           echo "EXPO_PUBLIC_METRICS_API_HOST=${{ secrets.EXPO_PUBLIC_METRICS_API_HOST }}" >> .env
           echo "EXPO_PUBLIC_GROWTHBOOK_API_HOST=${{ secrets.EXPO_PUBLIC_GROWTHBOOK_API_HOST }}" >> .env
           echo "EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY=${{ (inputs.profile || 'testflight') == 'testflight' && secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY_STAGING || secrets.EXPO_PUBLIC_GROWTHBOOK_CLIENT_KEY }}" >> .env
+          echo "EXPO_PUBLIC_BFF_OAUTH_ENABLED=${{ secrets.EXPO_PUBLIC_BFF_OAUTH_ENABLED }}" >> .env
           if [ "$PROFILE" = "testflight" ]; then
             echo "EXPO_PUBLIC_BFF_ORIGIN=https://staging-backend.blacksky.community" >> .env
           fi
