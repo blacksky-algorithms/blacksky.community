@@ -4,7 +4,6 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
-import {BSKY_SERVICE} from '#/lib/constants'
 import {cleanError, isNetworkError} from '#/lib/strings/errors'
 import {
   buildHandleCandidates,
@@ -66,9 +65,7 @@ export const LoginForm = ({
   const [takendown, setTakendown] = useState<{
     identifier: string
     service: string
-    confirmed: boolean
   } | null>(null)
-  const [appealIdentifier, setAppealIdentifier] = useState<string | null>(null)
   const t = useTheme()
   const {_} = useLingui()
   const {login, loginWithOAuth} = useSessionApi()
@@ -83,7 +80,6 @@ export const LoginForm = ({
       setError('')
       setHandleOptions(null)
       setShowGuessConfirm(false)
-      setAppealIdentifier(null)
 
       const identifier = normalizeLoginIdentifier(identifierValue)
 
@@ -235,7 +231,7 @@ export const LoginForm = ({
         )
       } else if (e instanceof AccountTakendownError) {
         ax.metric('signin:failure', {reason: 'unknown'})
-        setTakendown({identifier, service: e.service, confirmed: true})
+        setTakendown({identifier, service: e.service})
       } else if (isHandleResolutionError(e)) {
         logger.warn('Failed to resolve handle during sign-in', {
           error: errMsg,
@@ -246,7 +242,6 @@ export const LoginForm = ({
             msg`We couldn't find an account with the handle "${identifier}". Check the spelling, or create a new account if you don't have one yet.`,
           ),
         )
-        setAppealIdentifier(identifier)
       } else {
         logger.warn('Failed to start OAuth sign-in', {error: errMsg})
         ax.metric('signin:failure', {reason: 'unknown'})
@@ -264,7 +259,6 @@ export const LoginForm = ({
       <TakendownLoginForm
         identifier={takendown.identifier}
         service={takendown.service}
-        confirmed={takendown.confirmed}
         onPressBack={() => setTakendown(null)}
       />
     )
@@ -297,9 +291,6 @@ export const LoginForm = ({
                 if (showGuessConfirm) {
                   setShowGuessConfirm(false)
                 }
-                if (appealIdentifier) {
-                  setAppealIdentifier(null)
-                }
               }}
               onSubmitEditing={() => void onPressNext()}
               editable={!isProcessing}
@@ -311,28 +302,6 @@ export const LoginForm = ({
         </View>
       </View>
       <FormError error={error} />
-      {appealIdentifier && (
-        <Button
-          testID="takendownAppealButton"
-          label={_(msg`Sign in with your password to appeal a takedown`)}
-          variant="ghost"
-          color="primary"
-          size="small"
-          style={[a.self_start]}
-          onPress={() =>
-            setTakendown({
-              identifier: appealIdentifier,
-              service: BSKY_SERVICE,
-              confirmed: false,
-            })
-          }>
-          <ButtonText>
-            <Trans>
-              Account taken down? Sign in with your password to appeal.
-            </Trans>
-          </ButtonText>
-        </Button>
-      )}
       {IS_E2E && !isBffOAuthEnabled() && (
         <View>
           <TextField.LabelText>
