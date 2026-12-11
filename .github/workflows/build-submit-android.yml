@@ -10,6 +10,10 @@ on:
         options:
           - testflight-android
           - production
+      submit:
+        type: boolean
+        description: Submit to Google Play (disable to only upload the AAB artifact)
+        default: true
   workflow_call:
     inputs:
       profile:
