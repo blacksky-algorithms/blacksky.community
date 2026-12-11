@@ -14,6 +14,10 @@ import {
 } from '#/lib/community/types'
 import {DISCOVER_FEED_URI, VIDEO_FEED_URI} from '#/lib/constants'
 import {DEFAULT_BLUE_HUE} from '#/alf/util/colorGeneration'
+import {IS_ANDROID} from '#/env'
+
+// Google Play's payments policy disallows donation entry points on Android.
+export const CONTRIBUTIONS_ENABLED = !IS_ANDROID
 
 const BLACKSKY_MODERATION_DID = 'did:plc:d2mkddsbmnrgr3domzg5qexf'
 
