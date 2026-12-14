@@ -165,7 +165,7 @@ export function FeedPage({
             headerOffset={headerOffset}
             savedFeedConfig={savedFeedConfig}
             isVideoFeed={isVideoFeed}
-            ListHeaderComponent={() => <SuspensionBanner />}
+            ListHeaderComponent={FeedHeader}
             ref={feedRef}
           />
         </FeedFeedbackProvider>
@@ -197,4 +197,8 @@ export function FeedPage({
       )}
     </View>
   )
+}
+
+function FeedHeader() {
+  return <SuspensionBanner />
 }
