@@ -37,10 +37,12 @@ const MIRRORED_ACCOUNT_ACTION_LABELS = new Set(['!takedown', '!suspend'])
 
 export function getLabelAppealService(label: {
   src: DidString
+  uri: string
   val: string
 }): Service {
   if (
     label.src === BLUESKY_MOD_LABELER &&
+    label.uri.startsWith('did:') &&
     MIRRORED_ACCOUNT_ACTION_LABELS.has(label.val)
   ) {
     return BLACKSKY_MOD_SERVICE
