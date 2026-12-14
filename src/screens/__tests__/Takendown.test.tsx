@@ -8,6 +8,7 @@ import {
   BLUESKY_MOD_LABELER,
 } from '#/state/session/additional-moderation-authorities'
 import {type SessionAccount} from '#/state/session/types'
+import {Provider as SuspensionNoticeProvider} from '#/state/shell/suspension-notice'
 import {SuspensionBanner} from '#/view/shell/SuspensionBanner'
 import {app, com} from '#/lexicons'
 import {Takendown, useTakendownScreen} from '../Takendown'
@@ -183,15 +184,17 @@ function renderScreen() {
   const queryClient = new QueryClient({
     defaultOptions: {queries: {retry: false}},
   })
-  const ui = () => (
+  const ui = (key = 0) => (
     <I18nProvider i18n={i18n}>
       <QueryClientProvider client={queryClient}>
-        <Harness />
+        <SuspensionNoticeProvider>
+          <Harness key={key} />
+        </SuspensionNoticeProvider>
       </QueryClientProvider>
     </I18nProvider>
   )
   const result = render(ui())
-  return {rerender: () => result.rerender(ui())}
+  return {remount: (key: number) => result.rerender(ui(key))}
 }
 
 function mockAppview({
@@ -365,20 +368,18 @@ describe('suspension screens', () => {
       suspended: true,
       labels: [{src: BLACKSKY_LABELER, val: '!suspend'}],
     })
-    renderScreen()
+    const {remount} = renderScreen()
     await settle()
 
     fireEvent.press(screen.getByLabelText('Dismiss'))
     expect(screen.queryByTestId('suspensionBanner')).toBeNull()
 
-    screen.unmount()
-    renderScreen()
+    remount(1)
     await settle()
     expect(screen.queryByTestId('suspensionBanner')).toBeNull()
 
-    screen.unmount()
     mockClient = {call: mockCall}
-    renderScreen()
+    remount(2)
     await settle()
     expect(screen.getByTestId('suspensionBanner')).toBeTruthy()
   })

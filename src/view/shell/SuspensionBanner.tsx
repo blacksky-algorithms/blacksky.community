@@ -1,4 +1,4 @@
-import {useState, useSyncExternalStore} from 'react'
+import {useState} from 'react'
 import {View} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
@@ -9,8 +9,8 @@ import {
   BLUESKY_MOD_EMAIL,
   useAccountSuspension,
 } from '#/state/queries/profile-status'
-import {useAppviewClient} from '#/state/session'
 import {isMirroredBlueskySuspension} from '#/state/session/additional-moderation-authorities'
+import {useSuspensionNoticeDismissal} from '#/state/shell/suspension-notice'
 import {Takendown} from '#/screens/Takendown'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
@@ -21,28 +21,12 @@ import {Portal} from '#/components/Portal'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 
-/*
- * Keyed by the signed-in session's client, so a dismissal lasts until the
- * next sign-in or app start and is shared by every mounted feed tab.
- */
-const dismissedSessions = new WeakSet<object>()
-const listeners = new Set<() => void>()
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
-
 export function SuspensionBanner() {
   const {_} = useLingui()
   const t = useTheme()
-  const client = useAppviewClient()
   const suspension = useAccountSuspension()
   const [opened, setOpened] = useState<'details' | 'appeal'>()
-  const isDismissed = useSyncExternalStore(subscribe, () =>
-    dismissedSessions.has(client),
-  )
+  const {isDismissed, dismiss} = useSuspensionNoticeDismissal()
 
   if (!suspension || isDismissed) return null
 
@@ -118,10 +102,7 @@ export function SuspensionBanner() {
       <Button
         label={_(msg`Dismiss`)}
         hitSlop={HITSLOP_10}
-        onPress={() => {
-          dismissedSessions.add(client)
-          listeners.forEach(listener => listener())
-        }}
+        onPress={dismiss}
         hoverStyle={[a.bg_transparent, {opacity: 0.5}]}>
         <XIcon size="xs" style={t.atoms.text_contrast_medium} />
       </Button>
