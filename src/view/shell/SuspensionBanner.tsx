@@ -1,72 +1,58 @@
-import {useState} from 'react'
+import {useState, useSyncExternalStore} from 'react'
 import {View} from 'react-native'
-import Animated, {useAnimatedStyle} from 'react-native-reanimated'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
+import {HITSLOP_10} from '#/lib/constants'
 import {BLUESKY_MOD_EMAIL} from '#/state/queries/profile-status'
+import {useAppviewClient} from '#/state/session'
 import {BLUESKY_MOD_LABELER} from '#/state/session/additional-moderation-authorities'
-import {useShellLayout} from '#/state/shell/shell-layout'
 import {Takendown, useAccountSuspension} from '#/screens/Takendown'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
+import {CircleInfo_Stroke2_Corner0_Rounded as CircleInfo} from '#/components/icons/CircleInfo'
+import {TimesLarge_Stroke2_Corner0_Rounded as XIcon} from '#/components/icons/Times'
 import {SimpleInlineLinkText} from '#/components/Link'
+import {Portal} from '#/components/Portal'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
+
+/*
+ * Keyed by the signed-in session's client, so a dismissal lasts until the
+ * next sign-in or app start and is shared by every mounted feed tab.
+ */
+const dismissedSessions = new WeakSet<object>()
+const listeners = new Set<() => void>()
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
 
 export function SuspensionBanner() {
   const {_} = useLingui()
   const t = useTheme()
+  const client = useAppviewClient()
   const suspension = useAccountSuspension()
   const [opened, setOpened] = useState<'details' | 'appeal'>()
-  const {footerHeight} = useShellLayout()
-  const bottomStyle = useAnimatedStyle(() => ({bottom: footerHeight.get()}))
+  const isDismissed = useSyncExternalStore(subscribe, () =>
+    dismissedSessions.has(client),
+  )
 
-  if (!suspension) return null
-
-  const position = IS_WEB ? a.fixed : a.absolute
-  if (opened) {
-    return (
-      <View style={[position, a.inset_0, a.z_50, t.atoms.bg]}>
-        <Takendown
-          suspension={suspension}
-          startAppealing={opened === 'appeal'}
-          onDismiss={() => setOpened(undefined)}
-        />
-      </View>
-    )
-  }
+  if (!suspension || isDismissed) return null
 
   const label = suspension.label
   const isMirrored = label?.src === BLUESKY_MOD_LABELER
 
   return (
-    <Animated.View
-      style={[
-        position,
-        a.z_50,
-        a.align_center,
-        a.px_md,
-        a.pb_md,
-        a.pointer_events_box_none,
-        {left: 0, right: 0},
-        bottomStyle,
-      ]}>
-      <View
-        testID="suspensionBanner"
-        style={[
-          a.w_full,
-          a.p_md,
-          a.gap_sm,
-          a.rounded_md,
-          a.border,
-          t.atoms.bg,
-          t.atoms.border_contrast_low,
-          t.atoms.shadow_md,
-          {maxWidth: 600},
-        ]}>
-        <Text style={[a.text_md, a.font_semi_bold, a.leading_snug]}>
+    <View
+      testID="suspensionBanner"
+      style={[a.flex_row, a.gap_sm, a.px_lg, a.py_md, t.atoms.bg_contrast_25]}>
+      <CircleInfo size="sm" style={[a.mt_2xs, t.atoms.text_contrast_medium]} />
+      <View style={[a.flex_1, a.gap_xs]}>
+        <Text style={[a.text_sm, a.font_semi_bold, a.leading_snug]}>
           {suspension.isSourceUnknown ? (
             <Trans>Your account is suspended</Trans>
           ) : isMirrored ? (
@@ -126,6 +112,33 @@ export function SuspensionBanner() {
           </Button>
         </View>
       </View>
-    </Animated.View>
+      <Button
+        label={_(msg`Dismiss`)}
+        hitSlop={HITSLOP_10}
+        onPress={() => {
+          dismissedSessions.add(client)
+          listeners.forEach(listener => listener())
+        }}
+        hoverStyle={[a.bg_transparent, {opacity: 0.5}]}>
+        <XIcon size="xs" style={t.atoms.text_contrast_medium} />
+      </Button>
+      {opened && (
+        <Portal>
+          <View
+            style={[
+              IS_WEB ? a.fixed : a.absolute,
+              a.inset_0,
+              a.z_50,
+              t.atoms.bg,
+            ]}>
+            <Takendown
+              suspension={suspension}
+              startAppealing={opened === 'appeal'}
+              onDismiss={() => setOpened(undefined)}
+            />
+          </View>
+        </Portal>
+      )}
+    </View>
   )
 }

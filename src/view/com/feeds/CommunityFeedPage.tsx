@@ -28,6 +28,7 @@ import {FAB} from '#/view/com/util/fab/FAB'
 import {List, type ListMethods} from '#/view/com/util/List'
 import {LoadLatestBtn} from '#/view/com/util/load-latest/LoadLatestBtn'
 import {MainScrollProvider} from '#/view/com/util/MainScrollProvider'
+import {SuspensionBanner} from '#/view/shell/SuspensionBanner'
 import {atoms as a, useTheme} from '#/alf'
 import {HomeAppviewOutageNotice} from '#/components/HomeAppviewOutageNotice'
 import {useHeaderOffset} from '#/components/hooks/useHeaderOffset'
@@ -330,6 +331,7 @@ function CommunityFeedHeader() {
   return (
     <>
       <HomeAppviewOutageNotice />
+      <SuspensionBanner />
       <MidtermsCard />
     </>
   )

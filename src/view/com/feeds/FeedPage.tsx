@@ -32,6 +32,7 @@ import {FAB} from '#/view/com/util/fab/FAB'
 import {type ListMethods} from '#/view/com/util/List'
 import {LoadLatestBtn} from '#/view/com/util/load-latest/LoadLatestBtn'
 import {MainScrollProvider} from '#/view/com/util/MainScrollProvider'
+import {SuspensionBanner} from '#/view/shell/SuspensionBanner'
 import {useBreakpoints, useTheme} from '#/alf'
 import {useHeaderOffset} from '#/components/hooks/useHeaderOffset'
 import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons/EditBig'
@@ -199,5 +200,10 @@ export function FeedPage({
 }
 
 function HomeFeedHeader() {
-  return <MidtermsCard />
+  return (
+    <>
+      <SuspensionBanner />
+      <MidtermsCard />
+    </>
+  )
 }

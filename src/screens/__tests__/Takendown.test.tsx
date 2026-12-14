@@ -24,11 +24,12 @@ const account = (status?: string): SessionAccount => ({
 const mockCall = jest.fn()
 const mockSubmitAppeal = jest.fn()
 let mockCurrentAccount: SessionAccount | undefined
+let mockClient = {call: mockCall}
 
 jest.mock('#/state/session', () => ({
   useSession: () => ({currentAccount: mockCurrentAccount}),
   useSessionApi: () => ({logoutCurrentAccount: jest.fn()}),
-  useAppviewClient: () => ({call: mockCall}),
+  useAppviewClient: () => mockClient,
 }))
 jest.mock('#/state/queries/moderation-inbox', () => ({
   useModerationInboxSubjectQuery: () => ({isLoading: false}),
@@ -59,12 +60,14 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({bottom: 0}),
 }))
 jest.mock('#/view/icons/Logo', () => ({Logo: () => null}))
-jest.mock('react-native-reanimated', () => {
-  const {View} = require('react-native') as typeof import('react-native')
-  return {__esModule: true, default: {View}, useAnimatedStyle: () => ({})}
-})
-jest.mock('#/state/shell/shell-layout', () => ({
-  useShellLayout: () => ({footerHeight: {get: () => 0}}),
+jest.mock('#/components/Portal', () => ({
+  Portal: ({children}: {children: React.ReactNode}) => children,
+}))
+jest.mock('#/components/icons/CircleInfo', () => ({
+  CircleInfo_Stroke2_Corner0_Rounded: () => null,
+}))
+jest.mock('#/components/icons/Times', () => ({
+  TimesLarge_Stroke2_Corner0_Rounded: () => null,
 }))
 jest.mock('#/view/com/composer/char-progress/CharProgress', () => ({
   CharProgress: () => null,
@@ -156,8 +159,8 @@ function Harness() {
   const {Text} = require('react-native') as typeof import('react-native')
   return (
     <>
-      <Text>app</Text>
       <SuspensionBanner />
+      <Text>app</Text>
     </>
   )
 }
@@ -217,6 +220,7 @@ describe('suspension screens', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockCurrentAccount = undefined
+    mockClient = {call: mockCall}
   })
 
   it('shows the takedown screen for a taken-down session', async () => {
@@ -240,7 +244,7 @@ describe('suspension screens', () => {
     expect(mockCall).toHaveBeenCalledTimes(1)
   })
 
-  it('shows a banner over the app for a mirrored Bluesky suspension', async () => {
+  it('shows a banner above the feed for a mirrored Bluesky suspension', async () => {
     mockCurrentAccount = account()
     mockAppview({
       suspended: true,
@@ -254,6 +258,10 @@ describe('suspension screens', () => {
       screen.getByText('Bluesky Moderation suspended your account'),
     ).toBeTruthy()
     expect(screen.getByText(/moderation@blueskyweb.xyz/)).toBeTruthy()
+    expect(screen.toJSON()).toMatchObject([
+      {props: {testID: 'suspensionBanner'}},
+      {children: ['app']},
+    ])
 
     fireEvent.press(screen.getByLabelText('Request review on Blacksky'))
     fireEvent.press(screen.getByLabelText('Submit appeal'))
@@ -267,7 +275,7 @@ describe('suspension screens', () => {
     )
   })
 
-  it('shows a banner over the app for a Blacksky suspension', async () => {
+  it('shows a banner above the feed for a Blacksky suspension', async () => {
     mockCurrentAccount = account()
     mockAppview({
       suspended: true,
@@ -298,6 +306,30 @@ describe('suspension screens', () => {
         },
       }),
     )
+  })
+
+  it('hides the banner when dismissed until the next sign-in', async () => {
+    mockCurrentAccount = account()
+    mockAppview({
+      suspended: true,
+      labels: [{src: BLACKSKY_LABELER, val: '!suspend'}],
+    })
+    renderScreen()
+    await settle()
+
+    fireEvent.press(screen.getByLabelText('Dismiss'))
+    expect(screen.queryByTestId('suspensionBanner')).toBeNull()
+
+    screen.unmount()
+    renderScreen()
+    await settle()
+    expect(screen.queryByTestId('suspensionBanner')).toBeNull()
+
+    screen.unmount()
+    mockClient = {call: mockCall}
+    renderScreen()
+    await settle()
+    expect(screen.getByTestId('suspensionBanner')).toBeTruthy()
   })
 
   it('names Blacksky when both Bluesky and Blacksky suspended the account', async () => {
@@ -352,7 +384,7 @@ describe('suspension screens', () => {
       expect(screen.queryByLabelText('Request review on Blacksky')).toBeNull()
 
       fireEvent.press(screen.getByLabelText('Details'))
-      expect(screen.getByText(/checking which moderation service/)).toBeTruthy()
+      expect(screen.getByText(/appeal once we know/)).toBeTruthy()
       expect(screen.queryByLabelText('Appeal suspension')).toBeNull()
       fireEvent.press(screen.getByLabelText('Close'))
 
