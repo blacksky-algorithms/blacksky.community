@@ -1,0 +1,367 @@
+import {i18n} from '@lingui/core'
+import {I18nProvider} from '@lingui/react'
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
+import {act, fireEvent, render, screen} from '@testing-library/react-native'
+
+import {emitSessionDropped} from '#/state/events'
+import {
+  BLACKSKY_LABELER,
+  BLUESKY_MOD_LABELER,
+} from '#/state/session/additional-moderation-authorities'
+import {type SessionAccount} from '#/state/session/types'
+import {SuspensionBanner} from '#/view/shell/SuspensionBanner'
+import {app, com} from '#/lexicons'
+import {Takendown, useTakendownScreen} from '../Takendown'
+
+const DID = 'did:plc:alice'
+const account = (status?: string): SessionAccount => ({
+  service: 'https://blacksky.app',
+  did: DID,
+  handle: 'alice.blacksky.app',
+  status,
+})
+
+const mockCall = jest.fn()
+const mockSubmitAppeal = jest.fn()
+let mockCurrentAccount: SessionAccount | undefined
+
+jest.mock('#/state/session', () => ({
+  useSession: () => ({currentAccount: mockCurrentAccount}),
+  useSessionApi: () => ({logoutCurrentAccount: jest.fn()}),
+  useAppviewClient: () => ({call: mockCall}),
+}))
+jest.mock('#/state/queries/moderation-inbox', () => ({
+  useModerationInboxSubjectQuery: () => ({isLoading: false}),
+  useAppealModerationInboxSubjectMutation: () => ({
+    mutate: mockSubmitAppeal,
+    isPending: false,
+  }),
+}))
+jest.mock('#/lib/community/BrandContext', () => ({
+  useBrand: () => ({
+    metadata: {displayName: 'Blacksky'},
+    web: {links: {tos: 'https://example.com/tos'}},
+  }),
+}))
+jest.mock('#/alf', () => ({
+  atoms: new Proxy({}, {get: () => ({})}),
+  useBreakpoints: () => ({gtMobile: false}),
+  useTheme: () => ({
+    atoms: new Proxy({}, {get: () => ({})}),
+    palette: new Proxy({}, {get: () => ''}),
+  }),
+}))
+jest.mock('react-native-keyboard-controller', () => {
+  const {View} = require('react-native') as typeof import('react-native')
+  return {KeyboardAwareScrollView: View}
+})
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({bottom: 0}),
+}))
+jest.mock('#/view/icons/Logo', () => ({Logo: () => null}))
+jest.mock('react-native-reanimated', () => {
+  const {View} = require('react-native') as typeof import('react-native')
+  return {__esModule: true, default: {View}, useAnimatedStyle: () => ({})}
+})
+jest.mock('#/state/shell/shell-layout', () => ({
+  useShellLayout: () => ({footerHeight: {get: () => 0}}),
+}))
+jest.mock('#/view/com/composer/char-progress/CharProgress', () => ({
+  CharProgress: () => null,
+}))
+jest.mock('#/screens/Login/TakendownLoginForm', () => {
+  const {Text} = require('react-native') as typeof import('react-native')
+  return {
+    TakendownLoginForm: ({identifier}: {identifier: string}) => (
+      <Text testID="takendownLoginForm">{identifier}</Text>
+    ),
+  }
+})
+jest.mock('#/components/Typography', () => {
+  const {Text} = require('react-native') as typeof import('react-native')
+  return {Text, P: Text}
+})
+jest.mock('#/components/Link', () => {
+  const {Text} = require('react-native') as typeof import('react-native')
+  return {
+    SimpleInlineLinkText: ({children}: {children: React.ReactNode}) => (
+      <Text>{children}</Text>
+    ),
+  }
+})
+jest.mock('#/components/Admonition', () => {
+  const {Text} = require('react-native') as typeof import('react-native')
+  return {
+    Admonition: ({children}: {children: React.ReactNode}) => (
+      <Text>{children}</Text>
+    ),
+  }
+})
+jest.mock('#/components/Loader', () => ({Loader: () => null}))
+jest.mock('#/components/forms/TextField', () => {
+  const {Text, TextInput, View} =
+    require('react-native') as typeof import('react-native')
+  return {
+    LabelText: Text,
+    Root: View,
+    Input: ({
+      value,
+      onChangeText,
+    }: {
+      value: string
+      onChangeText: (v: string) => void
+    }) => (
+      <TextInput
+        accessibilityLabel="Appeal reason"
+        accessibilityHint=""
+        testID="appealReason"
+        value={value}
+        onChangeText={onChangeText}
+      />
+    ),
+  }
+})
+jest.mock('#/components/Button', () => {
+  const {Pressable, Text} =
+    require('react-native') as typeof import('react-native')
+  return {
+    Button: ({
+      label,
+      onPress,
+      children,
+    }: {
+      label: string
+      onPress?: () => void
+      children: React.ReactNode
+    }) => (
+      <Pressable
+        accessibilityRole="button"
+        aria-label={label}
+        onPress={onPress}>
+        {children}
+      </Pressable>
+    ),
+    ButtonText: ({children}: {children: React.ReactNode}) => (
+      <Text>{children}</Text>
+    ),
+    ButtonIcon: () => null,
+  }
+})
+
+i18n.loadAndActivate({locale: 'en', messages: {}})
+
+function Harness() {
+  const props = useTakendownScreen()
+  if (props) return <Takendown {...props} />
+  const {Text} = require('react-native') as typeof import('react-native')
+  return (
+    <>
+      <Text>app</Text>
+      <SuspensionBanner />
+    </>
+  )
+}
+
+function renderScreen() {
+  const queryClient = new QueryClient({
+    defaultOptions: {queries: {retry: false}},
+  })
+  const ui = () => (
+    <I18nProvider i18n={i18n}>
+      <QueryClientProvider client={queryClient}>
+        <Harness />
+      </QueryClientProvider>
+    </I18nProvider>
+  )
+  const result = render(ui())
+  return {rerender: () => result.rerender(ui())}
+}
+
+function mockAppview({
+  suspended,
+  labels = [],
+}: {
+  suspended: boolean
+  labels?: {src: string; val: string}[] | Error
+}) {
+  mockCall.mockImplementation((method: unknown, params: {actor?: string}) => {
+    if (method === app.bsky.actor.getProfile) {
+      if (params.actor === DID && suspended) {
+        return Promise.reject(new Error('Account has been suspended'))
+      }
+      return Promise.resolve({handle: 'labeler.test'})
+    }
+    if (method === com.atproto.label.queryLabels) {
+      if (labels instanceof Error) return Promise.reject(labels)
+      return Promise.resolve({
+        labels: labels.map(l => ({
+          ...l,
+          uri: DID,
+          cts: '2026-12-01T00:00:00Z',
+        })),
+      })
+    }
+    return Promise.reject(new Error(`unexpected call`))
+  })
+}
+
+async function settle() {
+  for (let i = 0; i < 5; i++) {
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+  }
+}
+
+describe('suspension screens', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockCurrentAccount = undefined
+  })
+
+  it('shows the takedown screen for a taken-down session', async () => {
+    mockCurrentAccount = account('takendown')
+    renderScreen()
+    await settle()
+
+    expect(screen.getByText('Your account has been suspended')).toBeTruthy()
+    expect(screen.getByLabelText('Appeal suspension')).toBeTruthy()
+    expect(mockCall).not.toHaveBeenCalled()
+  })
+
+  it('stays hidden when the account profile loads', async () => {
+    mockCurrentAccount = account()
+    mockAppview({suspended: false})
+    renderScreen()
+    await settle()
+
+    expect(screen.getByText('app')).toBeTruthy()
+    expect(screen.queryByTestId('suspensionBanner')).toBeNull()
+    expect(mockCall).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a banner over the app for a mirrored Bluesky suspension', async () => {
+    mockCurrentAccount = account()
+    mockAppview({
+      suspended: true,
+      labels: [{src: BLUESKY_MOD_LABELER, val: '!suspend'}],
+    })
+    renderScreen()
+    await settle()
+
+    expect(screen.getByText('app')).toBeTruthy()
+    expect(
+      screen.getByText('Bluesky Moderation suspended your account'),
+    ).toBeTruthy()
+    expect(screen.getByText(/moderation@blueskyweb.xyz/)).toBeTruthy()
+
+    fireEvent.press(screen.getByLabelText('Request review on Blacksky'))
+    fireEvent.press(screen.getByLabelText('Submit appeal'))
+    expect(mockSubmitAppeal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: {
+          $type: 'tools.ozone.inbox.appealActionedSubject#labelRef',
+          val: '!suspend',
+        },
+      }),
+    )
+  })
+
+  it('shows a banner over the app for a Blacksky suspension', async () => {
+    mockCurrentAccount = account()
+    mockAppview({
+      suspended: true,
+      labels: [{src: BLACKSKY_LABELER, val: '!takedown'}],
+    })
+    renderScreen()
+    await settle()
+
+    expect(screen.getByText('app')).toBeTruthy()
+    expect(
+      screen.getByText('Blacksky Moderation suspended your account'),
+    ).toBeTruthy()
+
+    fireEvent.press(screen.getByLabelText('Details'))
+    expect(
+      screen.getByText(/Blacksky Moderation found this account/),
+    ).toBeTruthy()
+    fireEvent.press(screen.getByLabelText('Close'))
+    expect(screen.getByTestId('suspensionBanner')).toBeTruthy()
+
+    fireEvent.press(screen.getByLabelText('Appeal'))
+    fireEvent.press(screen.getByLabelText('Submit appeal'))
+    expect(mockSubmitAppeal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: {
+          $type: 'tools.ozone.inbox.appealActionedSubject#labelRef',
+          val: '!takedown',
+        },
+      }),
+    )
+  })
+
+  it.each([
+    ['no label is found', []],
+    ['the label lookup fails', new Error('Upstream failure')],
+  ])('offers no appeal and names no service when %s', async (_, labels) => {
+    mockCurrentAccount = account()
+    mockAppview({suspended: true, labels})
+    renderScreen()
+    await settle()
+
+    expect(screen.getByText('Your account is suspended')).toBeTruthy()
+    expect(screen.queryByText(/Moderation suspended/)).toBeNull()
+    expect(screen.queryByLabelText('Appeal')).toBeNull()
+    expect(screen.queryByLabelText('Request review on Blacksky')).toBeNull()
+
+    fireEvent.press(screen.getByLabelText('Details'))
+    expect(screen.getByText(/checking which moderation service/)).toBeTruthy()
+    expect(screen.queryByLabelText('Appeal suspension')).toBeNull()
+  })
+
+  it('keeps a dropped taken-down session on the screen until dismissed', async () => {
+    renderScreen()
+    await settle()
+    expect(screen.getByText('app')).toBeTruthy()
+
+    act(() => emitSessionDropped(account('takendown')))
+    expect(
+      screen.getByText('Sign in again to check on your appeal.'),
+    ).toBeTruthy()
+
+    fireEvent.press(screen.getByLabelText('Sign in'))
+    expect(screen.getByTestId('takendownLoginForm')).toBeTruthy()
+  })
+
+  it('returns to the app when the dropped-session screen is closed', async () => {
+    renderScreen()
+    await settle()
+
+    act(() => emitSessionDropped(account('takendown')))
+    fireEvent.press(screen.getByLabelText('Close'))
+    expect(screen.getByText('app')).toBeTruthy()
+  })
+
+  it('ignores a dropped session that was not taken down', async () => {
+    renderScreen()
+    await settle()
+
+    act(() => emitSessionDropped(account()))
+    expect(screen.getByText('app')).toBeTruthy()
+  })
+
+  it('forgets the dropped session after signing back in', async () => {
+    const {rerender} = renderScreen()
+    await settle()
+    act(() => emitSessionDropped(account('takendown')))
+
+    mockCurrentAccount = account('takendown')
+    rerender()
+    await settle()
+    expect(screen.getByLabelText('Appeal suspension')).toBeTruthy()
+
+    mockCurrentAccount = undefined
+    rerender()
+    expect(screen.getByText('app')).toBeTruthy()
+  })
+})

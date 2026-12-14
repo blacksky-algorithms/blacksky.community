@@ -51,11 +51,15 @@ const COL_WIDTH = 400
 type SuspensionLabel = {src: string; val: string}
 
 export type TakendownProps = {
-  /** Set when the AppView suspends the account; absent for a PDS takedown. */
+  /**
+   * Set when the AppView suspends the account; absent for a PDS takedown. The
+   * label is absent while the suspending labeler is still unknown.
+   */
   suspension?: {label?: SuspensionLabel}
   /** Set when the PDS ended a taken-down account's session. */
   signedOutAccount?: SessionAccount
   onDismiss?: () => void
+  startAppealing?: boolean
 }
 
 /*
@@ -74,9 +78,8 @@ function subscribeDroppedAccount(onChange: () => void) {
 const getDroppedAccount = () => droppedTakendownAccount
 
 /**
- * Which suspended state, if any, replaces the app: a PDS takedown, an AppView
- * suspension of an otherwise healthy session, or a taken-down session the PDS
- * refused to refresh.
+ * Which suspended state, if any, replaces the app: a PDS takedown, or a
+ * taken-down session the PDS refused to refresh.
  */
 export function useTakendownScreen(): TakendownProps | undefined {
   const {currentAccount} = useSession()
@@ -88,31 +91,8 @@ export function useTakendownScreen(): TakendownProps | undefined {
   useEffect(() => {
     if (currentAccount) droppedTakendownAccount = undefined
   }, [currentAccount])
-  const client = useAppviewClient()
-  const did = currentAccount && !currentAccount.status ? currentAccount.did : ''
-  const {data: isSuspended = false} = useQuery({
-    queryKey: ['account-suspended', did],
-    enabled: !!did,
-    staleTime: STALE.MINUTES.ONE,
-    queryFn: () =>
-      client.call(app.bsky.actor.getProfile, {actor: did as DidString}).then(
-        () => false,
-        (e: unknown) => classifyProfileError(e) === 'suspendedOrTakedown',
-      ),
-  })
-  const {data: source, isLoading} = useProfileStatusSource(
-    currentAccount?.did,
-    {enabled: isSuspended},
-  )
 
   if (currentAccount?.status === 'takendown') return {}
-  if (isSuspended && !isLoading) {
-    return {
-      suspension: {
-        label: source ? {src: source.src, val: source.val} : undefined,
-      },
-    }
-  }
   if (
     !currentAccount &&
     droppedAccount &&
@@ -126,10 +106,37 @@ export function useTakendownScreen(): TakendownProps | undefined {
   return undefined
 }
 
+/**
+ * The AppView refuses the account's own profile when a moderation authority it
+ * redacts for has suspended the account, even though the PDS session is fine.
+ */
+export function useAccountSuspension(): TakendownProps['suspension'] {
+  const {currentAccount} = useSession()
+  const client = useAppviewClient()
+  const did = currentAccount && !currentAccount.status ? currentAccount.did : ''
+  const {data: isSuspended = false} = useQuery({
+    queryKey: ['account-suspended', did],
+    enabled: !!did,
+    staleTime: STALE.MINUTES.ONE,
+    queryFn: () =>
+      client.call(app.bsky.actor.getProfile, {actor: did as DidString}).then(
+        () => false,
+        (e: unknown) => classifyProfileError(e) === 'suspendedOrTakedown',
+      ),
+  })
+  const {data: source, isLoading} = useProfileStatusSource(did, {
+    enabled: isSuspended,
+    pollUntilFound: true,
+  })
+  if (!isSuspended || isLoading) return undefined
+  return {label: source ? {src: source.src, val: source.val} : undefined}
+}
+
 export function Takendown({
   suspension,
   signedOutAccount,
   onDismiss,
+  startAppealing = false,
 }: TakendownProps) {
   const {_, i18n} = useLingui()
   const t = useTheme()
@@ -138,11 +145,12 @@ export function Takendown({
   const {gtMobile} = useBreakpoints()
   const {currentAccount} = useSession()
   const {logoutCurrentAccount} = useSessionApi()
-  const [isAppealling, setIsAppealling] = useState(false)
+  const [isAppealling, setIsAppealling] = useState(startAppealing)
   const [isSigningIn, setIsSigningIn] = useState(false)
   const [reason, setReason] = useState('')
   const label = suspension?.label
   const isMirrored = label?.src === BLUESKY_MOD_LABELER
+  const isSourceUnknown = !!suspension && !label
 
   const subjectQuery = useModerationInboxSubjectQuery({
     moderationService: BLACKSKY_MOD_SERVICE_DID,
@@ -178,6 +186,7 @@ export function Takendown({
     errorKind === 'windowClosed'
   const canAppeal =
     !signedOutAccount &&
+    !isSourceUnknown &&
     !isLoadingStatus &&
     !isPendingAppeal &&
     !isFinalError &&
@@ -239,9 +248,19 @@ export function Takendown({
       onPress={onSubmitAppeal}
       disabled={isPending || isOverMaxLength}>
       <ButtonText>
-        <Trans>Submit Appeal</Trans>
+        <Trans>Submit appeal</Trans>
       </ButtonText>
       {isPending && <ButtonIcon icon={Loader} />}
+    </Button>
+  ) : suspension ? (
+    <Button
+      size="large"
+      color="secondary_inverted"
+      label={_(msg`Close`)}
+      onPress={onDismiss}>
+      <ButtonText>
+        <Trans>Close</Trans>
+      </ButtonText>
     </Button>
   ) : (
     <Button
@@ -293,7 +312,7 @@ export function Takendown({
           {isMirrored ? (
             <Trans>Request review on Blacksky</Trans>
           ) : (
-            <Trans>Appeal Suspension</Trans>
+            <Trans>Appeal suspension</Trans>
           )}
         </ButtonText>
       </Button>
@@ -312,6 +331,13 @@ export function Takendown({
   let explanation: React.ReactNode
   if (signedOutAccount) {
     explanation = <Trans>Sign in again to check on your appeal.</Trans>
+  } else if (isSourceUnknown) {
+    explanation = (
+      <Trans>
+        We're checking which moderation service made this decision. You can
+        appeal once we know.
+      </Trans>
+    )
   } else if (isMirrored) {
     explanation = (
       <Trans>
@@ -440,7 +466,7 @@ export function Takendown({
               <P style={[t.atoms.text_contrast_medium, a.leading_snug]}>
                 {explanation}
               </P>
-              {isLoadingStatus && (
+              {(isLoadingStatus || isSourceUnknown) && (
                 <View style={[a.pt_lg, a.align_start]}>
                   <Loader />
                 </View>

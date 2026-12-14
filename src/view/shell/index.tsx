@@ -25,6 +25,7 @@ import {
 } from '#/state/shell'
 import {useCloseAnyActiveElement} from '#/state/util'
 import {ErrorBoundary} from '#/view/com/util/ErrorBoundary'
+import {SuspensionBanner} from '#/view/shell/SuspensionBanner'
 import {Deactivated} from '#/screens/Deactivated'
 import {Takendown, useTakendownScreen} from '#/screens/Takendown'
 import {atoms as a, select, useBreakpoints, useTheme} from '#/alf'
@@ -247,9 +248,12 @@ export function Shell() {
       ) : currentAccount?.status === 'deactivated' ? (
         <Deactivated />
       ) : (
-        <RoutesContainer>
-          <ShellInner />
-        </RoutesContainer>
+        <>
+          <RoutesContainer>
+            <ShellInner />
+          </RoutesContainer>
+          <SuspensionBanner />
+        </>
       )}
 
       <PassiveAnalytics />

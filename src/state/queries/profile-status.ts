@@ -75,7 +75,13 @@ export const RQKEY_STATUS_SOURCE = (did: string) => [
 
 export function useProfileStatusSource(
   did: string | undefined,
-  {enabled = true}: {enabled?: boolean} = {},
+  {
+    enabled = true,
+    pollUntilFound = false,
+  }: {
+    enabled?: boolean
+    pollUntilFound?: boolean
+  } = {},
 ) {
   const client = useAppviewClient()
   return useQuery<ProfileStatusSource | null>({
@@ -83,6 +89,8 @@ export function useProfileStatusSource(
     staleTime: STALE.MINUTES.FIVE,
     retry: false,
     enabled: !!did && enabled,
+    refetchInterval: query =>
+      pollUntilFound && !query.state.data ? STALE.SECONDS.THIRTY : false,
     queryFn: async () => {
       if (!did) return null
 
