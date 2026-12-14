@@ -7,6 +7,7 @@ import {useAppviewClient} from '#/state/session'
 import {
   BLACKSKY_LABELER,
   BLUESKY_MOD_LABELER,
+  SUSPEND_LABEL_VALUES,
 } from '#/state/session/additional-moderation-authorities'
 import {app, com} from '#/lexicons'
 
@@ -20,7 +21,6 @@ export const BLACKSKY_MOD_APPEAL_URL =
 export type ProfileErrorKind =
   'deactivated' | 'suspendedOrTakedown' | 'notFound' | 'unknown'
 
-const SUSPEND_LABEL_VALUES = new Set(['!takedown', '!suspend'])
 const KNOWN_MOD_DIDS = [BLUESKY_MOD_DID, BLACKSKY_MOD_DID]
 
 export function classifyProfileError(error: unknown): ProfileErrorKind {
@@ -62,6 +62,7 @@ export function classifyProfileError(error: unknown): ProfileErrorKind {
 
 export type ProfileStatusSource = {
   src: string
+  uri: string
   val: string
   handle: string
   email: string
@@ -128,7 +129,7 @@ export function useProfileStatusSource(
         // resolved on our AppView.
       }
 
-      return {src, val: label.val, handle, email, appealUrl}
+      return {src, uri: label.uri, val: label.val, handle, email, appealUrl}
     },
   })
 }

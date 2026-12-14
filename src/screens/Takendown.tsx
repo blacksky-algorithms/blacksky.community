@@ -27,7 +27,7 @@ import {
 import {useAppviewClient, useSession, useSessionApi} from '#/state/session'
 import {
   BLACKSKY_MOD_SERVICE_DID,
-  BLUESKY_MOD_LABELER,
+  isMirroredBlueskySuspension,
 } from '#/state/session/additional-moderation-authorities'
 import {type SessionAccount} from '#/state/session/types'
 import {CharProgress} from '#/view/com/composer/char-progress/CharProgress'
@@ -49,7 +49,7 @@ import {app, tools} from '#/lexicons'
 
 const COL_WIDTH = 400
 
-type SuspensionLabel = {src: string; val: string}
+type SuspensionLabel = {src: string; uri: string; val: string}
 
 export type TakendownProps = {
   /**
@@ -128,7 +128,11 @@ export function useAccountSuspension(): TakendownProps['suspension'] {
   } = useProfileStatusSource(did, {enabled: isSuspended, retryOnError: true})
   if (!isSuspended || isLoading) return undefined
   if (isError) return {isSourceUnknown: true}
-  return {label: source ? {src: source.src, val: source.val} : undefined}
+  return {
+    label: source
+      ? {src: source.src, uri: source.uri, val: source.val}
+      : undefined,
+  }
 }
 
 export function Takendown({
@@ -148,7 +152,7 @@ export function Takendown({
   const [isSigningIn, setIsSigningIn] = useState(false)
   const [reason, setReason] = useState('')
   const label = suspension?.label
-  const isMirrored = label?.src === BLUESKY_MOD_LABELER
+  const isMirrored = !!label && isMirroredBlueskySuspension(label)
   const isSourceUnknown = !!suspension?.isSourceUnknown
 
   const subjectQuery = useModerationInboxSubjectQuery({

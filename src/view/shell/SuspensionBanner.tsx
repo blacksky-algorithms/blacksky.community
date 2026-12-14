@@ -7,7 +7,7 @@ import {Trans} from '@lingui/react/macro'
 import {HITSLOP_10} from '#/lib/constants'
 import {BLUESKY_MOD_EMAIL} from '#/state/queries/profile-status'
 import {useAppviewClient} from '#/state/session'
-import {BLUESKY_MOD_LABELER} from '#/state/session/additional-moderation-authorities'
+import {isMirroredBlueskySuspension} from '#/state/session/additional-moderation-authorities'
 import {Takendown, useAccountSuspension} from '#/screens/Takendown'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
@@ -44,7 +44,7 @@ export function SuspensionBanner() {
   if (!suspension || isDismissed) return null
 
   const label = suspension.label
-  const isMirrored = label?.src === BLUESKY_MOD_LABELER
+  const isMirrored = !!label && isMirroredBlueskySuspension(label)
 
   return (
     <View

@@ -33,21 +33,32 @@ export const BLACKSKY_MOD_SERVICE: Service = `${BLACKSKY_MOD_SERVICE_DID}#atprot
 /** Bluesky's moderation labeler (mod.bsky.app). */
 export const BLUESKY_MOD_LABELER = 'did:plc:ar7c4by46qjdydhdevvrndac'
 
-const MIRRORED_ACCOUNT_ACTION_LABELS = new Set(['!takedown', '!suspend'])
+export const SUSPEND_LABEL_VALUES = new Set(['!takedown', '!suspend'])
+
+/**
+ * An account-level Bluesky takedown or suspension. This app applies these too,
+ * so only its own moderators can lift them here.
+ */
+export function isMirroredBlueskySuspension(label: {
+  src: string
+  uri: string
+  val: string
+}): boolean {
+  return (
+    label.src === BLUESKY_MOD_LABELER &&
+    label.uri.startsWith('did:') &&
+    SUSPEND_LABEL_VALUES.has(label.val)
+  )
+}
 
 export function getLabelAppealService(label: {
   src: DidString
   uri: string
   val: string
 }): Service {
-  if (
-    label.src === BLUESKY_MOD_LABELER &&
-    label.uri.startsWith('did:') &&
-    MIRRORED_ACCOUNT_ACTION_LABELS.has(label.val)
-  ) {
-    return BLACKSKY_MOD_SERVICE
-  }
-  return `${label.src}#atproto_labeler`
+  return isMirroredBlueskySuspension(label)
+    ? BLACKSKY_MOD_SERVICE
+    : `${label.src}#atproto_labeler`
 }
 
 const MODERATION_AUTHORITIES: {
