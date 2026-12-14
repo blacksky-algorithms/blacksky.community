@@ -3,7 +3,8 @@ import {useQuery} from '@tanstack/react-query'
 
 import {isXrpcError} from '#/lib/xrpc-error'
 import {STALE} from '#/state/queries'
-import {useAppviewClient} from '#/state/session'
+import {createQueryKey} from '#/state/queries/util'
+import {useAppviewClient, useSession} from '#/state/session'
 import {
   BLACKSKY_LABELER,
   BLUESKY_MOD_LABELER,
@@ -132,4 +133,42 @@ export function useProfileStatusSource(
       return {src, uri: label.uri, val: label.val, handle, email, appealUrl}
     },
   })
+}
+
+export type AccountSuspension = {
+  /** Absent for Blacksky's own AppView takedown, which carries no label. */
+  label?: {src: string; uri: string; val: string}
+  isSourceUnknown?: boolean
+}
+
+/**
+ * The AppView refuses the account's own profile when a moderation authority it
+ * redacts for has suspended the account, even though the PDS session is fine.
+ */
+export function useAccountSuspension(): AccountSuspension | undefined {
+  const {currentAccount} = useSession()
+  const client = useAppviewClient()
+  const did = currentAccount && !currentAccount.status ? currentAccount.did : ''
+  const {data: isSuspended = false} = useQuery({
+    queryKey: createQueryKey('account-suspended', {did}),
+    enabled: !!did,
+    staleTime: STALE.MINUTES.ONE,
+    queryFn: () =>
+      client.call(app.bsky.actor.getProfile, {actor: did as DidString}).then(
+        () => false,
+        (e: unknown) => classifyProfileError(e) === 'suspendedOrTakedown',
+      ),
+  })
+  const {
+    data: source,
+    isLoading,
+    isError,
+  } = useProfileStatusSource(did, {enabled: isSuspended, retryOnError: true})
+  if (!isSuspended || isLoading) return undefined
+  if (isError) return {isSourceUnknown: true}
+  return {
+    label: source
+      ? {src: source.src, uri: source.uri, val: source.val}
+      : undefined,
+  }
 }

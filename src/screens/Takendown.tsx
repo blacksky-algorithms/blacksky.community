@@ -2,29 +2,25 @@ import {useEffect, useState, useSyncExternalStore} from 'react'
 import {View} from 'react-native'
 import {KeyboardAwareScrollView} from 'react-native-keyboard-controller'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
-import {type DidString} from '@atproto/syntax'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
-import {useQuery} from '@tanstack/react-query'
 import {countGraphemes} from 'unicode-segmenter/grapheme'
 
 import {useBrand} from '#/lib/community/BrandContext'
 import {MAX_REPORT_REASON_GRAPHEME_LENGTH} from '#/lib/constants'
 import {matchXrpcError} from '#/lib/xrpc-error'
 import {listenSessionDropped} from '#/state/events'
-import {STALE} from '#/state/queries'
 import {
   useAppealModerationInboxSubjectMutation,
   useModerationInboxCacheMutation,
   useModerationInboxSubjectQuery,
 } from '#/state/queries/moderation-inbox'
 import {
+  type AccountSuspension,
   BLUESKY_MOD_EMAIL,
-  classifyProfileError,
-  useProfileStatusSource,
 } from '#/state/queries/profile-status'
-import {useAppviewClient, useSession, useSessionApi} from '#/state/session'
+import {useSession, useSessionApi} from '#/state/session'
 import {
   BLACKSKY_MOD_SERVICE_DID,
   isMirroredBlueskySuspension,
@@ -45,18 +41,16 @@ import {
 } from '#/components/moderation/appealErrors'
 import {P, Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
-import {app, tools} from '#/lexicons'
+import {tools} from '#/lexicons'
 
 const COL_WIDTH = 400
-
-type SuspensionLabel = {src: string; uri: string; val: string}
 
 export type TakendownProps = {
   /**
    * Set when the AppView suspends the account; absent for a PDS takedown. No
    * label means Blacksky's own AppView takedown.
    */
-  suspension?: {label?: SuspensionLabel; isSourceUnknown?: boolean}
+  suspension?: AccountSuspension
   /** Set when the PDS ended a taken-down account's session. */
   signedOutAccount?: SessionAccount
   onDismiss?: () => void
@@ -105,34 +99,6 @@ export function useTakendownScreen(): TakendownProps | undefined {
     }
   }
   return undefined
-}
-
-export function useAccountSuspension(): TakendownProps['suspension'] {
-  const {currentAccount} = useSession()
-  const client = useAppviewClient()
-  const did = currentAccount && !currentAccount.status ? currentAccount.did : ''
-  const {data: isSuspended = false} = useQuery({
-    queryKey: ['account-suspended', did],
-    enabled: !!did,
-    staleTime: STALE.MINUTES.ONE,
-    queryFn: () =>
-      client.call(app.bsky.actor.getProfile, {actor: did as DidString}).then(
-        () => false,
-        (e: unknown) => classifyProfileError(e) === 'suspendedOrTakedown',
-      ),
-  })
-  const {
-    data: source,
-    isLoading,
-    isError,
-  } = useProfileStatusSource(did, {enabled: isSuspended, retryOnError: true})
-  if (!isSuspended || isLoading) return undefined
-  if (isError) return {isSourceUnknown: true}
-  return {
-    label: source
-      ? {src: source.src, uri: source.uri, val: source.val}
-      : undefined,
-  }
 }
 
 export function Takendown({

@@ -5,10 +5,13 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
 import {HITSLOP_10} from '#/lib/constants'
-import {BLUESKY_MOD_EMAIL} from '#/state/queries/profile-status'
+import {
+  BLUESKY_MOD_EMAIL,
+  useAccountSuspension,
+} from '#/state/queries/profile-status'
 import {useAppviewClient} from '#/state/session'
 import {isMirroredBlueskySuspension} from '#/state/session/additional-moderation-authorities'
-import {Takendown, useAccountSuspension} from '#/screens/Takendown'
+import {Takendown} from '#/screens/Takendown'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {CircleInfo_Stroke2_Corner0_Rounded as CircleInfo} from '#/components/icons/CircleInfo'
