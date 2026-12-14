@@ -23,6 +23,7 @@ const account = (status?: string): SessionAccount => ({
 
 const mockCall = jest.fn()
 const mockSubmitAppeal = jest.fn()
+const mockInvalidateInbox = jest.fn()
 let mockCurrentAccount: SessionAccount | undefined
 let mockClient = {call: mockCall}
 
@@ -37,6 +38,7 @@ jest.mock('#/state/queries/moderation-inbox', () => ({
     mutate: mockSubmitAppeal,
     isPending: false,
   }),
+  useModerationInboxCacheMutation: () => mockInvalidateInbox,
 }))
 jest.mock('#/lib/community/BrandContext', () => ({
   useBrand: () => ({
@@ -272,6 +274,7 @@ describe('suspension screens', () => {
           val: '!suspend',
         },
       }),
+      expect.anything(),
     )
   })
 
@@ -305,7 +308,16 @@ describe('suspension screens', () => {
           val: '!takedown',
         },
       }),
+      expect.anything(),
     )
+
+    const updatedSubject = {appeal: {state: 'pending'}}
+    const [, options] = mockSubmitAppeal.mock.calls[0] as [
+      unknown,
+      {onSuccess: (subject: unknown) => void},
+    ]
+    options.onSuccess(updatedSubject)
+    expect(mockInvalidateInbox).toHaveBeenCalledWith(updatedSubject)
   })
 
   it('hides the banner when dismissed until the next sign-in', async () => {
@@ -365,6 +377,7 @@ describe('suspension screens', () => {
       expect.objectContaining({
         action: {$type: 'tools.ozone.inbox.appealActionedSubject#takedownRef'},
       }),
+      expect.anything(),
     )
   })
 

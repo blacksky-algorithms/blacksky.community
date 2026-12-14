@@ -16,6 +16,7 @@ import {listenSessionDropped} from '#/state/events'
 import {STALE} from '#/state/queries'
 import {
   useAppealModerationInboxSubjectMutation,
+  useModerationInboxCacheMutation,
   useModerationInboxSubjectQuery,
 } from '#/state/queries/moderation-inbox'
 import {
@@ -160,6 +161,7 @@ export function Takendown({
     isPending,
     error,
   } = useAppealModerationInboxSubjectMutation(BLACKSKY_MOD_SERVICE_DID)
+  const invalidateInbox = useModerationInboxCacheMutation()
 
   const reasonGraphemeLength = countGraphemes(reason)
   const isOverMaxLength =
@@ -193,19 +195,22 @@ export function Takendown({
 
   const onSubmitAppeal = () => {
     if (!currentAccount) return
-    submitAppeal({
-      action: label
-        ? {
-            $type: 'tools.ozone.inbox.appealActionedSubject#labelRef',
-            val: label.val,
-          }
-        : {$type: 'tools.ozone.inbox.appealActionedSubject#takedownRef'},
-      subject: {
-        $type: 'com.atproto.admin.defs#repoRef',
-        did: currentAccount.did,
+    submitAppeal(
+      {
+        action: label
+          ? {
+              $type: 'tools.ozone.inbox.appealActionedSubject#labelRef',
+              val: label.val,
+            }
+          : {$type: 'tools.ozone.inbox.appealActionedSubject#takedownRef'},
+        subject: {
+          $type: 'com.atproto.admin.defs#repoRef',
+          did: currentAccount.did,
+        },
+        reason,
       },
-      reason,
-    })
+      {onSuccess: updatedSubject => void invalidateInbox(updatedSubject)},
+    )
   }
 
   const formatDate = (date: string) =>
