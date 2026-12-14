@@ -300,6 +300,24 @@ describe('suspension screens', () => {
     )
   })
 
+  it('names Blacksky when both Bluesky and Blacksky suspended the account', async () => {
+    mockCurrentAccount = account()
+    mockAppview({
+      suspended: true,
+      labels: [
+        {src: BLUESKY_MOD_LABELER, val: '!takedown'},
+        {src: BLACKSKY_LABELER, val: '!suspend'},
+      ],
+    })
+    renderScreen()
+    await settle()
+
+    expect(
+      screen.getByText('Blacksky Moderation suspended your account'),
+    ).toBeTruthy()
+    expect(screen.queryByText(/moderation@blueskyweb.xyz/)).toBeNull()
+  })
+
   it('treats a suspension with no label as a Blacksky takedown', async () => {
     mockCurrentAccount = account()
     mockAppview({suspended: true, labels: []})

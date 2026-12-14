@@ -101,9 +101,11 @@ export function useProfileStatusSource(
         sources: KNOWN_MOD_DIDS as DidString[],
       })
 
-      const label = labelsRes.labels.find(
+      const suspensions = labelsRes.labels.filter(
         l => !l.neg && SUSPEND_LABEL_VALUES.has(l.val),
       )
+      const label =
+        suspensions.find(l => l.src === BLACKSKY_MOD_DID) ?? suspensions[0]
       if (!label) return null
 
       const src = label.src

@@ -106,10 +106,6 @@ export function useTakendownScreen(): TakendownProps | undefined {
   return undefined
 }
 
-/**
- * The AppView refuses the account's own profile when a moderation authority it
- * redacts for has suspended the account, even though the PDS session is fine.
- */
 export function useAccountSuspension(): TakendownProps['suspension'] {
   const {currentAccount} = useSession()
   const client = useAppviewClient()

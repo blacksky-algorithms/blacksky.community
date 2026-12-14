@@ -30,10 +30,7 @@ export const BLACKSKY_LABELER = 'did:plc:d2mkddsbmnrgr3domzg5qexf'
 export const BLACKSKY_MOD_SERVICE_DID = MOD_PROXY_DID || BLACKSKY_LABELER
 export const BLACKSKY_MOD_SERVICE: Service = `${BLACKSKY_MOD_SERVICE_DID}#atproto_labeler`
 
-/**
- * Bluesky's moderation labeler (mod.bsky.app). This app mirrors its account
- * takedown and suspension labels, so only this app's moderators can lift them.
- */
+/** Bluesky's moderation labeler (mod.bsky.app). */
 export const BLUESKY_MOD_LABELER = 'did:plc:ar7c4by46qjdydhdevvrndac'
 
 const MIRRORED_ACCOUNT_ACTION_LABELS = new Set(['!takedown', '!suspend'])
