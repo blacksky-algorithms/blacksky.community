@@ -1,4 +1,4 @@
-import {useEffect, useState, useSyncExternalStore} from 'react'
+import {useState} from 'react'
 import {View} from 'react-native'
 import {KeyboardAwareScrollView} from 'react-native-keyboard-controller'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
@@ -10,7 +10,6 @@ import {countGraphemes} from 'unicode-segmenter/grapheme'
 import {useBrand} from '#/lib/community/BrandContext'
 import {MAX_REPORT_REASON_GRAPHEME_LENGTH} from '#/lib/constants'
 import {matchXrpcError} from '#/lib/xrpc-error'
-import {listenSessionDropped} from '#/state/events'
 import {
   useAppealModerationInboxSubjectMutation,
   useModerationInboxCacheMutation,
@@ -57,35 +56,13 @@ export type TakendownProps = {
   startAppealing?: boolean
 }
 
-/*
- * Read during render rather than set from the event: the session store drops
- * the account synchronously, and a state update from the event would land one
- * render later, after the logged-out app has already mounted.
- */
-let droppedTakendownAccount: SessionAccount | undefined
-function subscribeDroppedAccount(onChange: () => void) {
-  return listenSessionDropped(account => {
-    droppedTakendownAccount =
-      account?.status === 'takendown' ? account : undefined
-    onChange()
-  })
-}
-const getDroppedAccount = () => droppedTakendownAccount
-
 /**
  * Which suspended state, if any, replaces the app: a PDS takedown, or a
  * taken-down session the PDS refused to refresh.
  */
 export function useTakendownScreen(): TakendownProps | undefined {
-  const {currentAccount} = useSession()
-  const droppedAccount = useSyncExternalStore(
-    subscribeDroppedAccount,
-    getDroppedAccount,
-  )
+  const {currentAccount, droppedTakendownAccount: droppedAccount} = useSession()
   const [dismissedAccount, setDismissedAccount] = useState<SessionAccount>()
-  useEffect(() => {
-    if (currentAccount) droppedTakendownAccount = undefined
-  }, [currentAccount])
 
   if (currentAccount?.status === 'takendown') return {}
   if (

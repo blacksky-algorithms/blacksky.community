@@ -805,6 +805,9 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         a => a.did === state.currentBundleState.did,
       ),
       hasSession: !!state.currentBundleState.did,
+      droppedTakendownAccount: state.accounts.find(
+        a => a.did === state.droppedTakendownDid,
+      ),
     }),
     [state],
   )

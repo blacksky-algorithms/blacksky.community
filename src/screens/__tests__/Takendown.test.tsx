@@ -3,7 +3,6 @@ import {I18nProvider} from '@lingui/react'
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {act, fireEvent, render, screen} from '@testing-library/react-native'
 
-import {emitSessionDropped} from '#/state/events'
 import {
   BLACKSKY_LABELER,
   BLUESKY_MOD_LABELER,
@@ -25,6 +24,7 @@ const mockCall = jest.fn()
 const mockSubmitAppeal = jest.fn()
 const mockInvalidateInbox = jest.fn()
 let mockCurrentAccount: SessionAccount | undefined
+let mockDroppedAccount: SessionAccount | undefined
 let mockSubject:
   | {
       appeal?: {state: string; outcome?: string}
@@ -34,7 +34,10 @@ let mockSubject:
 let mockClient = {call: mockCall}
 
 jest.mock('#/state/session', () => ({
-  useSession: () => ({currentAccount: mockCurrentAccount}),
+  useSession: () => ({
+    currentAccount: mockCurrentAccount,
+    droppedTakendownAccount: mockDroppedAccount,
+  }),
   useSessionApi: () => ({logoutCurrentAccount: jest.fn()}),
   useAppviewClient: () => mockClient,
 }))
@@ -231,6 +234,7 @@ describe('suspension screens', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockCurrentAccount = undefined
+    mockDroppedAccount = undefined
     mockSubject = undefined
     mockClient = {call: mockCall}
   })
@@ -451,48 +455,35 @@ describe('suspension screens', () => {
   })
 
   it('keeps a dropped taken-down session on the screen until dismissed', async () => {
+    mockDroppedAccount = account('takendown')
     renderScreen()
     await settle()
-    expect(screen.getByText('app')).toBeTruthy()
 
-    act(() => emitSessionDropped(account('takendown')))
     expect(
       screen.getByText('Sign in again to check on your appeal.'),
     ).toBeTruthy()
-
     fireEvent.press(screen.getByLabelText('Sign in'))
     expect(screen.getByTestId('takendownLoginForm')).toBeTruthy()
   })
 
   it('returns to the app when the dropped-session screen is closed', async () => {
+    mockDroppedAccount = account('takendown')
     renderScreen()
     await settle()
 
-    act(() => emitSessionDropped(account('takendown')))
     fireEvent.press(screen.getByLabelText('Close'))
     expect(screen.getByText('app')).toBeTruthy()
   })
 
-  it('ignores a dropped session that was not taken down', async () => {
+  it('shows the signed-in takedown screen once the account signs back in', async () => {
+    mockDroppedAccount = account('takendown')
+    mockCurrentAccount = account('takendown')
     renderScreen()
     await settle()
 
-    act(() => emitSessionDropped(account()))
-    expect(screen.getByText('app')).toBeTruthy()
-  })
-
-  it('forgets the dropped session after signing back in', async () => {
-    const {rerender} = renderScreen()
-    await settle()
-    act(() => emitSessionDropped(account('takendown')))
-
-    mockCurrentAccount = account('takendown')
-    rerender()
-    await settle()
     expect(screen.getByLabelText('Appeal suspension')).toBeTruthy()
-
-    mockCurrentAccount = undefined
-    rerender()
-    expect(screen.getByText('app')).toBeTruthy()
+    expect(
+      screen.queryByText('Sign in again to check on your appeal.'),
+    ).toBeNull()
   })
 })

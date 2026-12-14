@@ -11,6 +11,7 @@ export type SessionStateContext = {
   accounts: SessionAccount[]
   currentAccount: SessionAccount | undefined
   hasSession: boolean
+  droppedTakendownAccount?: SessionAccount
 }
 
 export type SessionApiContext = {
