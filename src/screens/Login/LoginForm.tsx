@@ -230,7 +230,7 @@ export const LoginForm = ({
           ),
         )
       } else if (e instanceof AccountTakendownError) {
-        ax.metric('signin:failure', {reason: 'unknown'})
+        ax.metric('signin:failure', {reason: 'takendown'})
         setTakendown({identifier, service: e.service})
       } else if (isHandleResolutionError(e)) {
         logger.warn('Failed to resolve handle during sign-in', {

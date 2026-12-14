@@ -140,11 +140,11 @@ function xrpcError(error: string, message: string, status: number) {
 const SERVICE = 'https://blacksky.app'
 const HANDLE = 'alice.blacksky.app'
 
-function renderTakendownForm() {
+function renderTakendownForm(identifier = HANDLE) {
   const onPressBack = jest.fn()
   render(
     <TakendownLoginForm
-      identifier={HANDLE}
+      identifier={identifier}
       service={SERVICE}
       onPressBack={onPressBack}
     />,
@@ -193,11 +193,18 @@ describe('TakendownLoginForm', () => {
     jest.clearAllMocks()
   })
 
+  it('does not show a typed DID as a handle', () => {
+    renderTakendownForm('did:plc:alice')
+    expect(
+      screen.getByText('To appeal, sign in with your password.'),
+    ).toBeTruthy()
+  })
+
   it('signs in with the password session login', async () => {
     mockLogin.mockResolvedValue(undefined)
     renderTakendownForm()
     expect(
-      screen.getByText(`@${HANDLE} is suspended.`, {exact: false}),
+      screen.getByText(`To appeal, sign in to @${HANDLE} with your password.`),
     ).toBeTruthy()
 
     await submitPassword()

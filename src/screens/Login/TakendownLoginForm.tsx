@@ -123,9 +123,11 @@ export function TakendownLoginForm({
       testID="takendownLoginForm"
       titleText={<Trans>Account suspended</Trans>}>
       <Text style={[a.text_md, a.leading_snug]}>
-        <Trans>
-          @{identifier} is suspended. To appeal, sign in with your password.
-        </Trans>
+        {identifier.startsWith('did:') ? (
+          <Trans>To appeal, sign in with your password.</Trans>
+        ) : (
+          <Trans>To appeal, sign in to @{identifier} with your password.</Trans>
+        )}
       </Text>
       <View>
         <TextField.LabelText>
