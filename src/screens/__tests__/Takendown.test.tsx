@@ -25,6 +25,12 @@ const mockCall = jest.fn()
 const mockSubmitAppeal = jest.fn()
 const mockInvalidateInbox = jest.fn()
 let mockCurrentAccount: SessionAccount | undefined
+let mockSubject:
+  | {
+      appeal?: {state: string; outcome?: string}
+      availableActions?: string[]
+    }
+  | undefined
 let mockClient = {call: mockCall}
 
 jest.mock('#/state/session', () => ({
@@ -33,7 +39,10 @@ jest.mock('#/state/session', () => ({
   useAppviewClient: () => mockClient,
 }))
 jest.mock('#/state/queries/moderation-inbox', () => ({
-  useModerationInboxSubjectQuery: () => ({isLoading: false}),
+  useModerationInboxSubjectQuery: () => ({
+    isLoading: false,
+    data: mockSubject ? {pages: [mockSubject]} : undefined,
+  }),
   useAppealModerationInboxSubjectMutation: () => ({
     mutate: mockSubmitAppeal,
     isPending: false,
@@ -222,6 +231,7 @@ describe('suspension screens', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockCurrentAccount = undefined
+    mockSubject = undefined
     mockClient = {call: mockCall}
   })
 
@@ -233,6 +243,31 @@ describe('suspension screens', () => {
     expect(screen.getByText('Your account has been suspended')).toBeTruthy()
     expect(screen.getByLabelText('Appeal suspension')).toBeTruthy()
     expect(mockCall).not.toHaveBeenCalled()
+  })
+
+  it('offers a new appeal when Ozone does, despite an earlier approved appeal', async () => {
+    mockCurrentAccount = account('takendown')
+    mockSubject = {
+      appeal: {state: 'resolved', outcome: 'approved'},
+      availableActions: ['appeal'],
+    }
+    renderScreen()
+    await settle()
+
+    expect(screen.getByLabelText('Appeal suspension')).toBeTruthy()
+    expect(screen.queryByText('Your appeal was approved.')).toBeNull()
+  })
+
+  it('shows the decision when Ozone offers no new appeal', async () => {
+    mockCurrentAccount = account('takendown')
+    mockSubject = {appeal: {state: 'resolved', outcome: 'denied'}}
+    renderScreen()
+    await settle()
+
+    expect(screen.queryByLabelText('Appeal suspension')).toBeNull()
+    expect(
+      screen.getByText('Your appeal was reviewed and the decision stands.'),
+    ).toBeTruthy()
   })
 
   it('stays hidden when the account profile loads', async () => {

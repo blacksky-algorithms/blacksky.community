@@ -184,14 +184,18 @@ export function Takendown({
     errorKind === 'decided' ||
     errorKind === 'notAppealable' ||
     errorKind === 'windowClosed'
+  const subject = subjectQuery.data?.pages[0]
+  // Ozone keeps a resolved appeal's state while offering a new appeal for a newer action.
+  const isAppealOffered = subject
+    ? !!subject.availableActions?.includes('appeal')
+    : appeal?.state !== 'resolved' && appeal?.state !== 'expired'
   const canAppeal =
     !signedOutAccount &&
     !isSourceUnknown &&
     !isLoadingStatus &&
     !isPendingAppeal &&
     !isFinalError &&
-    appeal?.state !== 'resolved' &&
-    appeal?.state !== 'expired'
+    isAppealOffered
 
   const onSubmitAppeal = () => {
     if (!currentAccount) return
@@ -383,6 +387,8 @@ export function Takendown({
     ) : (
       <Trans>Your appeal is being reviewed.</Trans>
     )
+  } else if (canAppeal) {
+    appealStatus = null
   } else if (appeal?.state === 'resolved' && appeal.outcome === 'approved') {
     appealStatus = <Trans>Your appeal was approved.</Trans>
   } else if (appeal?.state === 'resolved') {
