@@ -34,6 +34,10 @@ import * as Dialog from '#/components/Dialog'
 import * as Layout from '#/components/Layout'
 import {InlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
+import {
+  appealErrorMessage,
+  classifyAppealError,
+} from '#/components/moderation/appealErrors'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
@@ -376,24 +380,10 @@ function AppealDialog({
     appeal.error,
     tools.ozone.inbox.appealActionedSubject,
   )
-  let errorMessage: string
-  switch (errorCode) {
-    case 'AlreadyAppealed':
-      errorMessage = l`This subject has already been appealed.`
-      break
-    case 'AppealWindowExpired':
-      errorMessage = l`The appeal window has closed.`
-      break
-    case 'NotAppealable':
-      errorMessage = l`This subject can no longer be appealed.`
-      break
-    case 'InvalidAppealSubject':
-      errorMessage = l`This content could not be appealed. Please reload the notice and try again.`
-      break
-    default:
-      errorMessage = l`Failed to submit appeal. Please try again.`
-      break
-  }
+  const errorMessage = appealErrorMessage(
+    i18n,
+    classifyAppealError(appeal.error),
+  )
 
   const detailsLength = countGraphemes(details)
   const isOverLimit = detailsLength > MAX_REPORT_REASON_GRAPHEME_LENGTH
