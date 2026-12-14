@@ -77,10 +77,10 @@ export function useProfileStatusSource(
   did: string | undefined,
   {
     enabled = true,
-    pollUntilFound = false,
+    retryOnError = false,
   }: {
     enabled?: boolean
-    pollUntilFound?: boolean
+    retryOnError?: boolean
   } = {},
 ) {
   const client = useAppviewClient()
@@ -90,7 +90,9 @@ export function useProfileStatusSource(
     retry: false,
     enabled: !!did && enabled,
     refetchInterval: query =>
-      pollUntilFound && !query.state.data ? STALE.SECONDS.THIRTY : false,
+      retryOnError && query.state.status === 'error'
+        ? STALE.SECONDS.THIRTY
+        : false,
     queryFn: async () => {
       if (!did) return null
 

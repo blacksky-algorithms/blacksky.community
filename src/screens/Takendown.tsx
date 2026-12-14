@@ -52,10 +52,10 @@ type SuspensionLabel = {src: string; val: string}
 
 export type TakendownProps = {
   /**
-   * Set when the AppView suspends the account; absent for a PDS takedown. The
-   * label is absent while the suspending labeler is still unknown.
+   * Set when the AppView suspends the account; absent for a PDS takedown. No
+   * label means Blacksky's own AppView takedown.
    */
-  suspension?: {label?: SuspensionLabel}
+  suspension?: {label?: SuspensionLabel; isSourceUnknown?: boolean}
   /** Set when the PDS ended a taken-down account's session. */
   signedOutAccount?: SessionAccount
   onDismiss?: () => void
@@ -124,11 +124,13 @@ export function useAccountSuspension(): TakendownProps['suspension'] {
         (e: unknown) => classifyProfileError(e) === 'suspendedOrTakedown',
       ),
   })
-  const {data: source, isLoading} = useProfileStatusSource(did, {
-    enabled: isSuspended,
-    pollUntilFound: true,
-  })
+  const {
+    data: source,
+    isLoading,
+    isError,
+  } = useProfileStatusSource(did, {enabled: isSuspended, retryOnError: true})
   if (!isSuspended || isLoading) return undefined
+  if (isError) return {isSourceUnknown: true}
   return {label: source ? {src: source.src, val: source.val} : undefined}
 }
 
@@ -150,7 +152,7 @@ export function Takendown({
   const [reason, setReason] = useState('')
   const label = suspension?.label
   const isMirrored = label?.src === BLUESKY_MOD_LABELER
-  const isSourceUnknown = !!suspension && !label
+  const isSourceUnknown = !!suspension?.isSourceUnknown
 
   const subjectQuery = useModerationInboxSubjectQuery({
     moderationService: BLACKSKY_MOD_SERVICE_DID,

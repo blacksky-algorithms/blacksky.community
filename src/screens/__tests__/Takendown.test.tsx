@@ -300,23 +300,56 @@ describe('suspension screens', () => {
     )
   })
 
-  it.each([
-    ['no label is found', []],
-    ['the label lookup fails', new Error('Upstream failure')],
-  ])('offers no appeal and names no service when %s', async (_, labels) => {
+  it('treats a suspension with no label as a Blacksky takedown', async () => {
     mockCurrentAccount = account()
-    mockAppview({suspended: true, labels})
+    mockAppview({suspended: true, labels: []})
     renderScreen()
     await settle()
 
-    expect(screen.getByText('Your account is suspended')).toBeTruthy()
-    expect(screen.queryByText(/Moderation suspended/)).toBeNull()
-    expect(screen.queryByLabelText('Appeal')).toBeNull()
-    expect(screen.queryByLabelText('Request review on Blacksky')).toBeNull()
+    expect(
+      screen.getByText('Blacksky Moderation suspended your account'),
+    ).toBeTruthy()
+    fireEvent.press(screen.getByLabelText('Appeal'))
+    fireEvent.press(screen.getByLabelText('Submit appeal'))
+    expect(mockSubmitAppeal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: {$type: 'tools.ozone.inbox.appealActionedSubject#takedownRef'},
+      }),
+    )
+  })
 
-    fireEvent.press(screen.getByLabelText('Details'))
-    expect(screen.getByText(/checking which moderation service/)).toBeTruthy()
-    expect(screen.queryByLabelText('Appeal suspension')).toBeNull()
+  it('names no service and offers no appeal while the lookup fails, then retries', async () => {
+    jest.useFakeTimers({
+      doNotFake: ['setTimeout', 'setImmediate', 'nextTick', 'queueMicrotask'],
+    })
+    try {
+      mockCurrentAccount = account()
+      mockAppview({suspended: true, labels: new Error('Upstream failure')})
+      renderScreen()
+      await settle()
+
+      expect(screen.getByText('Your account is suspended')).toBeTruthy()
+      expect(screen.queryByText(/Moderation suspended/)).toBeNull()
+      expect(screen.queryByLabelText('Appeal')).toBeNull()
+      expect(screen.queryByLabelText('Request review on Blacksky')).toBeNull()
+
+      fireEvent.press(screen.getByLabelText('Details'))
+      expect(screen.getByText(/checking which moderation service/)).toBeTruthy()
+      expect(screen.queryByLabelText('Appeal suspension')).toBeNull()
+      fireEvent.press(screen.getByLabelText('Close'))
+
+      mockAppview({
+        suspended: true,
+        labels: [{src: BLUESKY_MOD_LABELER, val: '!suspend'}],
+      })
+      act(() => jest.advanceTimersByTime(30_000))
+      await settle()
+      expect(
+        screen.getByText('Bluesky Moderation suspended your account'),
+      ).toBeTruthy()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('keeps a dropped taken-down session on the screen until dismissed', async () => {

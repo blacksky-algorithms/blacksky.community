@@ -67,7 +67,7 @@ export function SuspensionBanner() {
           {maxWidth: 600},
         ]}>
         <Text style={[a.text_md, a.font_semi_bold, a.leading_snug]}>
-          {!label ? (
+          {suspension.isSourceUnknown ? (
             <Trans>Your account is suspended</Trans>
           ) : isMirrored ? (
             <Trans>Bluesky Moderation suspended your account</Trans>
@@ -76,7 +76,7 @@ export function SuspensionBanner() {
           )}
         </Text>
         <Text style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
-          {!label ? (
+          {suspension.isSourceUnknown ? (
             <Trans>
               Your posts are hidden on Blacksky. We're checking which moderation
               service made this decision.
@@ -98,7 +98,7 @@ export function SuspensionBanner() {
           )}
         </Text>
         <View style={[a.flex_row, a.flex_wrap, a.gap_sm, a.pt_xs]}>
-          {label && (
+          {!suspension.isSourceUnknown && (
             <Button
               size="small"
               color="primary"
