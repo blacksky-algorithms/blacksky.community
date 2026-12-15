@@ -1,3 +1,4 @@
+import {PLC_DIRECTORY_URL} from '#/env'
 import {LRU} from './direct-fetch-record'
 
 const serviceCache = new LRU<`did:${string}`, string>()
@@ -5,7 +6,7 @@ const serviceCache = new LRU<`did:${string}`, string>()
 export async function resolvePdsServiceUrl(did: `did:${string}`) {
   return await serviceCache.getOrTryInsertWith(did, async () => {
     const docUrl = did.startsWith('did:plc:')
-      ? `https://plc.directory/${did}`
+      ? `${PLC_DIRECTORY_URL}/${did}`
       : `https://${did.substring(8)}/.well-known/did.json`
 
     // TODO: validate!

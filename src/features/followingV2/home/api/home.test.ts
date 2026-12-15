@@ -28,7 +28,12 @@ function post(name: string) {
 function createHomeApi({
   timelineCursor,
   startCursor,
-}: {timelineCursor?: string; startCursor?: string} = {}) {
+  discoverFails,
+}: {
+  timelineCursor?: string
+  startCursor?: string
+  discoverFails?: boolean
+} = {}) {
   const call = jest.fn(
     (
       method: unknown,
@@ -42,6 +47,7 @@ function createHomeApi({
         }
       }
       if (method === app.bsky.feed.getFeed) {
+        if (discoverFails) throw new Error('400 Bad Request')
         return {cursor: 'next', feed: [post(`discover-${params.cursor}`)]}
       }
       throw new Error('Unexpected request')
@@ -89,6 +95,19 @@ describe('HomeFeedAPI', () => {
       source: 'discover',
       feed: [post('timeline-last'), FALLBACK_MARKER_POST, post('discover-')],
     })
+    expect(requested()).toEqual(['timeline last', 'discover '])
+  })
+
+  it('ends with Following when Discover fails', async () => {
+    setDev(false)
+    const {api, requested} = createHomeApi({
+      startCursor: 'start',
+      discoverFails: true,
+    })
+
+    const res = await api.fetch({cursor: 'last', limit: 30})
+
+    expect(res).toEqual({startCursor: 'start', feed: [post('timeline-last')]})
     expect(requested()).toEqual(['timeline last', 'discover '])
   })
 
