@@ -11,6 +11,7 @@ import {useLabelInfo} from '#/lib/moderation/useLabelInfo'
 import {makeProfileLink} from '#/lib/routes/links'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {logger} from '#/logger'
+import {BLUESKY_MOD_EMAIL} from '#/state/queries/profile-status'
 import {useAppviewClient} from '#/state/session'
 import {
   BLACKSKY_MOD_SERVICE_DID,
@@ -135,6 +136,20 @@ export function AppealForm({
             .
           </Trans>
         </Text>
+        {isRedirected && (
+          <Text style={[a.text_md, a.leading_snug, a.pt_xs]}>
+            <Trans>
+              To appeal to Bluesky, email{' '}
+              <InlineLinkText
+                label={BLUESKY_MOD_EMAIL}
+                to={`mailto:${BLUESKY_MOD_EMAIL}`}
+                style={[a.text_md, a.leading_snug]}>
+                {BLUESKY_MOD_EMAIL}
+              </InlineLinkText>
+              .
+            </Trans>
+          </Text>
+        )}
       </View>
       {error && (
         <Admonition type="error" style={[a.mt_sm]}>

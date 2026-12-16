@@ -46,7 +46,9 @@ jest.mock('#/components/Link', () => {
   const {Text} = require('react-native') as typeof import('react-native')
   return {
     InlineLinkText: ({to, children}: {to: string; children: string}) => (
-      <Text testID="appealDestination" accessibilityHint={to}>
+      <Text
+        testID={to.startsWith('mailto:') ? 'blueskyEmail' : 'appealDestination'}
+        accessibilityHint={to}>
         {children}
       </Text>
     ),
@@ -148,6 +150,9 @@ describe('AppealForm destination', () => {
         BLACKSKY_MOD_SERVICE_DID,
       )
       expect(screen.queryByText('@moderation.bsky.app')).toBeNull()
+      expect(screen.getByTestId('blueskyEmail').props.accessibilityHint).toBe(
+        'mailto:moderation@blueskyweb.xyz',
+      )
 
       await submit()
       expect(mockCall).toHaveBeenCalledWith(
@@ -164,6 +169,7 @@ describe('AppealForm destination', () => {
     const destination = screen.getByTestId('appealDestination')
     expect(destination.props.children).toContain('@moderation.bsky.app')
     expect(destination.props.accessibilityHint).toContain(BLUESKY_MOD_LABELER)
+    expect(screen.queryByTestId('blueskyEmail')).toBeNull()
 
     await submit()
     expect(mockCall).toHaveBeenCalledWith(
