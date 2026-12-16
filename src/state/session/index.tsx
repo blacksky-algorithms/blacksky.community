@@ -260,7 +260,9 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         sessionEvent === 'expired' &&
         store.getState().currentBundleState.bundle === bundle
       ) {
-        emitSessionDropped()
+        emitSessionDropped(
+          store.getState().accounts.find(a => a.did === accountDid),
+        )
       }
       // Bundle identity prevents stale sessions from changing the active account.
       store.dispatch({
@@ -803,6 +805,9 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         a => a.did === state.currentBundleState.did,
       ),
       hasSession: !!state.currentBundleState.did,
+      droppedTakendownAccount: state.accounts.find(
+        a => a.did === state.droppedTakendownDid,
+      ),
     }),
     [state],
   )

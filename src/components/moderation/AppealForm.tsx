@@ -10,15 +10,20 @@ import {useLabelSubject} from '#/lib/moderation'
 import {useLabelInfo} from '#/lib/moderation/useLabelInfo'
 import {makeProfileLink} from '#/lib/routes/links'
 import {sanitizeHandle} from '#/lib/strings/handles'
-import {matchXrpcError} from '#/lib/xrpc-error'
 import {logger} from '#/logger'
+import {BLUESKY_MOD_EMAIL} from '#/state/queries/profile-status'
 import {useAppviewClient} from '#/state/session'
+import {
+  BLACKSKY_MOD_SERVICE_DID,
+  getLabelAppealService,
+} from '#/state/session/additional-moderation-authorities'
 import {atoms as a, useBreakpoints} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import {InlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
+import {getAppealOutcome} from '#/components/moderation/appealErrors'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {IS_ANDROID} from '#/env'
@@ -33,7 +38,7 @@ export function AppealForm({
   control: Dialog.DialogOuterProps['control']
   onPressBack: () => void
 }) {
-  const {_} = useLingui()
+  const {_, i18n} = useLingui()
   const {labeler, strings} = useLabelInfo(label)
   const {gtMobile} = useBreakpoints()
   const [details, setDetails] = useState('')
@@ -43,7 +48,22 @@ export function AppealForm({
   const sourceName = labeler
     ? sanitizeHandle(labeler.creator.handle, '@')
     : label.src
+  const appealService = getLabelAppealService(label)
+  const isRedirected = appealService !== `${label.src}#atproto_labeler`
+  const destinationName = isRedirected
+    ? _(msg`Blacksky Moderation Service`)
+    : sourceName
+  const destinationProfile = isRedirected
+    ? {did: BLACKSKY_MOD_SERVICE_DID, handle: ''}
+    : labeler
+      ? labeler.creator
+      : {did: label.src, handle: ''}
   const [error, setError] = useState<string | null>(null)
+
+  const onSubmitted = () => {
+    control.close()
+    Toast.show(_(msg({message: 'Appeal submitted', context: 'toast'})))
+  }
 
   const {mutate, isPending} = useMutation({
     mutationFn: async () => {
@@ -71,29 +91,19 @@ export function AppealForm({
               },
           reason: details,
         },
-        // the appeal goes to the labeler that applied the label
-        {service: `${label.src}#atproto_labeler`},
+        {service: appealService},
       )
     },
     onError: err => {
-      if (
-        matchXrpcError(err, tools.ozone.inbox.appealActionedSubject) ===
-        'AlreadyAppealed'
-      ) {
-        setError(
-          _(
-            msg`You've already appealed this label and it's being reviewed by our moderation team.`,
-          ),
-        )
-      } else {
-        setError(_(msg`Failed to submit appeal, please try again.`))
+      const outcome = getAppealOutcome(i18n, err)
+      if (outcome.status === 'sent') {
+        onSubmitted()
+        return
       }
+      setError(outcome.message)
       logger.error('Failed to submit label appeal', {message: err})
     },
-    onSuccess: () => {
-      control.close()
-      Toast.show(_(msg({message: 'Appeal submitted', context: 'toast'})))
-    },
+    onSuccess: onSubmitted,
   })
 
   const onSubmit = () => mutate()
@@ -108,17 +118,29 @@ export function AppealForm({
           <Trans>
             This appeal will be sent to{' '}
             <InlineLinkText
-              label={sourceName}
-              to={makeProfileLink(
-                labeler ? labeler.creator : {did: label.src, handle: ''},
-              )}
+              label={destinationName}
+              to={makeProfileLink(destinationProfile)}
               onPress={() => control.close()}
               style={[a.text_md, a.leading_snug]}>
-              {sourceName}
+              {destinationName}
             </InlineLinkText>
             .
           </Trans>
         </Text>
+        {isRedirected && (
+          <Text style={[a.text_md, a.leading_snug, a.pt_xs]}>
+            <Trans>
+              To appeal to Bluesky, email{' '}
+              <InlineLinkText
+                label={BLUESKY_MOD_EMAIL}
+                to={`mailto:${BLUESKY_MOD_EMAIL}`}
+                style={[a.text_md, a.leading_snug]}>
+                {BLUESKY_MOD_EMAIL}
+              </InlineLinkText>
+              .
+            </Trans>
+          </Text>
+        )}
       </View>
       {error && (
         <Admonition type="error" style={[a.mt_sm]}>

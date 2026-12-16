@@ -13,7 +13,7 @@ import {useIsDrawerOpen, useSetDrawerOpen} from '#/state/shell'
 import {useCloseAllActiveElements} from '#/state/util'
 import {ErrorBoundary} from '#/view/com/util/ErrorBoundary'
 import {Deactivated} from '#/screens/Deactivated'
-import {Takendown} from '#/screens/Takendown'
+import {Takendown, useTakendownScreen} from '#/screens/Takendown'
 import {atoms as a, select, useBreakpoints, useTheme} from '#/alf'
 import {EmailDialog} from '#/components/dialogs/EmailDialog'
 import {LinkWarningDialog} from '#/components/dialogs/LinkWarning'
@@ -133,10 +133,11 @@ function DrawerLayout({children}: {children: React.ReactNode}) {
 export function Shell() {
   const t = useTheme()
   const {currentAccount} = useSession()
+  const takendown = useTakendownScreen()
   return (
     <View style={[a.util_screen_outer, t.atoms.bg]}>
-      {currentAccount?.status === 'takendown' ? (
-        <Takendown />
+      {takendown ? (
+        <Takendown {...takendown} />
       ) : currentAccount?.status === 'deactivated' ? (
         <Deactivated />
       ) : (

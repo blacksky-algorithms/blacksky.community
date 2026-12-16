@@ -20,6 +20,8 @@ export type State = {
   readonly accounts: SessionAccount[]
   readonly currentBundleState: BundleState
   needsPersist: boolean // Cleared after persistence is scheduled.
+  /** A taken-down account whose session the PDS refused to refresh. */
+  readonly droppedTakendownDid?: string
 }
 
 export type Action =
@@ -130,6 +132,9 @@ let reducer = (state: State, action: Action): State => {
           ? state.currentBundleState
           : createPublicBundleState(), // Log out if expired.
         needsPersist: true,
+        ...(!refreshedAccount && existingAccount.status === 'takendown'
+          ? {droppedTakendownDid: accountDid}
+          : {}),
       }
     }
     case 'switched-to-account': {

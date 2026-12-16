@@ -153,7 +153,8 @@ function InnerApp() {
   }, [isReady, l])
 
   useEffect(() => {
-    return listenSessionDropped(() => {
+    return listenSessionDropped(account => {
+      if (account?.status === 'takendown') return
       Toast.show(l`Sorry! Your session expired. Please sign in again.`, {
         type: 'info',
       })

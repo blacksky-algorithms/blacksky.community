@@ -1,5 +1,7 @@
 import {EventEmitter} from 'eventemitter3'
 
+import {type SessionAccount} from '#/state/session/types'
+
 type UnlistenFn = () => void
 
 const emitter = new EventEmitter()
@@ -25,10 +27,12 @@ export function listenPushNotificationOpened(fn: () => void): UnlistenFn {
   return () => emitter.off('push-notification-opened', fn)
 }
 
-export function emitSessionDropped() {
-  emitter.emit('session-dropped')
+export function emitSessionDropped(account?: SessionAccount) {
+  emitter.emit('session-dropped', account)
 }
-export function listenSessionDropped(fn: () => void): UnlistenFn {
+export function listenSessionDropped(
+  fn: (account?: SessionAccount) => void,
+): UnlistenFn {
   emitter.on('session-dropped', fn)
   return () => emitter.off('session-dropped', fn)
 }

@@ -375,6 +375,7 @@ export type Events = {
       | 'handleNotFound'
       | 'serviceUnavailable'
       | 'cancelled'
+      | 'takendown'
       | 'unknown'
   }
   'signin:backPressed': {

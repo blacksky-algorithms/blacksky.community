@@ -1156,6 +1156,47 @@ describe('session', () => {
     expect(state.accounts[0].accessJwt).toBe('alice-access-jwt-3')
   })
 
+  it.each([
+    ['records', 'takendown', 'alice-did'],
+    ['ignores', undefined, undefined],
+  ])(
+    '%s a dropped session by its takedown status until the next sign-in',
+    (_, status, expectedDid) => {
+      const bundle = makeBundle('https://alice.com')
+      const account = {
+        ...makeAccount('https://alice.com', {
+          active: !status,
+          did: 'alice-did',
+          handle: 'alice.test',
+          accessJwt: 'alice-access-jwt-1',
+          refreshJwt: 'alice-refresh-jwt-1',
+        }),
+        status,
+      }
+      let state = run(getInitialState([]), [
+        {type: 'switched-to-account', newBundle: bundle, newAccount: account},
+        {
+          type: 'received-session-event',
+          accountDid: 'alice-did',
+          bundle,
+          refreshedAccount: undefined,
+          sessionEvent: 'expired',
+        },
+      ])
+      expect(state.currentBundleState.did).toBeUndefined()
+      expect(state.droppedTakendownDid).toBe(expectedDid)
+
+      state = run(state, [
+        {
+          type: 'switched-to-account',
+          newBundle: makeBundle('https://alice.com'),
+          newAccount: account,
+        },
+      ])
+      expect(state.droppedTakendownDid).toBeUndefined()
+    },
+  )
+
   it('ignores updates from a stale bundle', () => {
     let state = getInitialState([])
 
