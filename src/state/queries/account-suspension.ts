@@ -13,10 +13,6 @@ export type AccountSuspension = {
   isSourceUnknown?: boolean
 }
 
-/**
- * The AppView refuses the account's own profile when a moderation authority it
- * redacts for has suspended the account, even though the PDS session is fine.
- */
 export function useAccountSuspension(): AccountSuspension | undefined {
   const {currentAccount} = useSession()
   const did = currentAccount && !currentAccount.status ? currentAccount.did : ''
