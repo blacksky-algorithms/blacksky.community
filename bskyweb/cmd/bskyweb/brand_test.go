@@ -637,6 +637,43 @@ func TestOAuthMetadata404ForUnknownHost(t *testing.T) {
 			t.Errorf("status: got %d, want %d", rec.Code, http.StatusOK)
 		}
 	})
+
+	t.Run("web and native metadata advertise identical permission-set scope", func(t *testing.T) {
+		singleBrandSrv := &Server{
+			brandClient: nil,
+			cfg:         &Config{brand: DefaultBrandConfig()},
+		}
+
+		webReq := httptest.NewRequest(http.MethodGet, "/oauth-client-metadata.json", nil)
+		webReq.Host = "blacksky.community"
+		webRec := httptest.NewRecorder()
+		if err := singleBrandSrv.OAuthClientMetadata(e.NewContext(webReq, webRec)); err != nil {
+			t.Fatalf("web metadata handler returned error: %v", err)
+		}
+
+		nativeReq := httptest.NewRequest(http.MethodGet, "/oauth-client-metadata-native.json", nil)
+		nativeReq.Host = "blacksky.community"
+		nativeRec := httptest.NewRecorder()
+		if err := singleBrandSrv.OAuthClientMetadataNative(e.NewContext(nativeReq, nativeRec)); err != nil {
+			t.Fatalf("native metadata handler returned error: %v", err)
+		}
+
+		var webBody, nativeBody map[string]interface{}
+		if err := json.Unmarshal(webRec.Body.Bytes(), &webBody); err != nil {
+			t.Fatalf("failed to parse web metadata: %v", err)
+		}
+		if err := json.Unmarshal(nativeRec.Body.Bytes(), &nativeBody); err != nil {
+			t.Fatalf("failed to parse native metadata: %v", err)
+		}
+
+		wantScope := "atproto transition:generic transition:email transition:chat.bsky identity:handle account:email?action=manage account:status?action=manage include:community.blacksky.authSpaces"
+		if got, _ := webBody["scope"].(string); got != wantScope {
+			t.Errorf("web scope: got %q, want %q", got, wantScope)
+		}
+		if got, _ := nativeBody["scope"].(string); got != wantScope {
+			t.Errorf("native scope: got %q, want %q", got, wantScope)
+		}
+	})
 }
 
 func TestFetchBrandPreviewNoToken(t *testing.T) {
