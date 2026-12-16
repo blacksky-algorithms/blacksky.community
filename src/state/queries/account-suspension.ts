@@ -1,3 +1,5 @@
+import {useState} from 'react'
+
 import {useProfileQuery} from '#/state/queries/profile'
 import {
   classifyProfileError,
@@ -18,9 +20,13 @@ export type AccountSuspension = {
 export function useAccountSuspension(): AccountSuspension | undefined {
   const {currentAccount} = useSession()
   const did = currentAccount && !currentAccount.status ? currentAccount.did : ''
-  const {error} = useProfileQuery({did: did || undefined})
-  const isSuspended =
+  const {error, isFetching} = useProfileQuery({did: did || undefined})
+  const isSuspendedNow =
     !!error && classifyProfileError(error) === 'suspendedOrTakedown'
+  // A refetch clears the error of a query that never loaded data, so hold the last settled answer meanwhile.
+  const [settled, setSettled] = useState(false)
+  if (!isFetching && settled !== isSuspendedNow) setSettled(isSuspendedNow)
+  const isSuspended = isFetching ? settled : isSuspendedNow
   const {
     data: source,
     isLoading,

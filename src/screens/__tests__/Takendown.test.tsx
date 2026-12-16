@@ -228,7 +228,10 @@ function renderScreen() {
     </I18nProvider>
   )
   const result = render(ui())
-  return {remount: (key: number) => result.rerender(ui(key))}
+  return {
+    queryClient,
+    remount: (key: number) => result.rerender(ui(key)),
+  }
 }
 
 function mockAppview({
@@ -397,6 +400,24 @@ describe('suspension screens', () => {
     ]
     options.onSuccess(updatedSubject)
     expect(mockInvalidateInbox).toHaveBeenCalledWith(updatedSubject)
+  })
+
+  it('keeps the notice and its dialog while the profile refetches', async () => {
+    mockCurrentAccount = account()
+    mockAppview({
+      suspended: true,
+      labels: [{src: BLACKSKY_LABELER, val: '!suspend'}],
+    })
+    const {queryClient} = renderScreen()
+    await settle()
+    fireEvent.press(screen.getByLabelText('Details'))
+
+    mockCall.mockImplementation(() => new Promise(() => {}))
+    act(() => void queryClient.refetchQueries({queryKey: ['profile']}))
+    await settle()
+
+    expect(screen.getByTestId('suspensionBanner')).toBeTruthy()
+    expect(screen.getByTestId('suspensionDialog')).toBeTruthy()
   })
 
   it('hides the banner when dismissed until the next sign-in', async () => {
