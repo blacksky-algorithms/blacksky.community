@@ -49,6 +49,8 @@ export type TakendownProps = {
   signedOutAccount?: SessionAccount
   onDismiss?: () => void
   startAppealing?: boolean
+  /** Render inside a dialog rather than as a full screen. */
+  inDialog?: boolean
 }
 
 /**
@@ -78,6 +80,7 @@ export function Takendown({
   signedOutAccount,
   onDismiss,
   startAppealing = false,
+  inDialog = false,
 }: TakendownProps) {
   const {_, i18n} = useLingui()
   const t = useTheme()
@@ -346,6 +349,95 @@ export function Takendown({
 
   const webLayout = IS_WEB && gtMobile
 
+  const content = (
+    <>
+      <Text style={[inDialog ? a.text_2xl : a.text_4xl, a.font_bold, a.pb_md]}>
+        {showForm ? (
+          <Trans>Appeal suspension</Trans>
+        ) : (
+          <Trans>Your account has been suspended</Trans>
+        )}
+      </Text>
+
+      {showForm ? (
+        <View style={[a.w_full, a.mt_xl]}>
+          <TextField.LabelText>
+            <Trans>Reason for appeal</Trans>
+          </TextField.LabelText>
+          <View style={[a.relative]}>
+            <TextField.Root
+              isInvalid={isOverMaxLength || outcome?.status === 'error'}>
+              <TextField.Input
+                label={_(msg`Reason for appeal`)}
+                value={reason}
+                onChangeText={setReason}
+                placeholder={_(msg`Why are you appealing?`)}
+                multiline
+                numberOfLines={5}
+                autoFocus
+                style={{paddingBottom: 40, minHeight: 150}}
+                maxLength={MAX_REPORT_REASON_GRAPHEME_LENGTH * 10}
+              />
+            </TextField.Root>
+            <View
+              style={[
+                a.absolute,
+                a.flex_row,
+                a.align_center,
+                a.pr_md,
+                a.pb_sm,
+                {bottom: 0, right: 0},
+              ]}>
+              <CharProgress
+                count={reasonGraphemeLength}
+                max={MAX_REPORT_REASON_GRAPHEME_LENGTH}
+              />
+            </View>
+          </View>
+          {outcome?.status === 'error' && (
+            <Text
+              style={[
+                a.text_md,
+                a.leading_snug,
+                {color: t.palette.negative_500},
+                a.mt_lg,
+              ]}>
+              {outcome.message}
+            </Text>
+          )}
+        </View>
+      ) : (
+        <>
+          <P style={[t.atoms.text_contrast_medium, a.leading_snug]}>
+            {explanation}
+          </P>
+          {(isLoadingStatus || isSourceUnknown) && (
+            <View style={[a.pt_lg, a.align_start]}>
+              <Loader />
+            </View>
+          )}
+          {appealStatus && (
+            <Admonition type="info" style={[a.mt_lg]}>
+              {appealStatus}
+            </Admonition>
+          )}
+        </>
+      )}
+    </>
+  )
+
+  if (inDialog) {
+    return (
+      <View>
+        {content}
+        <View style={[a.gap_sm, a.pt_2xl]}>
+          {primaryBtn}
+          {secondaryBtn}
+        </View>
+      </View>
+    )
+  }
+
   return (
     <View style={[a.util_screen_outer, a.flex_1]}>
       <KeyboardAwareScrollView style={[a.flex_1, t.atoms.bg]} centerContent>
@@ -354,78 +446,7 @@ export function Takendown({
             <Logo allowVariants={false} width={64} />
           </View>
 
-          <Text style={[a.text_4xl, a.font_bold, a.pb_md]}>
-            {showForm ? (
-              <Trans>Appeal suspension</Trans>
-            ) : (
-              <Trans>Your account has been suspended</Trans>
-            )}
-          </Text>
-
-          {showForm ? (
-            <View style={[a.w_full, a.mt_xl]}>
-              <TextField.LabelText>
-                <Trans>Reason for appeal</Trans>
-              </TextField.LabelText>
-              <View style={[a.relative]}>
-                <TextField.Root
-                  isInvalid={isOverMaxLength || outcome?.status === 'error'}>
-                  <TextField.Input
-                    label={_(msg`Reason for appeal`)}
-                    value={reason}
-                    onChangeText={setReason}
-                    placeholder={_(msg`Why are you appealing?`)}
-                    multiline
-                    numberOfLines={5}
-                    autoFocus
-                    style={{paddingBottom: 40, minHeight: 150}}
-                    maxLength={MAX_REPORT_REASON_GRAPHEME_LENGTH * 10}
-                  />
-                </TextField.Root>
-                <View
-                  style={[
-                    a.absolute,
-                    a.flex_row,
-                    a.align_center,
-                    a.pr_md,
-                    a.pb_sm,
-                    {bottom: 0, right: 0},
-                  ]}>
-                  <CharProgress
-                    count={reasonGraphemeLength}
-                    max={MAX_REPORT_REASON_GRAPHEME_LENGTH}
-                  />
-                </View>
-              </View>
-              {outcome?.status === 'error' && (
-                <Text
-                  style={[
-                    a.text_md,
-                    a.leading_snug,
-                    {color: t.palette.negative_500},
-                    a.mt_lg,
-                  ]}>
-                  {outcome.message}
-                </Text>
-              )}
-            </View>
-          ) : (
-            <>
-              <P style={[t.atoms.text_contrast_medium, a.leading_snug]}>
-                {explanation}
-              </P>
-              {(isLoadingStatus || isSourceUnknown) && (
-                <View style={[a.pt_lg, a.align_start]}>
-                  <Loader />
-                </View>
-              )}
-              {appealStatus && (
-                <Admonition type="info" style={[a.mt_lg]}>
-                  {appealStatus}
-                </Admonition>
-              )}
-            </>
-          )}
+          {content}
 
           {webLayout && (
             <View

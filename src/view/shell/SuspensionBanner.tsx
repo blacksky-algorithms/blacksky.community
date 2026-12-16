@@ -12,18 +12,18 @@ import {useSuspensionNoticeDismissal} from '#/state/shell/suspension-notice'
 import {Takendown} from '#/screens/Takendown'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
+import * as Dialog from '#/components/Dialog'
 import {CircleInfo_Stroke2_Corner0_Rounded as CircleInfo} from '#/components/icons/CircleInfo'
 import {TimesLarge_Stroke2_Corner0_Rounded as XIcon} from '#/components/icons/Times'
 import {SimpleInlineLinkText} from '#/components/Link'
-import {Portal} from '#/components/Portal'
 import {Text} from '#/components/Typography'
-import {IS_WEB} from '#/env'
 
 export function SuspensionBanner() {
   const {_} = useLingui()
   const t = useTheme()
   const suspension = useAccountSuspension()
-  const [opened, setOpened] = useState<'details' | 'appeal'>()
+  const [opened, setOpened] = useState<'details' | 'appeal'>('details')
+  const control = Dialog.useDialogControl()
   const {isDismissed, dismiss} = useSuspensionNoticeDismissal()
 
   if (!suspension || isDismissed) return null
@@ -76,7 +76,10 @@ export function SuspensionBanner() {
               label={
                 isMirrored ? _(msg`Request review on Blacksky`) : _(msg`Appeal`)
               }
-              onPress={() => setOpened('appeal')}>
+              onPress={() => {
+                setOpened('appeal')
+                control.open()
+              }}>
               <ButtonText>
                 {isMirrored ? (
                   <Trans>Request review on Blacksky</Trans>
@@ -90,7 +93,10 @@ export function SuspensionBanner() {
             size="small"
             color="secondary"
             label={_(msg`Details`)}
-            onPress={() => setOpened('details')}>
+            onPress={() => {
+              setOpened('details')
+              control.open()
+            }}>
             <ButtonText>
               <Trans>Details</Trans>
             </ButtonText>
@@ -104,23 +110,17 @@ export function SuspensionBanner() {
         hoverStyle={[a.bg_transparent, {opacity: 0.5}]}>
         <XIcon size="xs" style={t.atoms.text_contrast_medium} />
       </Button>
-      {opened && (
-        <Portal>
-          <View
-            style={[
-              IS_WEB ? a.fixed : a.absolute,
-              a.inset_0,
-              a.z_50,
-              t.atoms.bg,
-            ]}>
-            <Takendown
-              suspension={suspension}
-              startAppealing={opened === 'appeal'}
-              onDismiss={() => setOpened(undefined)}
-            />
-          </View>
-        </Portal>
-      )}
+      <Dialog.Outer control={control} nativeOptions={{fullHeight: true}}>
+        <Dialog.Handle />
+        <Dialog.ScrollableInner label={_(msg`Account suspension`)}>
+          <Takendown
+            suspension={suspension}
+            startAppealing={opened === 'appeal'}
+            onDismiss={() => control.close()}
+            inDialog
+          />
+        </Dialog.ScrollableInner>
+      </Dialog.Outer>
     </View>
   )
 }

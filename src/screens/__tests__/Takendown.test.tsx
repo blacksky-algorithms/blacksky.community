@@ -88,9 +88,30 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({bottom: 0}),
 }))
 jest.mock('#/view/icons/Logo', () => ({Logo: () => null}))
-jest.mock('#/components/Portal', () => ({
-  Portal: ({children}: {children: React.ReactNode}) => children,
-}))
+jest.mock('#/components/Dialog', () => {
+  const {useState} = require('react') as typeof import('react')
+  const {View} = require('react-native') as typeof import('react-native')
+  return {
+    useDialogControl: () => {
+      const [isOpen, setIsOpen] = useState(false)
+      return {
+        isOpen,
+        open: () => setIsOpen(true),
+        close: () => setIsOpen(false),
+      }
+    },
+    Outer: ({
+      control,
+      children,
+    }: {
+      control: {isOpen: boolean}
+      children: React.ReactNode
+    }) =>
+      control.isOpen ? <View testID="suspensionDialog">{children}</View> : null,
+    Handle: () => null,
+    ScrollableInner: View,
+  }
+})
 jest.mock('#/components/icons/CircleInfo', () => ({
   CircleInfo_Stroke2_Corner0_Rounded: () => null,
 }))
@@ -347,11 +368,14 @@ describe('suspension screens', () => {
       screen.getByText('Blacksky Moderation suspended your account'),
     ).toBeTruthy()
 
+    expect(screen.queryByTestId('suspensionDialog')).toBeNull()
     fireEvent.press(screen.getByLabelText('Details'))
+    expect(screen.getByTestId('suspensionDialog')).toBeTruthy()
     expect(
       screen.getByText(/Blacksky Moderation found this account/),
     ).toBeTruthy()
     fireEvent.press(screen.getByLabelText('Close'))
+    expect(screen.queryByTestId('suspensionDialog')).toBeNull()
     expect(screen.getByTestId('suspensionBanner')).toBeTruthy()
 
     fireEvent.press(screen.getByLabelText('Appeal'))
