@@ -12,6 +12,7 @@ export type AppealErrorKind =
   | 'decided'
   | 'notAppealable'
   | 'windowClosed'
+  | 'invalidSubject'
   | 'unavailable'
   | 'signInAgain'
   | 'network'
@@ -29,6 +30,8 @@ export function classifyAppealError(e: unknown): AppealErrorKind {
       return 'notAppealable'
     case 'AppealWindowExpired':
       return 'windowClosed'
+    case 'InvalidAppealSubject':
+      return 'invalidSubject'
   }
   const status = getErrorStatus(e)
   if (status === 500 && message.includes('Appeal was recorded')) {
@@ -61,6 +64,10 @@ export function appealErrorMessage(i18n: I18n, kind: AppealErrorKind): string {
       return i18n._(msg`This decision can't be appealed in the app.`)
     case 'windowClosed':
       return i18n._(msg`The time to appeal this decision has passed.`)
+    case 'invalidSubject':
+      return i18n._(
+        msg`This content couldn't be appealed. Reload and try again.`,
+      )
     case 'unavailable':
       return i18n._(
         msg`Moderation isn't responding right now. Try again in a few minutes.`,
@@ -73,5 +80,42 @@ export function appealErrorMessage(i18n: I18n, kind: AppealErrorKind): string {
       )
     default:
       return i18n._(msg`Couldn't send your appeal. Please try again.`)
+  }
+}
+
+export type AppealOutcome =
+  | {status: 'sent'}
+  | {status: 'pending'; message: string}
+  | {
+      status: 'error'
+      kind: AppealErrorKind
+      message: string
+      /** Sending the same appeal again cannot succeed. */
+      isFinal: boolean
+    }
+
+const FINAL_KINDS = new Set<AppealErrorKind>([
+  'alreadyAppealed',
+  'decided',
+  'notAppealable',
+  'windowClosed',
+  'invalidSubject',
+])
+
+/** What a failed appealActionedSubject call means for the person appealing. */
+export function getAppealOutcome(i18n: I18n, e: unknown): AppealOutcome {
+  const kind = classifyAppealError(e)
+  if (kind === 'recorded') return {status: 'sent'}
+  if (kind === 'pending') {
+    return {
+      status: 'pending',
+      message: i18n._(msg`You've already appealed and it's being reviewed.`),
+    }
+  }
+  return {
+    status: 'error',
+    kind,
+    message: appealErrorMessage(i18n, kind),
+    isFinal: FINAL_KINDS.has(kind),
   }
 }

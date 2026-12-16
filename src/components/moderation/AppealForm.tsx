@@ -23,10 +23,7 @@ import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import {InlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
-import {
-  appealErrorMessage,
-  classifyAppealError,
-} from '#/components/moderation/appealErrors'
+import {getAppealOutcome} from '#/components/moderation/appealErrors'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {IS_ANDROID} from '#/env'
@@ -98,18 +95,12 @@ export function AppealForm({
       )
     },
     onError: err => {
-      const kind = classifyAppealError(err)
-      if (kind === 'recorded') {
+      const outcome = getAppealOutcome(i18n, err)
+      if (outcome.status === 'sent') {
         onSubmitted()
         return
       }
-      setError(
-        kind === 'pending'
-          ? _(
-              msg`You've already appealed this label and it's being reviewed by our moderation team.`,
-            )
-          : appealErrorMessage(i18n, kind),
-      )
+      setError(outcome.message)
       logger.error('Failed to submit label appeal', {message: err})
     },
     onSuccess: onSubmitted,

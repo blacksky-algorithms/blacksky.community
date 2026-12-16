@@ -34,10 +34,7 @@ import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as TextField from '#/components/forms/TextField'
 import {SimpleInlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
-import {
-  appealErrorMessage,
-  classifyAppealError,
-} from '#/components/moderation/appealErrors'
+import {getAppealOutcome} from '#/components/moderation/appealErrors'
 import {P, Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {tools} from '#/lexicons'
@@ -114,23 +111,19 @@ export function Takendown({
   const isOverMaxLength =
     reasonGraphemeLength > MAX_REPORT_REASON_GRAPHEME_LENGTH
 
-  const errorKind = error ? classifyAppealError(error) : undefined
+  const outcome = error ? getAppealOutcome(i18n, error) : undefined
   const isSubjectMissing =
     matchXrpcError(subjectQuery.error, tools.ozone.inbox.getActionedSubject) ===
     'NotFound'
   const appeal = appealed?.appeal ?? subjectQuery.data?.pages[0]?.appeal
   const isPendingAppeal =
     !!appealed ||
-    errorKind === 'recorded' ||
-    errorKind === 'pending' ||
+    outcome?.status === 'sent' ||
+    outcome?.status === 'pending' ||
     appeal?.state === 'pending'
   const isLoadingStatus =
     !signedOutAccount && subjectQuery.isLoading && !isSubjectMissing
-  const isFinalError =
-    errorKind === 'alreadyAppealed' ||
-    errorKind === 'decided' ||
-    errorKind === 'notAppealable' ||
-    errorKind === 'windowClosed'
+  const isFinalError = outcome?.status === 'error' && outcome.isFinal
   const subject = subjectQuery.data?.pages[0]
   // Ozone keeps a resolved appeal's state while offering a new appeal for a newer action.
   const isAppealOffered = subject
@@ -349,8 +342,8 @@ export function Takendown({
     )
   } else if (appeal?.state === 'expired') {
     appealStatus = <Trans>The time to appeal this decision has passed.</Trans>
-  } else if (errorKind && isFinalError) {
-    appealStatus = appealErrorMessage(i18n, errorKind)
+  } else if (outcome?.status === 'error' && outcome.isFinal) {
+    appealStatus = outcome.message
   }
 
   const webLayout = IS_WEB && gtMobile
@@ -377,7 +370,8 @@ export function Takendown({
                 <Trans>Reason for appeal</Trans>
               </TextField.LabelText>
               <View style={[a.relative]}>
-                <TextField.Root isInvalid={isOverMaxLength || !!errorKind}>
+                <TextField.Root
+                  isInvalid={isOverMaxLength || outcome?.status === 'error'}>
                   <TextField.Input
                     label={_(msg`Reason for appeal`)}
                     value={reason}
@@ -405,7 +399,7 @@ export function Takendown({
                   />
                 </View>
               </View>
-              {errorKind && (
+              {outcome?.status === 'error' && (
                 <Text
                   style={[
                     a.text_md,
@@ -413,7 +407,7 @@ export function Takendown({
                     {color: t.palette.negative_500},
                     a.mt_lg,
                   ]}>
-                  {appealErrorMessage(i18n, errorKind)}
+                  {outcome.message}
                 </Text>
               )}
             </View>

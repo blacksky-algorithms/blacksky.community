@@ -34,10 +34,7 @@ import * as Dialog from '#/components/Dialog'
 import * as Layout from '#/components/Layout'
 import {InlineLinkText} from '#/components/Link'
 import {Loader} from '#/components/Loader'
-import {
-  appealErrorMessage,
-  classifyAppealError,
-} from '#/components/moderation/appealErrors'
+import {getAppealOutcome} from '#/components/moderation/appealErrors'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
@@ -380,10 +377,9 @@ function AppealDialog({
     appeal.error,
     tools.ozone.inbox.appealActionedSubject,
   )
-  const errorMessage = appealErrorMessage(
-    i18n,
-    classifyAppealError(appeal.error),
-  )
+  const outcome = appeal.error
+    ? getAppealOutcome(i18n, appeal.error)
+    : undefined
 
   const detailsLength = countGraphemes(details)
   const isOverLimit = detailsLength > MAX_REPORT_REASON_GRAPHEME_LENGTH
@@ -397,23 +393,28 @@ function AppealDialog({
   const onSubmit = async () => {
     if (submitting.current || isSubmitDisabled) return
     submitting.current = true
+    let updatedSubject:
+      tools.ozone.inbox.appealActionedSubject.$OutputBody | undefined
     try {
-      const updatedSubject = await appeal.mutateAsync({
+      updatedSubject = await appeal.mutateAsync({
         subject: data.subject,
         reason: details.trim(),
         action: appealReference(data, appealedAction),
       })
-      ax.metric('moderation:inbox:submitAppeal', {
-        type: appealedAction?.type,
-      })
-      control.close(() => {
-        void invalidateInbox(updatedSubject)
-        Toast.show(l`Appeal submitted`)
-      })
-    } catch {
-      // The mutation reports unexpected errors; the dialog keeps the reason.
-      submitting.current = false
+    } catch (e) {
+      if (getAppealOutcome(i18n, e).status !== 'sent') {
+        // The mutation reports unexpected errors; the dialog keeps the reason.
+        submitting.current = false
+        return
+      }
     }
+    ax.metric('moderation:inbox:submitAppeal', {
+      type: appealedAction?.type,
+    })
+    control.close(() => {
+      void invalidateInbox(updatedSubject)
+      Toast.show(l`Appeal submitted`)
+    })
   }
   const counterAccessibilityLabel = l`${detailsLength} of ${MAX_REPORT_REASON_GRAPHEME_LENGTH} characters used`
 
@@ -480,8 +481,8 @@ function AppealDialog({
             </Trans>
           </Text>
 
-          {appeal.isError ? (
-            <Admonition type="error">{errorMessage}</Admonition>
+          {outcome && outcome.status !== 'sent' ? (
+            <Admonition type="error">{outcome.message}</Admonition>
           ) : null}
           {errorCode ? (
             <Button
