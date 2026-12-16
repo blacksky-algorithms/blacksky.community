@@ -53,6 +53,19 @@ jest.mock('#/state/queries/moderation-inbox', () => ({
   }),
   useModerationInboxCacheMutation: () => mockInvalidateInbox,
 }))
+jest.mock('#/state/queries/profile', () => {
+  const {useQuery} =
+    require('@tanstack/react-query') as typeof import('@tanstack/react-query')
+  const {app: lexApp} = require('#/lexicons') as typeof import('#/lexicons')
+  return {
+    useProfileQuery: ({did}: {did?: string}) =>
+      useQuery({
+        queryKey: ['profile', did],
+        enabled: !!did,
+        queryFn: () => mockCall(lexApp.bsky.actor.getProfile, {actor: did}),
+      }),
+  }
+})
 jest.mock('#/lib/community/BrandContext', () => ({
   useBrand: () => ({
     metadata: {displayName: 'Blacksky'},

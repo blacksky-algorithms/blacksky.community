@@ -10,15 +10,13 @@ import {countGraphemes} from 'unicode-segmenter/grapheme'
 import {useBrand} from '#/lib/community/BrandContext'
 import {MAX_REPORT_REASON_GRAPHEME_LENGTH} from '#/lib/constants'
 import {matchXrpcError} from '#/lib/xrpc-error'
+import {type AccountSuspension} from '#/state/queries/account-suspension'
 import {
   useAppealModerationInboxSubjectMutation,
   useModerationInboxCacheMutation,
   useModerationInboxSubjectQuery,
 } from '#/state/queries/moderation-inbox'
-import {
-  type AccountSuspension,
-  BLUESKY_MOD_EMAIL,
-} from '#/state/queries/profile-status'
+import {BLUESKY_MOD_EMAIL} from '#/state/queries/profile-status'
 import {useSession, useSessionApi} from '#/state/session'
 import {
   BLACKSKY_MOD_SERVICE_DID,

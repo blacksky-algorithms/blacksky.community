@@ -5,10 +5,8 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
 import {HITSLOP_10} from '#/lib/constants'
-import {
-  BLUESKY_MOD_EMAIL,
-  useAccountSuspension,
-} from '#/state/queries/profile-status'
+import {useAccountSuspension} from '#/state/queries/account-suspension'
+import {BLUESKY_MOD_EMAIL} from '#/state/queries/profile-status'
 import {isMirroredBlueskySuspension} from '#/state/session/additional-moderation-authorities'
 import {useSuspensionNoticeDismissal} from '#/state/shell/suspension-notice'
 import {Takendown} from '#/screens/Takendown'
