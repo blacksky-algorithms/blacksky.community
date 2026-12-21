@@ -30,6 +30,7 @@ import {LoadLatestBtn} from '#/view/com/util/load-latest/LoadLatestBtn'
 import {MainScrollProvider} from '#/view/com/util/MainScrollProvider'
 import {atoms as a, useTheme} from '#/alf'
 import {HomeAppviewOutageNotice} from '#/components/HomeAppviewOutageNotice'
+import {HomeSuspensionNotice} from '#/components/HomeSuspensionNotice'
 import {useHeaderOffset} from '#/components/hooks/useHeaderOffset'
 import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons/EditBig'
 import {MidtermsCard} from '#/components/interstitials/MidtermsCard'
@@ -330,6 +331,7 @@ function CommunityFeedHeader() {
   return (
     <>
       <HomeAppviewOutageNotice />
+      <HomeSuspensionNotice />
       <MidtermsCard />
     </>
   )

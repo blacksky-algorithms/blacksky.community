@@ -67,6 +67,7 @@ jest.mock('jwt-decode', () => ({jwtDecode: () => ({})}))
 
 const mockEmitSessionDropped = jest.fn()
 jest.mock('#/state/events', () => ({
+  emitSignedIn: () => {},
   emitSessionDropped: () => mockEmitSessionDropped(),
   emitNetworkConfirmed: () => {},
   emitNetworkLost: () => {},

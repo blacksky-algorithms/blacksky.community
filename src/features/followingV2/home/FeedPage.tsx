@@ -29,6 +29,7 @@ import {type ListMethods} from '#/view/com/util/List'
 import {LoadLatestBtn} from '#/view/com/util/load-latest/LoadLatestBtn'
 import {MainScrollProvider} from '#/view/com/util/MainScrollProvider'
 import {useBreakpoints, useTheme} from '#/alf'
+import {HomeSuspensionNotice} from '#/components/HomeSuspensionNotice'
 import {useHeaderOffset} from '#/components/hooks/useHeaderOffset'
 import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons/EditBig'
 import {useAnalytics} from '#/analytics'
@@ -164,6 +165,7 @@ export function FeedPage({
             headerOffset={headerOffset}
             savedFeedConfig={savedFeedConfig}
             isVideoFeed={isVideoFeed}
+            ListHeaderComponent={HomeFeedHeader}
             ref={feedRef}
           />
         </FeedFeedbackProvider>
@@ -195,4 +197,8 @@ export function FeedPage({
       )}
     </View>
   )
+}
+
+function HomeFeedHeader() {
+  return <HomeSuspensionNotice />
 }

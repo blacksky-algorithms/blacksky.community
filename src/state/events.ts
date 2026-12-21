@@ -33,6 +33,14 @@ export function listenSessionDropped(fn: () => void): UnlistenFn {
   return () => emitter.off('session-dropped', fn)
 }
 
+export function emitSignedIn() {
+  emitter.emit('signed-in')
+}
+export function listenSignedIn(fn: () => void): UnlistenFn {
+  emitter.on('signed-in', fn)
+  return () => emitter.off('signed-in', fn)
+}
+
 export function emitNetworkConfirmed() {
   emitter.emit('network-confirmed')
 }
