@@ -26,7 +26,8 @@ export const BLACKSKY_LABELER = 'did:plc:d2mkddsbmnrgr3domzg5qexf'
  * where appeals against its own takedowns go. The shared `MOD_PROXY_SERVICE`
  * defaults to Bluesky's, which stays right for chat and live access appeals.
  */
-export const BLACKSKY_MOD_SERVICE: Service = `${MOD_PROXY_DID || BLACKSKY_LABELER}#atproto_labeler`
+export const BLACKSKY_MOD_SERVICE_DID = MOD_PROXY_DID || BLACKSKY_LABELER
+export const BLACKSKY_MOD_SERVICE: Service = `${BLACKSKY_MOD_SERVICE_DID}#atproto_labeler`
 
 const MODERATION_AUTHORITIES: {
   [countryCode: string]: string[]

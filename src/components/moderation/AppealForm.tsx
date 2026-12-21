@@ -12,7 +12,12 @@ import {makeProfileLink} from '#/lib/routes/links'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {matchXrpcError} from '#/lib/xrpc-error'
 import {logger} from '#/logger'
+import {
+  BLUESKY_MOD_EMAIL,
+  getLabelAppealService,
+} from '#/state/queries/profile-status'
 import {useAppviewClient} from '#/state/session'
+import {BLACKSKY_MOD_SERVICE_DID} from '#/state/session/additional-moderation-authorities'
 import {atoms as a, useBreakpoints} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
@@ -43,6 +48,16 @@ export function AppealForm({
   const sourceName = labeler
     ? sanitizeHandle(labeler.creator.handle, '@')
     : label.src
+  const appealService = getLabelAppealService(label)
+  const isRedirected = appealService !== `${label.src}#atproto_labeler`
+  const destinationName = isRedirected
+    ? _(msg`Blacksky Moderation`)
+    : sourceName
+  const destinationProfile = isRedirected
+    ? {did: BLACKSKY_MOD_SERVICE_DID, handle: ''}
+    : labeler
+      ? labeler.creator
+      : {did: label.src, handle: ''}
   const [error, setError] = useState<string | null>(null)
 
   const {mutate, isPending} = useMutation({
@@ -71,8 +86,7 @@ export function AppealForm({
               },
           reason: details,
         },
-        // the appeal goes to the labeler that applied the label
-        {service: `${label.src}#atproto_labeler`},
+        {service: appealService},
       )
     },
     onError: err => {
@@ -108,17 +122,29 @@ export function AppealForm({
           <Trans>
             This appeal will be sent to{' '}
             <InlineLinkText
-              label={sourceName}
-              to={makeProfileLink(
-                labeler ? labeler.creator : {did: label.src, handle: ''},
-              )}
+              label={destinationName}
+              to={makeProfileLink(destinationProfile)}
               onPress={() => control.close()}
               style={[a.text_md, a.leading_snug]}>
-              {sourceName}
+              {destinationName}
             </InlineLinkText>
             .
           </Trans>
         </Text>
+        {isRedirected && (
+          <Text style={[a.text_md, a.leading_snug, a.pt_xs]}>
+            <Trans>
+              To appeal to Bluesky, email{' '}
+              <InlineLinkText
+                label={BLUESKY_MOD_EMAIL}
+                to={`mailto:${BLUESKY_MOD_EMAIL}`}
+                style={[a.text_md, a.leading_snug]}>
+                {BLUESKY_MOD_EMAIL}
+              </InlineLinkText>
+              .
+            </Trans>
+          </Text>
+        )}
       </View>
       {error && (
         <Admonition type="error" style={[a.mt_sm]}>

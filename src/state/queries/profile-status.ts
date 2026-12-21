@@ -1,10 +1,14 @@
+import {type Service} from '@atproto/lex'
 import {type DidString} from '@atproto/syntax'
 import {useQuery} from '@tanstack/react-query'
 
 import {isXrpcError} from '#/lib/xrpc-error'
 import {STALE} from '#/state/queries'
 import {useAppviewClient} from '#/state/session'
-import {BLACKSKY_LABELER} from '#/state/session/additional-moderation-authorities'
+import {
+  BLACKSKY_LABELER,
+  BLACKSKY_MOD_SERVICE,
+} from '#/state/session/additional-moderation-authorities'
 import {app, com} from '#/lexicons'
 
 export const BLUESKY_MOD_DID = 'did:plc:ar7c4by46qjdydhdevvrndac'
@@ -19,6 +23,18 @@ export type ProfileErrorKind =
 
 const SUSPEND_LABEL_VALUES = new Set(['!takedown', '!suspend'])
 const KNOWN_MOD_DIDS = [BLUESKY_MOD_DID, BLACKSKY_MOD_DID]
+
+export function getLabelAppealService(label: {
+  src: string
+  uri: string
+  val: string
+}): Service {
+  return label.src === BLUESKY_MOD_DID &&
+    label.uri.startsWith('did:') &&
+    SUSPEND_LABEL_VALUES.has(label.val)
+    ? BLACKSKY_MOD_SERVICE
+    : `${label.src as DidString}#atproto_labeler`
+}
 
 export function classifyProfileError(error: unknown): ProfileErrorKind {
   if (!error) return 'unknown'
@@ -59,6 +75,7 @@ export function classifyProfileError(error: unknown): ProfileErrorKind {
 
 export type ProfileStatusSource = {
   src: string
+  label: com.atproto.label.defs.Label
   handle: string
   email: string
   appealUrl?: string
@@ -87,9 +104,11 @@ export function useProfileStatusSource(
         sources: KNOWN_MOD_DIDS as DidString[],
       })
 
-      const label = labelsRes.labels.find(
+      const suspensions = labelsRes.labels.filter(
         l => !l.neg && SUSPEND_LABEL_VALUES.has(l.val),
       )
+      const label =
+        suspensions.find(l => l.src === BLACKSKY_MOD_DID) ?? suspensions[0]
       if (!label) return null
 
       const src = label.src
@@ -112,7 +131,7 @@ export function useProfileStatusSource(
         // resolved on our AppView.
       }
 
-      return {src, handle, email, appealUrl}
+      return {src, label, handle, email, appealUrl}
     },
   })
 }
