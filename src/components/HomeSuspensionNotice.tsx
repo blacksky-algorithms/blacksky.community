@@ -8,7 +8,6 @@ import {useNavigation} from '@react-navigation/native'
 import {HITSLOP_10} from '#/lib/constants'
 import {type NavigationProp} from '#/lib/routes/types'
 import {matchXrpcError} from '#/lib/xrpc-error'
-import {listenSignedIn} from '#/state/events'
 import {useModerationInboxSubjectQuery} from '#/state/queries/moderation-inbox'
 import {useProfileQuery} from '#/state/queries/profile'
 import {
@@ -44,7 +43,6 @@ function subscribe(fn: () => void) {
     listeners.delete(fn)
   }
 }
-listenSignedIn(() => setDismissed(new Set()))
 
 export function HomeSuspensionNotice() {
   const t = useTheme()

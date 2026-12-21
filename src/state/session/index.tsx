@@ -18,7 +18,7 @@ import {useGlobalDialogsControlContext} from '#/components/dialogs/Context'
 import {AnalyticsContext, useAnalyticsBase, utils} from '#/analytics'
 import {IS_WEB} from '#/env'
 import {com} from '#/lexicons'
-import {emitSessionDropped, emitSignedIn} from '../events'
+import {emitSessionDropped} from '../events'
 import {getOAuthKind, isOAuthAccount} from './auth-kind'
 import {getPublicAppviewClient} from './clients'
 import {createSessionBundleAndCreateAccount} from './create-account'
@@ -335,7 +335,6 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         disposeBundle(bundle)
         return
       }
-      emitSignedIn()
       store.dispatch({
         type: 'switched-to-account',
         newBundle: bundle,
@@ -367,7 +366,6 @@ export function Provider({children}: React.PropsWithChildren<{}>) {
         return
       }
       const {bundle, account, extraAccounts} = created
-      emitSignedIn()
       store.dispatch({
         type: 'switched-to-account',
         newBundle: bundle,

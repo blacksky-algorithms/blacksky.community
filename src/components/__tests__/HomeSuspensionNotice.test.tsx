@@ -2,9 +2,8 @@ import type * as RN from 'react-native'
 import {XrpcResponseError} from '@atproto/lex'
 import {i18n} from '@lingui/core'
 import {I18nProvider} from '@lingui/react'
-import {act, fireEvent, render, screen} from '@testing-library/react-native'
+import {fireEvent, render, screen} from '@testing-library/react-native'
 
-import {emitSignedIn} from '#/state/events'
 import {BLACKSKY_MOD_DID, BLUESKY_MOD_DID} from '#/state/queries/profile-status'
 import {BLACKSKY_MOD_SERVICE_DID} from '#/state/session/additional-moderation-authorities'
 import {HomeSuspensionNotice} from '#/components/HomeSuspensionNotice'
@@ -88,7 +87,6 @@ function renderNotice() {
 
 beforeEach(() => {
   jest.clearAllMocks()
-  emitSignedIn()
   mockDid = DID
   mockProfile = suspended
   mockInboxEnabled = true
@@ -212,7 +210,8 @@ describe('HomeSuspensionNotice', () => {
     expect(mockSource.refetch).toHaveBeenCalled()
   })
 
-  it('stays dismissed for the account until the next sign-in', () => {
+  it('stays dismissed for the account across remounts', () => {
+    mockDid = 'did:plc:dismissed'
     const view = renderNotice()
     fireEvent.press(screen.getByLabelText('Dismiss'))
     expect(screen.queryByText('Your posts are hidden on Blacksky.')).toBeNull()
@@ -220,15 +219,13 @@ describe('HomeSuspensionNotice', () => {
     view.unmount()
     renderNotice()
     expect(screen.queryByText('Your posts are hidden on Blacksky.')).toBeNull()
-
-    act(() => emitSignedIn())
-    expect(screen.getByText('Your posts are hidden on Blacksky.')).toBeTruthy()
   })
 
   it('keeps the dismissal per account', () => {
+    mockDid = 'did:plc:first'
     renderNotice()
     fireEvent.press(screen.getByLabelText('Dismiss'))
-    mockDid = 'did:plc:bob'
+    mockDid = 'did:plc:second'
     renderNotice()
     expect(screen.getByText('Your posts are hidden on Blacksky.')).toBeTruthy()
   })

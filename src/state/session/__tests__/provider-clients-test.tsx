@@ -44,7 +44,6 @@ jest.mock('jwt-decode', () => ({
   jwtDecode: () => ({scope: 'com.atproto.access'}),
 }))
 jest.mock('#/state/events', () => ({
-  emitSignedIn: () => {},
   emitSessionDropped: () => {},
   emitNetworkConfirmed: () => {},
   emitNetworkLost: () => {},
