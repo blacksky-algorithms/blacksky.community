@@ -6,7 +6,7 @@ import {useCameraPermission} from '#/lib/hooks/usePermissions'
 import {openCamera} from '#/lib/media/picker'
 import {logger} from '#/logger'
 import {createComposerImage} from '#/state/gallery'
-import {atoms as a, useTheme} from '#/alf'
+import {useTheme} from '#/alf'
 import {Button} from '#/components/Button'
 import {Camera_Stroke2_Corner0_Rounded as Camera} from '#/components/icons/Camera'
 import {IS_NATIVE, IS_WEB_MOBILE} from '#/env'
@@ -71,7 +71,7 @@ export function OpenCameraBtn({disabled, onAdd}: OpenCameraBtnProps) {
       onPress={onPressTakePicture}
       label={_(msg`Camera`)}
       accessibilityHint={_(msg`Opens camera on device`)}
-      style={a.p_sm}
+      style={{padding: 6}}
       variant="ghost"
       shape="round"
       color="primary"

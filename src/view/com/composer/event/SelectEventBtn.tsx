@@ -1,6 +1,6 @@
 import {useLingui} from '@lingui/react/macro'
 
-import {atoms as a, useTheme} from '#/alf'
+import {useTheme} from '#/alf'
 import {Button} from '#/components/Button'
 import {CalendarDays_Stroke2_Corner0_Rounded as CalendarIcon} from '#/components/icons/CalendarDays'
 import {useAnalytics} from '#/analytics'
@@ -29,7 +29,7 @@ export function SelectEventBtn({
           'Accessibility label for the button in the post composer that attaches an event to the post.',
       })}
       accessibilityHint={l`Attaches an event to this post`}
-      style={a.p_sm}
+      style={{padding: 6}}
       variant="ghost"
       shape="round"
       color="primary"

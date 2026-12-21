@@ -17,7 +17,7 @@ import {
 import {openUnifiedPicker} from '#/lib/media/picker'
 import {blobToDataUri, extractDataUriMime} from '#/lib/media/util'
 import {MAX_GALLERY_IMAGES} from '#/view/com/composer/state/composer'
-import {atoms as a, useTheme} from '#/alf'
+import {useTheme} from '#/alf'
 import {Button} from '#/components/Button'
 import {useSheetWrapper} from '#/components/Dialog/sheet-wrapper'
 import {Image_Stroke2_Corner2_Rounded as ImageIcon} from '#/components/icons/Image'
@@ -531,7 +531,7 @@ export function SelectMediaButton({
           comment: `Accessibility hint for button in composer to add images, a video, or a GIF to a post.`,
         }),
       )}
-      style={a.p_sm}
+      style={{padding: 6}}
       variant="ghost"
       shape="round"
       color="primary"

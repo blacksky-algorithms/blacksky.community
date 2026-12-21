@@ -3,7 +3,7 @@ import {Keyboard} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 
-import {atoms as a, useTheme} from '#/alf'
+import {useTheme} from '#/alf'
 import {Button} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import {GifSquare_Stroke2_Corner2_Rounded as GifIcon} from '#/components/icons/Gif'
@@ -48,7 +48,7 @@ export function SelectGifBtn({onClose, onSelectGif, disabled}: Props) {
               'Accessibility hint announced after the GIF picker button label, describing what activating it will do.',
           }),
         )}
-        style={a.p_sm}
+        style={{padding: 6}}
         variant="ghost"
         shape="round"
         color="primary"
