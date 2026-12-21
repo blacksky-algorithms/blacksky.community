@@ -4,7 +4,7 @@ import {BSKY_SERVICE, PUBLIC_BSKY_SERVICE} from '#/lib/constants'
 import {createServiceClient} from '#/lib/lexClient'
 import {isNetworkError} from '#/lib/strings/errors'
 import {buildHandleCandidates} from '#/lib/strings/handles'
-import {getErrorStatus} from '#/lib/xrpc-error'
+import {getErrorName, getErrorStatus, matchXrpcError} from '#/lib/xrpc-error'
 import {com} from '#/lexicons'
 
 export function isHandleResolutionError(e: unknown): boolean {
@@ -56,6 +56,12 @@ export async function resolveBareNameToHandles(
   return matches
 }
 
+export class AccountTakendownError extends Error {
+  constructor() {
+    super('Account has been taken down')
+  }
+}
+
 export async function resolveDeactivatedHandle(
   identifier: string,
 ): Promise<string> {
@@ -71,6 +77,7 @@ export async function resolveDeactivatedHandle(
     did = res.did
   } catch (e) {
     if (isNetworkError(e)) throw e
+    if (await isRepoTakendown(identifier)) throw new AccountTakendownError()
     throw new Error('Unable to resolve handle')
   }
 
@@ -84,7 +91,10 @@ export async function resolveDeactivatedHandle(
     active = res.active
     status = res.status
   } catch (e) {
-    if (getErrorStatus(e) === 404) {
+    if (
+      getErrorStatus(e) === 404 ||
+      matchXrpcError(e, com.atproto.sync.getRepoStatus) === 'RepoNotFound'
+    ) {
       return did
     }
     if (isNetworkError(e)) throw e
@@ -94,10 +104,22 @@ export async function resolveDeactivatedHandle(
     return did
   }
   if (status === 'takendown') {
-    throw new Error('Account has been taken down')
+    throw new AccountTakendownError()
   }
   if (status === 'suspended') {
     throw new Error('Account has been suspended')
   }
   throw new Error('Unable to verify account status')
+}
+
+async function isRepoTakendown(handle: string): Promise<boolean> {
+  try {
+    await createServiceClient(BSKY_SERVICE).call(
+      com.atproto.repo.describeRepo,
+      {repo: handle as HandleString},
+    )
+    return false
+  } catch (e) {
+    return getErrorName(e) === 'RepoTakendown'
+  }
 }

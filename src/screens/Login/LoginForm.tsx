@@ -4,6 +4,7 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
+import {BSKY_SERVICE} from '#/lib/constants'
 import {cleanError, isNetworkError} from '#/lib/strings/errors'
 import {
   buildHandleCandidates,
@@ -14,6 +15,7 @@ import {logger} from '#/logger'
 import {useSessionApi} from '#/state/session'
 import {isBffOAuthEnabled, signInWithOAuth} from '#/state/session/oauth-agent'
 import {
+  AccountTakendownError,
   isHandleResolutionError,
   resolveBareNameToHandles,
 } from '#/state/session/resolveForLogin'
@@ -60,6 +62,8 @@ export const LoginForm = ({
   )
   const [handleOptions, setHandleOptions] = useState<string[] | null>(null)
   const [showGuessConfirm, setShowGuessConfirm] = useState(false)
+  const [isTakendown, setIsTakendown] = useState(false)
+  const usePassword = isTakendown || (IS_E2E && !isBffOAuthEnabled())
   const t = useTheme()
   const {_} = useLingui()
   const {login, loginWithOAuth} = useSessionApi()
@@ -158,7 +162,7 @@ export const LoginForm = ({
   }
 
   const signInWithIdentifier = async (identifier: string) => {
-    if (IS_E2E && !isBffOAuthEnabled()) {
+    if (usePassword) {
       if (!password) {
         setError(_(msg`Please enter your password`))
         return
@@ -166,7 +170,14 @@ export const LoginForm = ({
       setIsProcessing(true)
       ax.metric('signin:submitted', {method: 'password'})
       try {
-        await login({service: serviceUrl, identifier, password}, 'LoginForm')
+        await login(
+          {
+            service: isTakendown ? BSKY_SERVICE : serviceUrl,
+            identifier,
+            password,
+          },
+          'LoginForm',
+        )
       } catch (e) {
         ax.metric('signin:failure', {
           reason: isNetworkError(e) ? 'network' : 'unknown',
@@ -223,6 +234,9 @@ export const LoginForm = ({
             msg`Unable to contact your service. Please check your Internet connection.`,
           ),
         )
+      } else if (e instanceof AccountTakendownError) {
+        ax.metric('signin:failure', {reason: 'takendown'})
+        setIsTakendown(true)
       } else if (isHandleResolutionError(e)) {
         logger.warn('Failed to resolve handle during sign-in', {
           error: errMsg,
@@ -272,6 +286,9 @@ export const LoginForm = ({
                 if (showGuessConfirm) {
                   setShowGuessConfirm(false)
                 }
+                if (isTakendown) {
+                  setIsTakendown(false)
+                }
               }}
               onSubmitEditing={() => void onPressNext()}
               editable={!isProcessing}
@@ -283,7 +300,15 @@ export const LoginForm = ({
         </View>
       </View>
       <FormError error={error} />
-      {IS_E2E && !isBffOAuthEnabled() && (
+      {isTakendown && (
+        <Text style={[a.text_md, a.leading_snug]}>
+          <Trans>
+            This account has been suspended. To appeal, sign in with your
+            password.
+          </Trans>
+        </Text>
+      )}
+      {usePassword && (
         <View>
           <TextField.LabelText>
             <Trans>Password</Trans>
