@@ -81,8 +81,8 @@ export function HomeSuspensionNotice() {
     matchXrpcError(inbox.error, tools.ozone.inbox.getActionedSubject) ===
     'NotFound'
   const isFailed = source.isError || (inbox.isError && !isInboxNotFound)
-  const blueskyLabel =
-    source.data?.src === BLUESKY_MOD_DID ? source.data.label : undefined
+  const label = source.data?.label
+  const isBluesky = source.data?.src === BLUESKY_MOD_DID
 
   const openInbox = () =>
     navigation.navigate('ModerationInboxNoticeDetails', {
@@ -107,9 +107,9 @@ export function HomeSuspensionNotice() {
       <WarningIcon size="sm" style={[a.mt_2xs, t.atoms.text_contrast_medium]} />
       <View style={[a.flex_1, a.gap_xs]}>
         <Text style={[a.text_sm, a.font_semi_bold, a.leading_snug]}>
-          {isFailed ? (
+          {isFailed || !label ? (
             <Trans>Your account has been suspended.</Trans>
-          ) : blueskyLabel ? (
+          ) : isBluesky ? (
             <Trans>Bluesky Moderation suspended your account.</Trans>
           ) : (
             <Trans>Blacksky Moderation suspended your account.</Trans>
@@ -118,7 +118,7 @@ export function HomeSuspensionNotice() {
         <Text style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
           <Trans>Your posts are hidden on Blacksky.</Trans>
         </Text>
-        {!isFailed && blueskyLabel && (
+        {!isFailed && isBluesky && (
           <Text
             style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
             <Trans>
@@ -166,7 +166,7 @@ export function HomeSuspensionNotice() {
                 </ButtonText>
               </Button>
             )
-          ) : blueskyLabel ? (
+          ) : label ? (
             <Button
               label={_(msg`Appeal`)}
               size="small"
@@ -186,10 +186,10 @@ export function HomeSuspensionNotice() {
         hoverStyle={[a.bg_transparent, {opacity: 0.5}]}>
         <XIcon size="xs" style={t.atoms.text_contrast_medium} />
       </Button>
-      {blueskyLabel && (
+      {label && (
         <LabelsOnMeDialog
           control={labelsControl}
-          labels={[blueskyLabel]}
+          labels={[label]}
           type="account"
         />
       )}

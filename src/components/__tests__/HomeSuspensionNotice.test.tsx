@@ -5,7 +5,7 @@ import {I18nProvider} from '@lingui/react'
 import {act, fireEvent, render, screen} from '@testing-library/react-native'
 
 import {emitSignedIn} from '#/state/events'
-import {BLUESKY_MOD_DID} from '#/state/queries/profile-status'
+import {BLACKSKY_MOD_DID, BLUESKY_MOD_DID} from '#/state/queries/profile-status'
 import {BLACKSKY_MOD_SERVICE_DID} from '#/state/session/additional-moderation-authorities'
 import {HomeSuspensionNotice} from '#/components/HomeSuspensionNotice'
 import {tools} from '#/lexicons'
@@ -17,6 +17,7 @@ let mockDid: string | undefined
 let mockProfile: {error: unknown; isFetching: boolean}
 let mockSource: Record<string, unknown>
 let mockInbox: Record<string, unknown>
+let mockInboxEnabled: boolean
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({navigate: mockNavigate}),
@@ -36,7 +37,7 @@ jest.mock('#/state/queries/moderation-inbox', () => ({
 }))
 jest.mock('#/analytics', () => ({
   useAnalytics: () => ({
-    features: {enabled: () => true, ModerationInboxEnable: 'x'},
+    features: {enabled: () => mockInboxEnabled, ModerationInboxEnable: 'x'},
   }),
 }))
 jest.mock('#/components/Link', () => {
@@ -70,6 +71,7 @@ const suspended = {
   isFetching: false,
 }
 const blueskyLabel = {src: BLUESKY_MOD_DID, uri: DID, val: '!takedown'}
+const blackskyLabel = {src: BLACKSKY_MOD_DID, uri: DID, val: '!suspend'}
 const inboxNotFound = new XrpcResponseError(
   tools.ozone.inbox.getActionedSubject.main,
   new Response(null, {status: 400}),
@@ -89,10 +91,11 @@ beforeEach(() => {
   emitSignedIn()
   mockDid = DID
   mockProfile = suspended
+  mockInboxEnabled = true
   mockSource = {
     isLoading: false,
     isError: false,
-    data: null,
+    data: {src: BLACKSKY_MOD_DID, label: blackskyLabel},
     refetch: jest.fn(),
   }
   mockInbox = {
@@ -166,6 +169,38 @@ describe('HomeSuspensionNotice', () => {
     fireEvent.press(screen.getByText('Appeal'))
     expect(mockOpenLabels).toHaveBeenCalled()
     expect(mockNavigate).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the inbox is off', false, {isLoading: false, isError: false}],
+    [
+      'Ozone has no record of the account',
+      true,
+      {isLoading: false, isError: true, error: inboxNotFound},
+    ],
+  ])(
+    'opens the Blacksky label to appeal when %s',
+    (_name, inboxEnabled, inbox) => {
+      mockInboxEnabled = inboxEnabled
+      mockInbox = {...inbox, refetch: jest.fn()}
+      renderNotice()
+      expect(
+        screen.getByText('Blacksky Moderation suspended your account.'),
+      ).toBeTruthy()
+      expect(screen.getByTestId('labelsDialog')).toHaveTextContent(
+        'account:!suspend',
+      )
+      fireEvent.press(screen.getByText('Appeal'))
+      expect(mockOpenLabels).toHaveBeenCalled()
+      expect(mockNavigate).not.toHaveBeenCalled()
+    },
+  )
+
+  it('names no moderator when no suspension label is found', () => {
+    mockSource = {...mockSource, data: null}
+    renderNotice()
+    expect(screen.getByText('Your account has been suspended.')).toBeTruthy()
+    expect(screen.queryByText(/Moderation suspended/)).toBeNull()
   })
 
   it('shows neutral copy and a retry when the source lookup fails', () => {
