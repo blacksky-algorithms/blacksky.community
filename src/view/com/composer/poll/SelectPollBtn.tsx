@@ -45,7 +45,7 @@ export function SelectPollBtn({onPress, disabled}: Props) {
           comment:
             'Accessibility hint announced after the discussion button label, describing what activating it will do.',
         })}
-        style={a.p_sm}
+        style={{padding: 6}}
         variant="ghost"
         shape="round"
         color="primary"

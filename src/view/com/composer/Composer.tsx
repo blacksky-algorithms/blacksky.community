@@ -171,7 +171,7 @@ import * as EmojiPicker from '#/components/EmojiPicker'
 import {CircleCheck_Stroke2_Corner0_Rounded as CircleCheckIcon} from '#/components/icons/CircleCheck'
 import {CircleInfo_Stroke2_Corner0_Rounded as CircleInfoIcon} from '#/components/icons/CircleInfo'
 import {EmojiArc_Stroke2_Corner0_Rounded as EmojiSmileIcon} from '#/components/icons/Emoji'
-import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
+import {NeedleThread_Stroke2_Corner0_Rounded as NeedleThreadIcon} from '#/components/icons/NeedleThread'
 import {TimesLarge_Stroke2_Corner0_Rounded as XIcon} from '#/components/icons/Times'
 import {SimpleInlineLinkText} from '#/components/Link'
 import {LazyQuoteEmbed} from '#/components/Post/Embed/LazyQuoteEmbed'
@@ -1665,6 +1665,9 @@ export const ComposePost = ({
         isForcedCommunityTarget={isForcedCommunityTarget}
         setBlackskyOnlyDefault={setBlackskyOnlyDefault}
         contextualCommunityFeedTarget={contextualCommunityFeedTarget}
+        currentLanguages={currentLanguages}
+        onSelectLanguage={onSelectLanguage}
+        languageNudgeAt={languageNudgeAt}
       />
       <ComposerFooter
         post={activePost}
@@ -1681,9 +1684,6 @@ export const ComposePost = ({
             type: 'add_post',
           })
         }}
-        currentLanguages={currentLanguages}
-        onSelectLanguage={onSelectLanguage}
-        languageNudgeAt={languageNudgeAt}
         openGallery={openGallery}
         textInputRef={textInputRef}
       />
@@ -2358,6 +2358,9 @@ function ComposerPills({
   isForcedCommunityTarget,
   setBlackskyOnlyDefault,
   contextualCommunityFeedTarget,
+  currentLanguages,
+  onSelectLanguage,
+  languageNudgeAt,
 }: {
   isReply: boolean
   thread: ThreadDraft
@@ -2372,6 +2375,9 @@ function ComposerPills({
   isForcedCommunityTarget: boolean
   setBlackskyOnlyDefault: (v: boolean) => void
   contextualCommunityFeedTarget?: CommunityFeedTarget
+  currentLanguages: string[]
+  onSelectLanguage: (language: string) => void
+  languageNudgeAt: number
 }) {
   const t = useTheme()
   const {data: isCommunityMember = false} = useCommunityMembership()
@@ -2463,6 +2469,13 @@ function ComposerPills({
           />
         </View>
       )}
+      <View style={[a.justify_center, a.pl_sm]}>
+        <PostLanguageSelect
+          currentLanguages={currentLanguages}
+          onSelectLanguage={onSelectLanguage}
+          nudgeAt={languageNudgeAt}
+        />
+      </View>
       {/* The header of a reply names its audience. */}
       {(thread.blackskyOnly ||
         thread.communityFeedUri ||
@@ -2495,9 +2508,6 @@ function ComposerFooter({
   showAddButton,
   onSelectVideo,
   onAddPost,
-  currentLanguages,
-  onSelectLanguage,
-  languageNudgeAt,
   openGallery,
   textInputRef,
 }: {
@@ -2512,9 +2522,6 @@ function ComposerFooter({
     asset: ImagePickerAsset,
   ) => void | Promise<void>
   onAddPost: () => void
-  currentLanguages: string[]
-  onSelectLanguage: (language: string) => void
-  languageNudgeAt: number
   openGallery?: boolean
   textInputRef: React.RefObject<TextInputRef | null>
 }) {
@@ -2618,19 +2625,19 @@ function ComposerFooter({
       style={[
         a.flex_row,
         a.py_xs,
-        {paddingLeft: 7, paddingRight: 16},
+        a.px_sm,
         a.align_center,
         a.border_t,
         t.atoms.bg,
         t.atoms.border_contrast_medium,
         a.justify_between,
       ]}>
-      <View style={[a.flex_row, a.align_center]}>
+      <View style={[a.flex_row, a.align_center, a.gap_sm]}>
         <LayoutAnimationConfig skipEntering skipExiting>
           {video && video.status !== 'done' ? (
             <VideoUploadToolbar state={video} />
           ) : (
-            <ToolbarWrapper style={[a.flex_row, a.align_center, a.gap_xs]}>
+            <ToolbarWrapper style={[a.flex_row, a.align_center, a.gap_sm]}>
               <SelectMediaButton
                 disabled={isMediaSelectionDisabled}
                 allowedAssetTypes={selectedAssetsType}
@@ -2668,7 +2675,7 @@ function ComposerFooter({
                   <EmojiPicker.Trigger label={l`Open emoji picker`}>
                     {({props}) => (
                       <Button
-                        style={a.p_sm}
+                        style={{padding: 6}}
                         label={props.accessibilityLabel}
                         variant="ghost"
                         shape="round"
@@ -2684,29 +2691,22 @@ function ComposerFooter({
             </ToolbarWrapper>
           )}
         </LayoutAnimationConfig>
-      </View>
-      <View style={[a.flex_row, a.align_center, a.justify_between]}>
         {showAddButton && (
           <Button
             label={l`Add another post to thread`}
             onPress={onAddPost}
-            style={[a.p_sm]}
+            style={{padding: 6}}
             variant="ghost"
             shape="round"
             color="primary">
-            <PlusIcon size="lg" />
+            <NeedleThreadIcon size="lg" />
           </Button>
         )}
-        <PostLanguageSelect
-          currentLanguages={currentLanguages}
-          onSelectLanguage={onSelectLanguage}
-          nudgeAt={languageNudgeAt}
-        />
-        <CharProgress
-          count={post.shortenedGraphemeLength}
-          style={{width: 65}}
-        />
       </View>
+      <CharProgress
+        count={post.shortenedGraphemeLength}
+        style={{width: 72, paddingRight: 7}}
+      />
     </View>
   )
 }
