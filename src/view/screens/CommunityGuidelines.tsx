@@ -33,8 +33,8 @@ export const CommunityGuidelinesScreen = (_props: Props) => {
               The Community Guidelines have been moved to{' '}
               <TextLink
                 style={pal.link}
-                href="https://www.blackskyweb.xyz/about/support/community-guidelines"
-                text="blackskyweb.xyz/about/support/community-guidelines"
+                href="https://docs.blacksky.community/blacksky-community-guidelines"
+                text="docs.blacksky.community/blacksky-community-guidelines"
               />
             </Trans>
           </Text>

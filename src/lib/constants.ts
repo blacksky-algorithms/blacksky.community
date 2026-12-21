@@ -311,6 +311,6 @@ export const NOTIF_SERVICE: Service = `${BLUESKY_PROXY_DID}#bsky_notif`
 export const webLinks = {
   tos: `https://www.blackskyweb.xyz/about/support/tos`,
   privacy: `https://www.blackskyweb.xyz/about/support/privacy-policy`,
-  community: `https://www.blackskyweb.xyz/about/support/community-guidelines`,
+  community: `https://docs.blacksky.community/blacksky-community-guidelines`,
   communityDeprecated: `https://www.blackskyweb.xyz/about/support/community-guidelines-deprecated`,
 }
