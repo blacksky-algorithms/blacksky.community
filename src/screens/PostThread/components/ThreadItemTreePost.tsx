@@ -342,6 +342,7 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
             <View>
               <PostMeta
                 author={post.author}
+                post={post}
                 moderation={moderation}
                 timestamp={post.indexedAt}
                 postHref={postHref}

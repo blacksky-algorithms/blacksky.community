@@ -305,6 +305,7 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
             <View style={[a.flex_1]}>
               <PostMeta
                 author={post.author}
+                post={post}
                 moderation={moderation}
                 timestamp={post.indexedAt}
                 postHref={postHref}

@@ -25,7 +25,6 @@ import {
   useProgressGuideControls,
 } from '#/state/shell/progress-guide'
 import {atoms as a, useBreakpoints, useTheme} from '#/alf'
-import {AudienceBadge} from '#/components/AudienceBadge'
 import {CommunityOnlyBadge} from '#/components/CommunityOnlyBadge'
 import {Reply as Bubble} from '#/components/icons/Reply'
 import {useFormatPostStatCount} from '#/components/PostControls/util'
@@ -328,21 +327,8 @@ let PostControls = ({
           a.align_center,
           secondaryControlSpacingStyles,
         ]}>
-        {audienceOwner ? (
-          <AudienceBadge
-            ownerHandle={
-              audienceOwner === post.author.did ? post.author.handle : undefined
-            }
-            isReply={audienceOwner !== post.author.did}
-            isLimitedView={
-              !!(post.viewer as {limitedView?: boolean} | undefined)
-                ?.limitedView
-            }
-          />
-        ) : (
-          isCommunityPostUri(post.uri) && (
-            <CommunityOnlyBadge communitySpace={getCommunitySpaceUri(post)} />
-          )
+        {!audienceOwner && isCommunityPostUri(post.uri) && (
+          <CommunityOnlyBadge communitySpace={getCommunitySpaceUri(post)} />
         )}
         <HideButton
           post={post}

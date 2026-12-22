@@ -39,6 +39,7 @@ import {
   REPLY_LINE_WIDTH,
 } from '#/screens/PostThread/const'
 import {atoms as a, useTheme} from '#/alf'
+import {AudienceIndicator, audienceOf} from '#/components/AudienceBadge'
 import {Button} from '#/components/Button'
 import {DebugFieldDisplay} from '#/components/DebugFieldDisplay'
 import {CalendarClock_Stroke2_Corner0_Rounded as CalendarClockIcon} from '#/components/icons/CalendarClock'
@@ -194,6 +195,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
   const showPostNumber = useHasThreadItemPostNumber(postNumbering)
   const moderation = item.moderation
   const authorShadow = useProfileShadow(post.author)
+  const audience = audienceOf(post)
   const {isActive: live} = useActorStatus(post.author)
   const richText = useMemo(
     () =>
@@ -380,6 +382,11 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                         interactive
                       />
                     </View>
+                    {audience && (
+                      <View style={[a.pl_xs]}>
+                        <AudienceIndicator {...audience} />
+                      </View>
+                    )}
                   </View>
                   <Text
                     style={[
@@ -580,7 +587,7 @@ function ExpandedPostDetails({
         <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
           {niceDate(i18n, post.indexedAt, 'dot separated')}
         </Text>
-        {isRootPost && (
+        {isRootPost && !isAudienceRecordUri(post.uri) && (
           <WhoCanReply post={post} isThreadAuthor={isThreadAuthor} />
         )}
       </View>
