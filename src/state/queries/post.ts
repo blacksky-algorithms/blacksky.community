@@ -354,6 +354,9 @@ function usePostRepostMutation(
     {uri: string; cid: string; via?: {uri: string; cid: string}} // the post's uri and cid, and the repost uri/cid if present
   >({
     mutationFn: ({uri, cid, via}) => {
+      if (isSpaceRecordUri(uri)) {
+        throw new Error('A post in a private space cannot be reposted')
+      }
       ax.metric('post:repost', {
         uri,
         authorDid: post.author.did,

@@ -1,6 +1,6 @@
 import {AtUri} from '@atproto/syntax'
 
-import {parseSpaceRecordUri, spaceUriOf} from '#/lib/api/space-uri'
+import {parseSpaceRecordUri, spaceOfRecordUri} from '#/lib/api/space-uri'
 import {type app} from '#/lexicons'
 
 export function makeProfileLink(
@@ -30,7 +30,7 @@ export function postPermalink(
   const spaceRef = parseSpaceRecordUri(postUri)
   if (spaceRef) {
     const base = makeProfileLink(author, 'post', spaceRef.rkey, ...segments)
-    return `${base}?space=${encodeURIComponent(spaceUriOf(spaceRef))}`
+    return `${base}?space=${encodeURIComponent(spaceOfRecordUri(postUri)!)}`
   }
   const urip = new AtUri(postUri)
   const base = makeProfileLink(author, 'post', urip.rkey, ...segments)

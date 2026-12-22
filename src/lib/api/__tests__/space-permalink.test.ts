@@ -136,3 +136,34 @@ describe('space post urls survive the composer round trip', () => {
     ).toBe(SPACE_POST)
   })
 })
+
+describe('the at:space/ form', () => {
+  const NEW_SPACE = 'at:space/did:plc:alice/community.blacksky.audience/mutuals'
+  const NEW_POST = `${NEW_SPACE}/did:plc:bob/app.bsky.feed.post/3kabc`
+
+  it('attaches the space as it was written', () => {
+    expect(
+      postPermalink({did: 'did:plc:bob', handle: 'bob.test'}, NEW_POST),
+    ).toBe(
+      `/profile/did:plc:bob/post/3kabc?space=${encodeURIComponent(NEW_SPACE)}`,
+    )
+    expect(postUriToRelativePath(NEW_POST)).toBe(
+      `/profile/did:plc:bob/post/3kabc?space=${encodeURIComponent(NEW_SPACE)}`,
+    )
+  })
+
+  it('round-trips back to the record uri', () => {
+    expect(spacePostUriFromRoute(NEW_SPACE, 'did:plc:bob', '3kabc')).toBe(
+      NEW_POST,
+    )
+    expect(isSpacePostUrl(postUriToRelativePath(NEW_POST))).toBe(true)
+  })
+
+  it('reads the author from the author segment, not the space', () => {
+    expect(postUriAuthor(NEW_POST)).toBe('did:plc:bob')
+  })
+
+  it('names no author for a bare space', () => {
+    expect(postUriAuthor(NEW_SPACE)).toBeNull()
+  })
+})

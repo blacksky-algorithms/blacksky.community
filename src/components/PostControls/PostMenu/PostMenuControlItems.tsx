@@ -1,5 +1,6 @@
 import {useLingui} from '@lingui/react/macro'
 
+import {isCommunityPostUri} from '#/lib/api/community-post'
 import {useHaptics} from '#/lib/haptics'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {postPermalink} from '#/lib/routes/links'
@@ -195,16 +196,18 @@ export function PostMenuControlItems({
             position="right"
           />
         </Menu.Item>
-        <Menu.Item
-          testID="postDropdownBookmarkBtn"
-          label={bookmarkLabel}
-          onPress={() => requireAuth(() => void onBookmark())}>
-          <Menu.ItemText>{bookmarkLabel}</Menu.ItemText>
-          <Menu.ItemIcon
-            icon={isBookmarked ? BookmarkFilledIcon : BookmarkIcon}
-            position="right"
-          />
-        </Menu.Item>
+        {!isCommunityPostUri(post.uri) && (
+          <Menu.Item
+            testID="postDropdownBookmarkBtn"
+            label={bookmarkLabel}
+            onPress={() => requireAuth(() => void onBookmark())}>
+            <Menu.ItemText>{bookmarkLabel}</Menu.ItemText>
+            <Menu.ItemIcon
+              icon={isBookmarked ? BookmarkFilledIcon : BookmarkIcon}
+              position="right"
+            />
+          </Menu.Item>
+        )}
       </Menu.Group>
       <Menu.Divider />
     </>

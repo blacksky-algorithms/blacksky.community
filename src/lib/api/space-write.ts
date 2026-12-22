@@ -1,7 +1,7 @@
 import {TID} from '@atproto/common-web'
 import {type Client, lexStringify, type LexValue} from '@atproto/lex'
 
-import {parseSpaceRecordUri, spaceUriOf} from '#/lib/api/space-uri'
+import {parseSpaceRecordUri, spaceOfRecordUri} from '#/lib/api/space-uri'
 
 /**
  * Writes into a permissioned space.
@@ -209,8 +209,8 @@ export function spaceLikeIfSpace(
   uri: string,
   cid: string,
 ): Promise<SpaceWriteResult> | null {
-  const ref = parseSpaceRecordUri(uri)
-  return ref ? spaceLike(client, spaceUriOf(ref), {uri, cid}) : null
+  const space = spaceOfRecordUri(uri)
+  return space ? spaceLike(client, space, {uri, cid}) : null
 }
 
 /** Undo a like held in a space, or null if `likeUri` is not a space record. */
@@ -218,8 +218,8 @@ export function spaceUnlikeIfSpace(
   client: Client,
   likeUri: string,
 ): Promise<void> | null {
-  const ref = parseSpaceRecordUri(likeUri)
-  return ref ? spaceUnlike(client, spaceUriOf(ref), likeUri) : null
+  const space = spaceOfRecordUri(likeUri)
+  return space ? spaceUnlike(client, space, likeUri) : null
 }
 
 /** Delete one's own space record, or null if `uri` is not one. */
@@ -229,6 +229,11 @@ export function spaceDeleteIfSpace(
 ): Promise<void> | null {
   const ref = parseSpaceRecordUri(uri)
   return ref
-    ? spaceDeleteRecord(client, spaceUriOf(ref), ref.collection, ref.rkey)
+    ? spaceDeleteRecord(
+        client,
+        spaceOfRecordUri(uri)!,
+        ref.collection,
+        ref.rkey,
+      )
     : null
 }

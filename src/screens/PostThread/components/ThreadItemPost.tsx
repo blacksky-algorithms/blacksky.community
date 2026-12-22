@@ -1,10 +1,10 @@
 import {memo, type ReactNode, useCallback, useMemo, useState} from 'react'
 import {View} from 'react-native'
-import {AtUri} from '@atproto/syntax'
 import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {Trans} from '@lingui/react/macro'
 
 import {getCommunitySpaceUri} from '#/lib/api/community-post'
+import {postUriAuthor} from '#/lib/api/space-permalink'
 import {MAX_POST_LINES} from '#/lib/constants'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {postPermalink} from '#/lib/routes/links'
@@ -226,7 +226,7 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
   const additionalPostAlerts: AppModerationCause[] = useMemo(() => {
     const isPostHiddenByThreadgate = threadgateHiddenReplies.has(post.uri)
     const isControlledByViewer =
-      new AtUri(threadRootUri).host === currentAccount?.did
+      postUriAuthor(threadRootUri) === currentAccount?.did
     return isControlledByViewer && isPostHiddenByThreadgate
       ? [
           {

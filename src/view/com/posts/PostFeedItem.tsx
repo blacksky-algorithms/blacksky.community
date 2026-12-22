@@ -11,6 +11,7 @@ import {
 } from '#/lib/api/community-post'
 import {type ReasonFeedSource} from '#/lib/api/feed/types'
 import {type FeedPostNumbering} from '#/lib/api/feed-manip'
+import {postUriAuthor} from '#/lib/api/space-permalink'
 import {MAX_POST_LINES} from '#/lib/constants'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {usePalette} from '#/lib/hooks/usePalette'
@@ -331,7 +332,7 @@ let FeedItemInner = ({
       ? post.record?.reply?.root?.uri || post.uri
       : undefined
     const isControlledByViewer =
-      rootPostUri && new AtUri(rootPostUri).host === currentAccount?.did
+      rootPostUri && postUriAuthor(rootPostUri) === currentAccount?.did
     return isControlledByViewer && isPostHiddenByThreadgate
       ? [
           {

@@ -67,7 +67,7 @@ import {EmbeddingDisabledError} from '#/lib/api/resolve'
 import {
   isSpaceRecordUri,
   parseSpaceRecordUri,
-  spaceUriOf,
+  spaceOfRecordUri,
 } from '#/lib/api/space-uri'
 import {SpaceUnsupportedError} from '#/lib/api/space-write'
 import {useAppState} from '#/lib/appState'
@@ -1425,7 +1425,7 @@ export const ComposePost = ({
                       name: inSpace.authorDid,
                       rkey: inSpace.rkey,
                       collection: inSpace.collection,
-                      space: spaceUriOf(inSpace),
+                      space: spaceOfRecordUri(postUri)!,
                     }
                   }
                   const urip = new AtUri(postUri)

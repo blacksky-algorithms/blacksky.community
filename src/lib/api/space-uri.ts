@@ -1,25 +1,24 @@
 /**
- * Permissioned-space URIs (proposal 0016 addressing).
+ * Permissioned-space URIs (proposal 0016 addressing), in both of its forms.
  *
  *   space:  at://{spaceDid}/space/{spaceType}/{skey}
- *   record: at://{spaceDid}/space/{spaceType}/{skey}/{authorDid}/{collection}/{rkey}
+ *           at:space/{spaceDid}/{spaceType}/{skey}
+ *   record: {space}/{authorDid}/{collection}/{rkey}
  *
- * These are NOT valid at-uris. `@atproto/syntax` caps an at-uri at
+ * The `at://` form is NOT a valid at-uri. `@atproto/syntax` caps an at-uri at
  * authority/collection/rkey and requires the collection to be an NSID, and
- * `space` has no dots — so both forms fail `format: at-uri` validation and
- * misparse in `AtUri`. Never hand a space URI to `AtUri`; use this instead.
+ * `space` has no dots, so it fails `format: at-uri` validation and misparses
+ * in `AtUri`. Never hand it to `AtUri`; use this instead.
  *
- * Deliberately dependency-free: the appview, the client and both syncers need
- * the same parser, and a copy that imports nothing can be vendored verbatim.
- * The appview keeps the same parser at
- * `packages/bsky/src/api/community/blacksky/space-uri.ts`; the two differ only
- * where each repo's formatter differs. Any behavioral change goes in both.
+ * A URI keeps the form it arrived in: whoever named a space one way is
+ * answered the same way.
  */
 
 /** The literal segment that marks a URI as addressing permissioned data. */
 export const SPACE_MARKER = 'space'
 
 const AT_PREFIX = 'at://'
+const SPACE_PREFIX = 'at:space/'
 
 export type SpaceRef = {
   spaceDid: string
@@ -40,7 +39,11 @@ export type SpaceRecordRef = SpaceRef & {
  * which always contains at least one dot, and `space` contains none.
  */
 export const isSpaceUri = (uri?: string | null): boolean => {
-  if (!uri || !uri.startsWith(AT_PREFIX)) return false
+  if (!uri) return false
+  if (uri.startsWith(SPACE_PREFIX)) {
+    return parseSpaceUri(uri) !== null || parseSpaceRecordUri(uri) !== null
+  }
+  if (!uri.startsWith(AT_PREFIX)) return false
   const parts = uri.slice(AT_PREFIX.length).split('/')
   return (parts.length === 4 || parts.length === 7) && parts[1] === SPACE_MARKER
 }
@@ -54,12 +57,23 @@ const looksLikeDid = (value: string): boolean =>
 
 const isNonEmpty = (value: string): boolean => value.length > 0
 
+/** The segments after the marker, or null if `uri` is in neither form. */
+const segments = (uri: unknown): string[] | null => {
+  if (typeof uri !== 'string') return null
+  if (uri.startsWith(SPACE_PREFIX)) {
+    // A query or fragment is not part of an address.
+    return /[?#\s]/.test(uri) ? null : uri.slice(SPACE_PREFIX.length).split('/')
+  }
+  if (!uri.startsWith(AT_PREFIX)) return null
+  const [spaceDid, marker, ...rest] = uri.slice(AT_PREFIX.length).split('/')
+  return marker === SPACE_MARKER ? [spaceDid, ...rest] : null
+}
+
 /** Parse the 4-segment space form. Returns null for anything else. */
-export const parseSpaceUri = (uri?: string | null): SpaceRef | null => {
-  if (!uri || !uri.startsWith(AT_PREFIX)) return null
-  const parts = uri.slice(AT_PREFIX.length).split('/')
-  if (parts.length !== 4 || parts[1] !== SPACE_MARKER) return null
-  const [spaceDid, , spaceType, skey] = parts
+export const parseSpaceUri = (uri?: unknown): SpaceRef | null => {
+  const parts = segments(uri)
+  if (parts?.length !== 3) return null
+  const [spaceDid, spaceType, skey] = parts
   if (!looksLikeDid(spaceDid) || !isNonEmpty(spaceType) || !isNonEmpty(skey)) {
     return null
   }
@@ -71,13 +85,10 @@ export const parseSpaceUri = (uri?: string | null): SpaceRef | null => {
  * the 4-segment space form, a public at-uri, and near-misses at 6 or 8
  * segments.
  */
-export const parseSpaceRecordUri = (
-  uri?: string | null,
-): SpaceRecordRef | null => {
-  if (!uri || !uri.startsWith(AT_PREFIX)) return null
-  const parts = uri.slice(AT_PREFIX.length).split('/')
-  if (parts.length !== 7 || parts[1] !== SPACE_MARKER) return null
-  const [spaceDid, , spaceType, skey, authorDid, collection, rkey] = parts
+export const parseSpaceRecordUri = (uri?: unknown): SpaceRecordRef | null => {
+  const parts = segments(uri)
+  if (parts?.length !== 6) return null
+  const [spaceDid, spaceType, skey, authorDid, collection, rkey] = parts
   if (
     !looksLikeDid(spaceDid) ||
     !looksLikeDid(authorDid) ||
@@ -91,13 +102,21 @@ export const parseSpaceRecordUri = (
   return {spaceDid, spaceType, skey, authorDid, collection, rkey}
 }
 
-/** The space a record belongs to, as a URI. */
+/** The space a record belongs to, as a URI in the `at://` form. */
 export const spaceUriOf = (ref: SpaceRef): string =>
   `${AT_PREFIX}${ref.spaceDid}/${SPACE_MARKER}/${ref.spaceType}/${ref.skey}`
 
-/** Build a record URI inside a space. */
-export const spaceRecordUri = (ref: SpaceRecordRef): string =>
-  `${spaceUriOf(ref)}/${ref.authorDid}/${ref.collection}/${ref.rkey}`
+/** A record's URI inside `space`, in the form `space` is in, or null if either is malformed. */
+export const recordUriInSpace = (
+  space: unknown,
+  authorDid: string,
+  collection: string,
+  rkey: string,
+): string | null => {
+  if (!parseSpaceUri(space)) return null
+  const uri = `${space as string}/${authorDid}/${collection}/${rkey}`
+  return parseSpaceRecordUri(uri) ? uri : null
+}
 
 /**
  * The author of a space record. Authorship comes from the URI's own
@@ -110,8 +129,11 @@ export const spaceRecordAuthor = (uri?: string | null): string | null =>
 export const spaceRecordCollection = (uri?: string | null): string | null =>
   parseSpaceRecordUri(uri)?.collection ?? null
 
-/** The space a record URI belongs to, or null if it is not one. */
+/** The space a record URI belongs to, in the record's own form, or null if it is not one. */
 export const spaceOfRecordUri = (uri?: string | null): string | null => {
   const parsed = parseSpaceRecordUri(uri)
-  return parsed ? spaceUriOf(parsed) : null
+  if (!parsed) return null
+  return uri!.startsWith(SPACE_PREFIX)
+    ? uri!.split('/').slice(0, 4).join('/')
+    : spaceUriOf(parsed)
 }
