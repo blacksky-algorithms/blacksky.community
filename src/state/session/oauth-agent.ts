@@ -93,6 +93,7 @@ const PDS_LOCAL_PROXY_EXEMPT_METHODS = [
   'com.atproto.space.createRecord',
   'com.atproto.space.deleteRecord',
   'com.atproto.space.getRecord',
+  'com.atproto.space.putRecord',
   'com.atproto.simplespace.createSpace',
   'com.atproto.simplespace.deleteSpace',
 ]

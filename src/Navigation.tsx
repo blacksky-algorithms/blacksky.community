@@ -138,6 +138,10 @@ import {AccessibilitySettingsScreen} from '#/screens/Settings/AccessibilitySetti
 import {AccountSettingsScreen} from '#/screens/Settings/AccountSettings'
 import {ActivityPrivacySettingsScreen} from '#/screens/Settings/ActivityPrivacySettings'
 import {AIPreferencesSettingsScreen} from '#/screens/Settings/AIPreferencesSettings'
+import {
+  APP_ACCESS_TITLE,
+  AppAccessSettingsScreen,
+} from '#/screens/Settings/AppAccessSettings'
 import {AppearanceSettingsScreen} from '#/screens/Settings/AppearanceSettings'
 import {AppIconSettingsScreen} from '#/screens/Settings/AppIconSettings'
 import {AppPasswordsScreen} from '#/screens/Settings/AppPasswords'
@@ -544,6 +548,14 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         getComponent={() => ManageMutualsScreen}
         options={{
           title: title(msg`Manage Mutuals`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="AppAccessSettings"
+        getComponent={() => AppAccessSettingsScreen}
+        options={{
+          title: title(APP_ACCESS_TITLE),
           requireAuth: true,
         }}
       />

@@ -24,6 +24,7 @@ const SPACE_CREATE =
 const SPACE_DELETE =
   'https://pds.example.com/xrpc/com.atproto.space.deleteRecord'
 const SPACE_GET = 'https://pds.example.com/xrpc/com.atproto.space.getRecord'
+const SPACE_PUT = 'https://pds.example.com/xrpc/com.atproto.space.putRecord'
 const SPACE_OTHER = 'https://pds.example.com/xrpc/com.atproto.space.listRecords'
 const SPACE_MAKE =
   'https://pds.example.com/xrpc/com.atproto.simplespace.createSpace'
@@ -72,17 +73,21 @@ describe('stripAppviewProxyForPdsLocalMethods', () => {
     expect(headerValue(out, PROXY)).toBeNull()
   })
 
-  it.each([SPACE_CREATE, SPACE_DELETE, SPACE_GET, SPACE_MAKE, SPACE_REMOVE])(
-    'strips the appview proxy header on %s',
-    url => {
-      const out = stripAppviewProxyForPdsLocalMethods(
-        url,
-        getInit({[PROXY]: PROXY_VALUE, authorization: 'DPoP tok'}),
-      )
-      expect(headerValue(out, PROXY)).toBeNull()
-      expect(headerValue(out, 'authorization')).toBe('DPoP tok')
-    },
-  )
+  it.each([
+    SPACE_CREATE,
+    SPACE_DELETE,
+    SPACE_GET,
+    SPACE_PUT,
+    SPACE_MAKE,
+    SPACE_REMOVE,
+  ])('strips the appview proxy header on %s', url => {
+    const out = stripAppviewProxyForPdsLocalMethods(
+      url,
+      getInit({[PROXY]: PROXY_VALUE, authorization: 'DPoP tok'}),
+    )
+    expect(headerValue(out, PROXY)).toBeNull()
+    expect(headerValue(out, 'authorization')).toBe('DPoP tok')
+  })
 
   it('does not strip unlisted space methods', () => {
     const init = getInit({[PROXY]: PROXY_VALUE})

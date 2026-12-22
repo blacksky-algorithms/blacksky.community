@@ -406,6 +406,7 @@ func serve(cctx *cli.Context) error {
 	e.GET("/settings/privacy-and-security/activity", server.WebGenericNoindex)
 	e.GET("/settings/privacy-and-security/mutuals", server.WebGenericNoindex)
 	e.GET("/settings/privacy-and-security/mutuals/manage", server.WebGenericNoindex)
+	e.GET("/settings/privacy-and-security/app-access", server.WebGenericNoindex)
 	e.GET("/settings/content-and-media", server.WebGenericNoindex)
 	e.GET("/settings/interests", server.WebGenericNoindex)
 	e.GET("/settings/about", server.WebGenericNoindex)

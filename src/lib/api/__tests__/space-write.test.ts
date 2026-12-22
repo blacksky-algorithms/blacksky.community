@@ -13,10 +13,13 @@ import {
   spaceDeleteIfSpace,
   spaceDeleteRecord,
   spaceDeleteSpace,
+  spaceGetRecord,
   spaceLike,
   spaceLikeIfSpace,
   SpacePermissionError,
+  spacePutRecord,
   spaceRepostIfSpace,
+  SpaceSwapError,
   spaceUnlike,
   spaceUnlikeIfSpace,
   SpaceUnsupportedError,
@@ -239,6 +242,120 @@ describe('space writes', () => {
     await expect(
       spaceCreateRecord(client, SPACE, POST_COLLECTION, {}),
     ).rejects.toThrow(/no record reference/)
+  })
+})
+
+describe('a record under a key that is known', () => {
+  const RULES = 'community.blacksky.audience.apps'
+
+  it('is read from the caller’s own repo in the space', async () => {
+    const {client, calls} = clientWith({
+      body: {uri: 'at://space/record', cid: 'bafyreiold', value: {block: []}},
+    })
+
+    await expect(spaceGetRecord(client, SPACE, RULES, 'self')).resolves.toEqual(
+      {cid: 'bafyreiold', value: {block: []}},
+    )
+    expect(calls[0].method).toBe('GET')
+    expect(calls[0].path).toBe(
+      `/xrpc/com.atproto.space.getRecord?${new URLSearchParams({
+        space: SPACE,
+        repo: 'did:plc:me',
+        collection: RULES,
+        rkey: 'self',
+      })}`,
+    )
+    expect(calls[0].headers).toEqual({})
+  })
+
+  it.each(['RecordNotFound', 'RepoNotFound'])(
+    'is not there when the host says %s',
+    async error => {
+      const {client} = clientWith({status: 400, body: {error}})
+
+      await expect(
+        spaceGetRecord(client, SPACE, RULES, 'self'),
+      ).resolves.toBeUndefined()
+    },
+  )
+
+  it('is not taken as absent when the host fails another way', async () => {
+    const {client} = clientWith({
+      status: 400,
+      body: {error: 'SpaceNotFound', message: 'no such space'},
+    })
+
+    await expect(spaceGetRecord(client, SPACE, RULES, 'self')).rejects.toThrow(
+      'no such space',
+    )
+    const unsupported = clientWith({status: 404})
+    await expect(
+      spaceGetRecord(unsupported.client, SPACE, RULES, 'self'),
+    ).rejects.toBeInstanceOf(SpaceUnsupportedError)
+    const unnamed = clientWith({body: {value: {}}})
+    await expect(
+      spaceGetRecord(unnamed.client, SPACE, RULES, 'self'),
+    ).rejects.toThrow(/no record reference/)
+  })
+
+  it('is written to the account’s own pds, with no version to replace when it is new', async () => {
+    const {client, calls} = clientWith()
+
+    await expect(
+      spacePutRecord(client, SPACE, RULES, 'self', {block: ['a']}),
+    ).resolves.toEqual({uri: 'at://space/record', cid: 'bafyreinew'})
+    expect(calls[0].path).toBe('/xrpc/com.atproto.space.putRecord')
+    expect(calls[0].headers).toEqual({'Content-Type': 'application/json'})
+    expect(bodyOf(calls[0])).toEqual({
+      space: SPACE,
+      repo: 'did:plc:me',
+      collection: RULES,
+      rkey: 'self',
+      record: {block: ['a']},
+    })
+  })
+
+  it('replaces only the version that was read', async () => {
+    const {client, calls} = clientWith()
+
+    await spacePutRecord(client, SPACE, RULES, 'self', {}, 'bafyreiold')
+
+    expect(bodyOf(calls[0]).swapRecord).toBe('bafyreiold')
+  })
+
+  it('tells a record that changed in between from any other refusal', async () => {
+    const changed = clientWith({
+      status: 400,
+      body: {error: 'InvalidSwap', message: 'expected bafyreiother'},
+    })
+    await expect(
+      spacePutRecord(changed.client, SPACE, RULES, 'self', {}, 'bafyreiold'),
+    ).rejects.toBeInstanceOf(SpaceSwapError)
+
+    const refused = clientWith({
+      status: 403,
+      body: {error: 'InsufficientScope', message: 'not granted'},
+    })
+    await expect(
+      spacePutRecord(refused.client, SPACE, RULES, 'self', {}),
+    ).rejects.toBeInstanceOf(SpacePermissionError)
+
+    const unnamed = clientWith({body: {cid: 'bafyreinew'}})
+    await expect(
+      spacePutRecord(unnamed.client, SPACE, RULES, 'self', {}),
+    ).rejects.toThrow(/no record reference/)
+  })
+
+  it('asks nothing while signed out', async () => {
+    const {client, calls} = clientWith({}, false)
+
+    await expect(spaceGetRecord(client, SPACE, RULES, 'self')).rejects.toThrow(
+      /sign in/i,
+    )
+    await expect(
+      spacePutRecord(client, SPACE, RULES, 'self', {}),
+    ).rejects.toThrow(/sign in/i)
+    expect(calls).toHaveLength(0)
   })
 })
 

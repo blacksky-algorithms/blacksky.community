@@ -20,10 +20,12 @@ import {Group3_Stroke2_Corner0_Rounded as GroupIcon} from '#/components/icons/Gr
 import {Key_Stroke2_Corner2_Rounded as KeyIcon} from '#/components/icons/Key'
 import {MagnifyingGlass_Stroke2_Corner0_Rounded as MagnifyingGlassIcon} from '#/components/icons/MagnifyingGlass'
 import {ShieldCheck_Stroke2_Corner0_Rounded as ShieldIcon} from '#/components/icons/Shield'
+import {Window_Stroke2_Corner2_Rounded as WindowIcon} from '#/components/icons/Window'
 import * as Layout from '#/components/Layout'
 import {InlineLinkText} from '#/components/Link'
 import {useAnalytics} from '#/analytics'
 import {type app} from '#/lexicons'
+import {APP_ACCESS_TITLE} from './AppAccessSettings'
 import {AlgoVisibilityOptOut} from './components/AlgoVisibilityOptOut'
 import {Email2FAToggle} from './components/Email2FAToggle'
 import {PwiOptOut} from './components/PwiOptOut'
@@ -34,7 +36,7 @@ type Props = NativeStackScreenProps<
   'PrivacyAndSecuritySettings'
 >
 export function PrivacyAndSecuritySettingsScreen({}: Props) {
-  const {_} = useLingui()
+  const {_, i18n} = useLingui()
   const ax = useAnalytics()
   const brand = useBrand()
   const t = useTheme()
@@ -132,15 +134,26 @@ export function PrivacyAndSecuritySettingsScreen({}: Props) {
             />
           </SettingsList.LinkItem>
           {ax.features.enabled(ax.features.AudienceMutualsEnable) && (
-            <SettingsList.LinkItem
-              testID="mutualsSettingsLink"
-              to={{screen: 'MutualsSettings'}}
-              label={_(msg`Mutuals`)}>
-              <SettingsList.ItemIcon icon={GroupIcon} />
-              <SettingsList.ItemText>
-                <Trans>Mutuals</Trans>
-              </SettingsList.ItemText>
-            </SettingsList.LinkItem>
+            <>
+              <SettingsList.LinkItem
+                testID="mutualsSettingsLink"
+                to={{screen: 'MutualsSettings'}}
+                label={_(msg`Mutuals`)}>
+                <SettingsList.ItemIcon icon={GroupIcon} />
+                <SettingsList.ItemText>
+                  <Trans>Mutuals</Trans>
+                </SettingsList.ItemText>
+              </SettingsList.LinkItem>
+              <SettingsList.LinkItem
+                testID="appAccessSettingsLink"
+                to={{screen: 'AppAccessSettings'}}
+                label={i18n._(APP_ACCESS_TITLE)}>
+                <SettingsList.ItemIcon icon={WindowIcon} />
+                <SettingsList.ItemText>
+                  {i18n._(APP_ACCESS_TITLE)}
+                </SettingsList.ItemText>
+              </SettingsList.LinkItem>
+            </>
           )}
           <SettingsList.Divider />
           <SettingsList.Item style={[a.align_start]}>

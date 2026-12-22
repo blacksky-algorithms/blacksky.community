@@ -96,6 +96,7 @@ export type CommonNavigatorParams = {
   ActivityPrivacySettings: undefined
   MutualsSettings: undefined
   ManageMutuals: undefined
+  AppAccessSettings: undefined
   ContentAndMediaSettings: undefined
   NotificationSettings: undefined
   ActivityNotificationSettings: undefined

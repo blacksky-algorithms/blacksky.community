@@ -7,7 +7,12 @@ import {BLUESKY_PROXY_DID} from '#/env'
 import {app} from '#/lexicons'
 import {communityXrpc} from './community'
 import {parseSpaceRecordUri, parseSpaceUri} from './space-uri'
-import {spaceCreateSpace} from './space-write'
+import {
+  spaceCreateSpace,
+  spaceGetRecord,
+  spacePutRecord,
+  SpaceSwapError,
+} from './space-write'
 
 export const AUDIENCE_SPACE_TYPE = 'community.blacksky.audience'
 export const MUTUALS = 'mutuals'
@@ -15,6 +20,11 @@ const GET_SPACE = 'community.blacksky.audience.getSpace'
 const ENSURE = 'community.blacksky.audience.ensure'
 const DETACH_QUOTE = 'community.blacksky.audience.detachQuote'
 const GET_MUTUALS = 'community.blacksky.audience.getMutuals'
+const LIST_APPS = 'community.blacksky.audience.listApps'
+export const APPS_COLLECTION = 'community.blacksky.audience.apps'
+const APPS_RKEY = 'self'
+// The most apps the record may name in either list.
+const MAX_APPS = 100
 
 // An audience space is named in the `at:space/` form and no other.
 const SPACE_PREFIX = 'at:space/'
@@ -154,4 +164,147 @@ export async function fetchMutuals(
     throw new Error(message || error || `HTTP ${response.status}`)
   }
   return jsonToLex(await response.json()) as MutualsPage
+}
+
+export type AudienceApp = {
+  /** The app's OAuth client ID. */
+  clientId: string
+  grantedAt: string
+}
+
+export type AudienceAppsPage = {cursor?: string; apps: AudienceApp[]}
+
+/** The apps that were let read the caller's audience posts and still may. */
+export async function fetchAudienceApps(
+  client: Client,
+  params: {limit: number; cursor?: string},
+): Promise<AudienceAppsPage> {
+  const response = await communityXrpc(client, LIST_APPS, {
+    params: {limit: params.limit, cursor: params.cursor},
+  })
+  if (!response.ok) {
+    const {error, message} = await refusal(response)
+    throw new Error(message || error || `HTTP ${response.status}`)
+  }
+  return (await response.json()) as AudienceAppsPage
+}
+
+/** What an app is called on screen. */
+export const audienceAppName = (clientId: string): string => {
+  try {
+    return new URL(clientId).hostname || clientId
+  } catch {
+    return clientId
+  }
+}
+
+/** Which apps the owner of an audience space lets read it. */
+export type AudienceAppRule = {
+  onlyAllowed?: boolean
+  allow?: string[]
+  block?: string[]
+  createdAt: string
+}
+
+const strings = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : []
+
+/** The apps a rule blocks. */
+export const blockedApps = (
+  rule: AudienceAppRule | null | undefined,
+): string[] => strings(rule?.block)
+
+/** The rule with one more app blocked, and everything else as it was. */
+export function ruleBlocking(
+  rule: AudienceAppRule | null | undefined,
+  clientId: string,
+  now: string,
+): AudienceAppRule & {$type: string} {
+  const block = [...new Set([...blockedApps(rule), clientId])]
+  if (block.length > MAX_APPS) {
+    throw new Error(`No more than ${MAX_APPS} apps can be blocked`)
+  }
+  return {
+    ...rule,
+    $type: APPS_COLLECTION,
+    ...(rule?.allow
+      ? {allow: strings(rule.allow).filter(app => app !== clientId)}
+      : {}),
+    block,
+    createdAt:
+      typeof rule?.createdAt === 'string' && rule.createdAt
+        ? rule.createdAt
+        : now,
+  }
+}
+
+const asRule = (value: unknown): AudienceAppRule | null =>
+  value && typeof value === 'object' ? (value as AudienceAppRule) : null
+
+/** The owner's own rule for `space`, if they have written one. */
+export async function fetchAudienceAppRule(
+  pdsClient: Client,
+  space: string,
+): Promise<AudienceAppRule | null> {
+  const record = await spaceGetRecord(
+    pdsClient,
+    space,
+    APPS_COLLECTION,
+    APPS_RKEY,
+  )
+  return asRule(record?.value)
+}
+
+/** Stops an app reading `space`, and gives the rule as it now stands. */
+export async function revokeAudienceApp(
+  pdsClient: Client,
+  space: string,
+  clientId: string,
+): Promise<AudienceAppRule> {
+  const write = async () => {
+    const record = await spaceGetRecord(
+      pdsClient,
+      space,
+      APPS_COLLECTION,
+      APPS_RKEY,
+    )
+    const rule = ruleBlocking(
+      asRule(record?.value),
+      clientId,
+      new Date().toISOString(),
+    )
+    await spacePutRecord(
+      pdsClient,
+      space,
+      APPS_COLLECTION,
+      APPS_RKEY,
+      rule,
+      record?.cid,
+    )
+    return rule
+  }
+  try {
+    return await write()
+  } catch (error) {
+    // The rule was changed elsewhere in between; the change is made to that one.
+    if (error instanceof SpaceSwapError) return write()
+    throw error
+  }
+}
+
+/** The apps to show: each once, less those the owner's own rule blocks. */
+export function appsNotBlocked(
+  pages: AudienceAppsPage[],
+  rule: AudienceAppRule | null | undefined,
+): AudienceApp[] {
+  const left = new Set(blockedApps(rule))
+  const shown: AudienceApp[] = []
+  for (const app of pages.flatMap(page => page.apps)) {
+    if (left.has(app.clientId)) continue
+    left.add(app.clientId)
+    shown.push(app)
+  }
+  return shown
 }

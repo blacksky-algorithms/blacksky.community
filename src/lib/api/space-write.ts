@@ -22,6 +22,7 @@ import {parseSpaceRecordUri, spaceOfRecordUri} from '#/lib/api/space-uri'
 export const SPACE_CREATE_RECORD = 'com.atproto.space.createRecord'
 export const SPACE_DELETE_RECORD = 'com.atproto.space.deleteRecord'
 export const SPACE_GET_RECORD = 'com.atproto.space.getRecord'
+export const SPACE_PUT_RECORD = 'com.atproto.space.putRecord'
 export const SPACE_CREATE_SPACE = 'com.atproto.simplespace.createSpace'
 export const SPACE_DELETE_SPACE = 'com.atproto.simplespace.deleteSpace'
 
@@ -52,6 +53,14 @@ export class SpacePermissionError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'SpacePermissionError'
+  }
+}
+
+/** Raised when a record changed between being read and being replaced. */
+export class SpaceSwapError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SpaceSwapError'
   }
 }
 
@@ -190,6 +199,71 @@ export async function spaceCreateRecord(
     const body = await errorBody(response)
     if (body.error === 'RecordExists') {
       return existingRecord(client, space, repo, collection, recordKey)
+    }
+    return failure(response, body)
+  }
+  const data = (await response.json()) as Partial<SpaceWriteResult>
+  if (!data.uri || !data.cid) {
+    throw new Error('Space host returned no record reference')
+  }
+  return {uri: data.uri, cid: data.cid}
+}
+
+export type SpaceRecord = {cid: string; value: unknown}
+
+const ABSENT = new Set(['RecordNotFound', 'RepoNotFound'])
+
+/** One of the caller's own records in `space`, if it is there. */
+export async function spaceGetRecord(
+  client: Client,
+  space: string,
+  collection: string,
+  rkey: string,
+): Promise<SpaceRecord | undefined> {
+  const repo = authenticatedRepo(client)
+  const response = await spaceQuery(client, SPACE_GET_RECORD, {
+    space,
+    repo,
+    collection,
+    rkey,
+  })
+  if (!response.ok) {
+    const body = await errorBody(response)
+    if (body.error && ABSENT.has(body.error)) return undefined
+    return failure(response, body)
+  }
+  const data = (await response.json()) as Partial<SpaceRecord>
+  if (!data.cid) {
+    throw new Error('Space host returned no record reference')
+  }
+  return {cid: data.cid, value: data.value}
+}
+
+/**
+ * Writes one of the caller's own records in `space` under a key that is
+ * known. With `swapRecord`, only the version that was read is replaced.
+ */
+export async function spacePutRecord(
+  client: Client,
+  space: string,
+  collection: string,
+  rkey: string,
+  record: Record<string, unknown>,
+  swapRecord?: string,
+): Promise<SpaceWriteResult> {
+  const repo = authenticatedRepo(client)
+  const response = await spaceXrpc(client, SPACE_PUT_RECORD, {
+    space,
+    repo,
+    collection,
+    rkey,
+    record,
+    ...(swapRecord ? {swapRecord} : {}),
+  })
+  if (!response.ok) {
+    const body = await errorBody(response)
+    if (body.error === 'InvalidSwap') {
+      throw new SpaceSwapError(body.message || body.error)
     }
     return failure(response, body)
   }
