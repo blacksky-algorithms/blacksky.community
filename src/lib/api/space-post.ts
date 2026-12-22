@@ -1,7 +1,9 @@
+import {TID} from '@atproto/common-web'
 import {ensureValidRecordKey} from '@atproto/syntax'
 import {t} from '@lingui/core/macro'
 import {type QueryClient} from '@tanstack/react-query'
 
+import {isAudienceSpaceUri} from '#/lib/api/audience'
 import {
   type PostOpts,
   quotedSpace,
@@ -10,6 +12,18 @@ import {
   resolveRT,
 } from '#/lib/api/index'
 import {POST_COLLECTION, spaceCreateRecord} from '#/lib/api/space-write'
+
+// A post for an audience is read as an ordinary post, whose key is a TID. A
+// retried publish reuses the key, so a write that landed is found again.
+const audiencePostKeys = new Map<string, string>()
+function audiencePostKey(draftKey: string): string {
+  let rkey = audiencePostKeys.get(draftKey)
+  if (!rkey) {
+    rkey = TID.nextStr()
+    audiencePostKeys.set(draftKey, rkey)
+  }
+  return rkey
+}
 
 /**
  * Post a thread into a permissioned space.
@@ -32,6 +46,7 @@ export async function postToSpace(
   const thread = opts.thread
   const langs = opts.langs?.slice(0, 3)
   const uris: string[] = []
+  const isAudience = isAudienceSpaceUri(space)
 
   // Read access is uniform within a space but not across spaces, so quoting
   // another space's post here would name a private post to people who cannot
@@ -98,8 +113,11 @@ export async function postToSpace(
       record.reply = {root, parent}
     }
 
-    opts.onStateChange?.(t`Posting to the private feed...`)
-    const rkey = opts.draftId ? `${opts.draftId}-${index}` : draft.id
+    opts.onStateChange?.(
+      isAudience ? t`Posting...` : t`Posting to the private feed...`,
+    )
+    const draftKey = opts.draftId ? `${opts.draftId}-${index}` : draft.id
+    const rkey = isAudience ? audiencePostKey(draftKey) : draftKey
     ensureValidRecordKey(rkey)
     const written = await spaceCreateRecord(
       opts.pdsClient,

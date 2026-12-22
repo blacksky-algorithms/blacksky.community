@@ -7,11 +7,16 @@ import {describe, expect, it, jest} from '@jest/globals'
 import {
   LIKE_COLLECTION,
   POST_COLLECTION,
+  REPOST_COLLECTION,
   spaceCreateRecord,
+  spaceCreateSpace,
   spaceDeleteIfSpace,
   spaceDeleteRecord,
+  spaceDeleteSpace,
   spaceLike,
   spaceLikeIfSpace,
+  SpacePermissionError,
+  spaceRepostIfSpace,
   spaceUnlike,
   spaceUnlikeIfSpace,
   SpaceUnsupportedError,
@@ -292,6 +297,183 @@ describe('interaction routing', () => {
 
     // null means "not mine" — the caller falls back to the ordinary client call.
     expect(run(client)).toBeNull()
+    expect(calls).toHaveLength(0)
+  })
+})
+
+const AUDIENCE = 'at:space/did:plc:me/community.blacksky.audience/mutuals'
+const AUDIENCE_POST = `${AUDIENCE}/did:plc:alice/app.bsky.feed.post/3kabc`
+const CONFIG = {policy: 'managing-app', managingApp: 'did:web:app.test#aud'}
+
+describe("a space of the caller's own", () => {
+  it("is made on the account's own pds", async () => {
+    const {client, calls} = clientWith({body: {uri: AUDIENCE}})
+
+    await spaceCreateSpace(
+      client,
+      'community.blacksky.audience',
+      'mutuals',
+      CONFIG,
+    )
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].path).toBe('/xrpc/com.atproto.simplespace.createSpace')
+    expect(bodyOf(calls[0])).toEqual({
+      type: 'community.blacksky.audience',
+      skey: 'mutuals',
+      config: CONFIG,
+    })
+  })
+
+  it.each(['SpaceExists', 'SpaceAlreadyExists'])(
+    'is left as it is when the host answers %s',
+    async error => {
+      const {client} = clientWith({status: 400, body: {error}})
+
+      await expect(
+        spaceCreateSpace(
+          client,
+          'community.blacksky.audience',
+          'mutuals',
+          CONFIG,
+        ),
+      ).resolves.toBeUndefined()
+    },
+  )
+
+  it.each<[string, MockResponse]>([
+    ['does not know the method', {status: 501, body: {}}],
+    [
+      'names the method as not implemented',
+      {status: 400, body: {error: 'MethodNotImplemented'}},
+    ],
+    ['has no such route', {status: 404, body: {}}],
+  ])('cannot be made on a host that %s', async (_name, response) => {
+    const {client} = clientWith(response)
+
+    await expect(
+      spaceCreateSpace(
+        client,
+        'community.blacksky.audience',
+        'mutuals',
+        CONFIG,
+      ),
+    ).rejects.toBeInstanceOf(SpaceUnsupportedError)
+  })
+
+  it('surfaces any other refusal to make it', async () => {
+    const {client} = clientWith({
+      status: 400,
+      body: {error: 'InvalidRequest', message: 'managingApp is required'},
+    })
+
+    await expect(
+      spaceCreateSpace(
+        client,
+        'community.blacksky.audience',
+        'mutuals',
+        CONFIG,
+      ),
+    ).rejects.toThrow('managingApp is required')
+  })
+
+  it('is deleted by its address, and a missing one counts as deleted', async () => {
+    const {client, calls} = clientWith([
+      {body: {}},
+      {status: 400, body: {error: 'SpaceNotFound'}},
+    ])
+
+    await spaceDeleteSpace(client, AUDIENCE)
+    await expect(spaceDeleteSpace(client, AUDIENCE)).resolves.toBeUndefined()
+
+    expect(calls.map(c => c.path)).toEqual([
+      '/xrpc/com.atproto.simplespace.deleteSpace',
+      '/xrpc/com.atproto.simplespace.deleteSpace',
+    ])
+    expect(bodyOf(calls[0])).toEqual({space: AUDIENCE})
+  })
+
+  it('surfaces a refusal to delete it', async () => {
+    const {client} = clientWith({
+      status: 400,
+      body: {error: 'InvalidRequest', message: 'not the owner'},
+    })
+
+    await expect(spaceDeleteSpace(client, AUDIENCE)).rejects.toThrow(
+      'not the owner',
+    )
+  })
+})
+
+describe('a sign-in without the permission for spaces', () => {
+  it("is told apart from any other refusal, with the host's own message", async () => {
+    const {client} = clientWith({
+      status: 403,
+      body: {error: 'InsufficientScope', message: 'Missing required scope'},
+    })
+
+    const refused = spaceCreateRecord(client, AUDIENCE, POST_COLLECTION, {})
+
+    await expect(refused).rejects.toBeInstanceOf(SpacePermissionError)
+    await expect(refused).rejects.toThrow('Missing required scope')
+  })
+
+  it.each<[string, MockResponse]>([
+    ['another 403', {status: 403, body: {error: 'Forbidden', message: 'no'}}],
+    [
+      'the same error name on another status',
+      {status: 400, body: {error: 'InsufficientScope', message: 'no'}},
+    ],
+  ])('is not read into %s', async (_name, response) => {
+    const {client} = clientWith(response)
+
+    const refused = spaceCreateRecord(client, AUDIENCE, POST_COLLECTION, {})
+
+    await expect(refused).rejects.toThrow('no')
+    await expect(refused).rejects.not.toBeInstanceOf(SpacePermissionError)
+  })
+})
+
+describe('a repost of a space post', () => {
+  it('is written beside the post, in the form its address came in', async () => {
+    const {client, calls} = clientWith()
+
+    await spaceRepostIfSpace(client, AUDIENCE_POST, 'bafyreisubject')
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].path).toBe('/xrpc/com.atproto.space.createRecord')
+    expect(bodyOf(calls[0])).toMatchObject({
+      space: AUDIENCE,
+      collection: REPOST_COLLECTION,
+      record: {
+        $type: REPOST_COLLECTION,
+        subject: {uri: AUDIENCE_POST, cid: 'bafyreisubject'},
+      },
+    })
+  })
+
+  it('is undone in the same space', async () => {
+    const {client, calls} = clientWith({body: {}})
+
+    await spaceDeleteIfSpace(
+      client,
+      `${AUDIENCE}/did:plc:me/${REPOST_COLLECTION}/3krepost`,
+    )
+
+    expect(calls.map(bodyOf)).toEqual([
+      {
+        space: AUDIENCE,
+        repo: 'did:plc:me',
+        collection: REPOST_COLLECTION,
+        rkey: '3krepost',
+      },
+    ])
+  })
+
+  it('leaves a public repost to the public repo', () => {
+    const {client, calls} = clientWith()
+
+    expect(spaceRepostIfSpace(client, PUBLIC_POST, 'bafy')).toBeNull()
     expect(calls).toHaveLength(0)
   })
 })

@@ -3,6 +3,7 @@ import {type Client} from '@atproto/lex'
 import {AtUri, type AtUriString, type HandleString} from '@atproto/syntax'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 
+import {detachAudienceQuote, isAudienceRecordUri} from '#/lib/api/audience'
 import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {networkRetry, retry} from '#/lib/async/retry'
 import {isRecordNotFoundError} from '#/lib/xrpc-error'
@@ -16,7 +17,7 @@ import {
   mergePostgateRecords,
   POSTGATE_COLLECTION,
 } from '#/state/queries/postgate/util'
-import {usePdsClient} from '#/state/session'
+import {useAppviewClient, usePdsClient} from '#/state/session'
 import {app, com} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -182,6 +183,7 @@ export function useWritePostgateMutation() {
 
 export function useToggleQuoteDetachmentMutation() {
   const pdsClient = usePdsClient()
+  const appviewClient = useAppviewClient()
   const queryClient = useQueryClient()
   const getPosts = useGetPosts()
   const prevEmbed = useRef<app.bsky.feed.defs.PostView['embed']>(undefined)
@@ -208,6 +210,13 @@ export function useToggleQuoteDetachmentMutation() {
             detached: true,
           }),
         })
+      }
+
+      // The quoting post is for an audience and has no gate of its own, so
+      // the appview keeps the choice.
+      if (isAudienceRecordUri(post.uri)) {
+        await detachAudienceQuote(appviewClient, post.uri, action === 'detach')
+        return
       }
 
       await upsertPostgate({pdsClient, postUri: quoteUri}, async prev => {

@@ -22,6 +22,12 @@ import {
   buildAssemblyExternal,
   ensureAssembly,
 } from '#/lib/api/assembly'
+import {
+  ensureMutualsSpace,
+  fetchAudiencePosts,
+  isAudienceRecordUri,
+  isAudienceSpaceUri,
+} from '#/lib/api/audience'
 import {communityXrpc} from '#/lib/api/community'
 import {
   admitFeedPost,
@@ -59,6 +65,7 @@ import {
   type PostDraft,
   type ThreadDraft,
 } from '#/view/com/composer/state/composer'
+import {Features, features} from '#/analytics/features'
 import {
   buildEventExternal,
   buildEventRecord,
@@ -172,10 +179,18 @@ export async function post(
   opts: PostOpts,
 ): Promise<PostResult> {
   let thread = opts.thread
+  if (
+    thread.posts.some(p => isAudienceSpaceUri(quotedSpace(p.embed.quote?.uri)))
+  ) {
+    throw new Error(t`A post for mutuals cannot be quoted.`)
+  }
   const replySpace = spaceOfRecordUri(opts.replyTo)
   // Replying to or quoting a space post: the parent's space is the target, and
   // no feed needs resolving — a feed is only a view over the space.
   if (thread.communitySpaceUri || replySpace) {
+    if (thread.mutuals) {
+      throw new Error(t`This post has two audiences. Choose one and try again.`)
+    }
     const space = thread.communitySpaceUri ?? replySpace!
     if (
       thread.communitySpaceUri &&
@@ -188,6 +203,17 @@ export async function post(
     }
     refusePoll(thread)
     refuseEvent(thread)
+    return postToSpace(queryClient, space, opts)
+  }
+
+  if (thread.mutuals) {
+    if (!features.isOn(Features.AudienceMutualsEnable)) {
+      throw new Error(t`Posts for mutuals are not available yet.`)
+    }
+    refusePoll(thread)
+    refuseEvent(thread)
+    opts.onStateChange?.(t`Processing...`)
+    const space = await ensureMutualsSpace(opts.appviewClient, opts.pdsClient)
     return postToSpace(queryClient, space, opts)
   }
 
@@ -795,7 +821,10 @@ async function resolveReplyRefs(appviewClient: Client, replyTo: string) {
   // The parent is read back through the appview, which is the only read path
   // the client has into a space, and carries the root of its own thread.
   if (isSpaceRecordUri(replyTo)) {
-    const post = await fetchCommunityPostView(appviewClient, replyTo)
+    const post = isAudienceRecordUri(replyTo)
+      ? (await fetchAudiencePosts(appviewClient, [replyTo]))[0]
+      : await fetchCommunityPostView(appviewClient, replyTo)
+    if (!post) throw new ReplyDeletedError()
     const parent = {uri: post.uri, cid: post.cid}
     const root = (
       post.record as {reply?: {root?: {uri?: string; cid?: string}}}

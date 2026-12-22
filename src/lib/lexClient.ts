@@ -6,6 +6,7 @@ import {
   type ClientOptions,
 } from '@atproto/lex'
 
+import {Features, features} from '#/analytics/features'
 import {getDeviceId, getSessionId} from '#/analytics/identifiers'
 
 type CreateLexClientOptions = ClientOptions & {
@@ -42,6 +43,29 @@ function withDeviceSessionHeaders(agentOptions: Agent | AgentOptions): Agent {
   }
 }
 
+const SERVES_AUDIENCES =
+  /^\/xrpc\/(?:app\.bsky|community\.blacksky\.notification)\./
+
+/** Posts for a limited audience come only to an app that asks for them. */
+function withAudiences(agentOptions: Agent | AgentOptions): Agent {
+  const agent = buildAgent(agentOptions)
+  return {
+    get did() {
+      return agent.did
+    },
+    fetchHandler(path, init) {
+      if (
+        !SERVES_AUDIENCES.test(path) ||
+        !features.isOn(Features.AudienceMutualsEnable)
+      ) {
+        return agent.fetchHandler(path, init)
+      }
+      const separator = path.includes('?') ? '&' : '?'
+      return agent.fetchHandler(`${path}${separator}audiences=1`, init)
+    },
+  }
+}
+
 /**
  * App-standard factory for lex {@link Client}s. Use this instead of `new
  * Client(...)` so every client shares the same lenient response processing.
@@ -60,8 +84,9 @@ export function createLexClient(
   options: CreateLexClientOptions = {},
 ): Client {
   const {includeDeviceSessionHeaders, ...clientOptions} = options
+  const reader = withAudiences(agent)
   return new Client(
-    includeDeviceSessionHeaders ? withDeviceSessionHeaders(agent) : agent,
+    includeDeviceSessionHeaders ? withDeviceSessionHeaders(reader) : reader,
     {
       strictResponseProcessing: false,
       ...clientOptions,

@@ -150,6 +150,8 @@ import {FollowingFeedPreferencesScreen} from '#/screens/Settings/FollowingFeedPr
 import {InterestsSettingsScreen} from '#/screens/Settings/InterestsSettings'
 import {LanguageSettingsScreen} from '#/screens/Settings/LanguageSettings'
 import {LegacyNotificationSettingsScreen} from '#/screens/Settings/LegacyNotificationSettings'
+import {ManageMutualsScreen} from '#/screens/Settings/ManageMutuals'
+import {MutualsSettingsScreen} from '#/screens/Settings/MutualsSettings'
 import {NotificationSettingsScreen} from '#/screens/Settings/NotificationSettings'
 import {ActivityNotificationSettingsScreen} from '#/screens/Settings/NotificationSettings/ActivityNotificationSettings'
 import {PrivacyAndSecuritySettingsScreen} from '#/screens/Settings/PrivacyAndSecuritySettings'
@@ -526,6 +528,22 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         getComponent={() => ActivityPrivacySettingsScreen}
         options={{
           title: title(msg`Privacy and Security`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="MutualsSettings"
+        getComponent={() => MutualsSettingsScreen}
+        options={{
+          title: title(msg`Mutuals`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="ManageMutuals"
+        getComponent={() => ManageMutualsScreen}
+        options={{
+          title: title(msg`Manage Mutuals`),
           requireAuth: true,
         }}
       />

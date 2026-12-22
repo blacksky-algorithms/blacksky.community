@@ -11,12 +11,14 @@ import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
+import {isAudienceRecordUri} from '#/lib/api/audience'
 import {
   getCommunitySpaceUri,
   isPeerModLabelableUri,
 } from '#/lib/api/community-post'
 import {postUriAuthor} from '#/lib/api/space-permalink'
 import {isSpaceRecordUri} from '#/lib/api/space-uri'
+import {SpacePermissionError} from '#/lib/api/space-write'
 import {useBrand} from '#/lib/community'
 import {getCurrentRoute} from '#/lib/routes/helpers'
 import {makeProfileLink, postPermalink} from '#/lib/routes/links'
@@ -200,6 +202,9 @@ let PostMenuItems = ({
   // post cannot be pinned: the URI alone publishes that the private post
   // exists, and who wrote it.
   const canPin = !isSpaceRecordUri(postUri)
+  // A gate is a public record, and one that named a post for an audience
+  // would announce it.
+  const isAudiencePost = isAudienceRecordUri(postUri)
 
   const {mutateAsync: toggleQuoteDetachment, isPending: isDetachPending} =
     useToggleQuoteDetachmentMutation()
@@ -249,7 +254,9 @@ let PostMenuItems = ({
         Toast.show(
           eventUri
             ? l`Failed to delete the post and event, please try again`
-            : l`Failed to delete post, please try again`,
+            : isAudiencePost && e instanceof SpacePermissionError
+              ? l`Sign out and sign in again to delete this post`
+              : l`Failed to delete post, please try again`,
           {
             type: 'error',
           },
@@ -389,7 +396,7 @@ let PostMenuItems = ({
   }
 
   const canHideReplyForEveryone =
-    !isAuthor && isRootPostAuthor && !isPostHidden && isReply
+    !isAudiencePost && !isAuthor && isRootPostAuthor && !isPostHidden && isReply
   const canDetachQuote = quoteEmbed && quoteEmbed.isOwnedByViewer
 
   const onToggleReplyVisibility = async () => {
@@ -780,25 +787,29 @@ let PostMenuItems = ({
 
               {isAuthor && (
                 <>
-                  <Menu.Item
-                    testID="postDropdownEditPostInteractions"
-                    label={l`Edit interaction settings`}
-                    onPress={() => postInteractionSettingsDialogControl.open()}
-                    {...(isAuthor
-                      ? Platform.select({
-                          web: {
-                            onHoverIn: prefetchPostInteractionSettings,
-                          },
-                          native: {
-                            onPressIn: prefetchPostInteractionSettings,
-                          },
-                        })
-                      : {})}>
-                    <Menu.ItemText>
-                      {l`Edit interaction settings`}
-                    </Menu.ItemText>
-                    <Menu.ItemIcon icon={Gear} position="right" />
-                  </Menu.Item>
+                  {!isAudiencePost && (
+                    <Menu.Item
+                      testID="postDropdownEditPostInteractions"
+                      label={l`Edit interaction settings`}
+                      onPress={() =>
+                        postInteractionSettingsDialogControl.open()
+                      }
+                      {...(isAuthor
+                        ? Platform.select({
+                            web: {
+                              onHoverIn: prefetchPostInteractionSettings,
+                            },
+                            native: {
+                              onPressIn: prefetchPostInteractionSettings,
+                            },
+                          })
+                        : {})}>
+                      <Menu.ItemText>
+                        {l`Edit interaction settings`}
+                      </Menu.ItemText>
+                      <Menu.ItemIcon icon={Gear} position="right" />
+                    </Menu.Item>
+                  )}
                   <Menu.Item
                     testID="postDropdownDeleteBtn"
                     label={l`Delete post`}

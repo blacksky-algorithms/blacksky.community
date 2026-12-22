@@ -3,6 +3,7 @@ import {Text as RNText, View} from 'react-native'
 import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {Plural, Trans, useLingui} from '@lingui/react/macro'
 
+import {isAudienceRecordUri} from '#/lib/api/audience'
 import {getCommunitySpaceUri} from '#/lib/api/community-post'
 import {postUriAuthor} from '#/lib/api/space-permalink'
 import {isSpaceRecordUri} from '#/lib/api/space-uri'
@@ -210,7 +211,11 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
     (suffix: string) => {
       // Space likes and quotes have permission-aware endpoints. Reposts remain
       // unsupported, so their count deliberately has no destination.
-      if (isSpaceRecordUri(post.uri) && suffix === 'reposted-by') {
+      if (
+        suffix === 'reposted-by' &&
+        isSpaceRecordUri(post.uri) &&
+        !isAudienceRecordUri(post.uri)
+      ) {
         return undefined
       }
       return postPermalink(post.author, post.uri, suffix)

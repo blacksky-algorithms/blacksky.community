@@ -4,6 +4,7 @@ import {type RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 
+import {audienceOwnerOf} from '#/lib/api/audience'
 import {
   getCommunitySpaceUri,
   isCommunityPostUri,
@@ -24,6 +25,7 @@ import {
   useProgressGuideControls,
 } from '#/state/shell/progress-guide'
 import {atoms as a, useBreakpoints, useTheme} from '#/alf'
+import {AudienceBadge} from '#/components/AudienceBadge'
 import {CommunityOnlyBadge} from '#/components/CommunityOnlyBadge'
 import {Reply as Bubble} from '#/components/icons/Reply'
 import {useFormatPostStatCount} from '#/components/PostControls/util'
@@ -77,6 +79,7 @@ let PostControls = ({
 }): React.ReactNode => {
   const ax = useAnalytics()
   const t = useTheme()
+  const audienceOwner = audienceOwnerOf(post.uri)
   const {t: l} = useLingui()
   const {openComposer} = useOpenComposer()
   const {feedDescriptor} = useFeedFeedbackContext()
@@ -266,8 +269,10 @@ let PostControls = ({
             onRepost={() => void onRepost()}
             onQuote={onQuote}
             big={big}
-            embeddingDisabled={Boolean(post.viewer?.embeddingDisabled)}
-            repostDisabled={isSpaceRecordUri(post.uri)}
+            embeddingDisabled={
+              Boolean(post.viewer?.embeddingDisabled) || !!audienceOwner
+            }
+            repostDisabled={isSpaceRecordUri(post.uri) && !audienceOwner}
           />
         </View>
         <View style={[a.flex_1, a.align_start]}>
@@ -323,8 +328,21 @@ let PostControls = ({
           a.align_center,
           secondaryControlSpacingStyles,
         ]}>
-        {isCommunityPostUri(post.uri) && (
-          <CommunityOnlyBadge communitySpace={getCommunitySpaceUri(post)} />
+        {audienceOwner ? (
+          <AudienceBadge
+            ownerHandle={
+              audienceOwner === post.author.did ? post.author.handle : undefined
+            }
+            isReply={audienceOwner !== post.author.did}
+            isLimitedView={
+              !!(post.viewer as {limitedView?: boolean} | undefined)
+                ?.limitedView
+            }
+          />
+        ) : (
+          isCommunityPostUri(post.uri) && (
+            <CommunityOnlyBadge communitySpace={getCommunitySpaceUri(post)} />
+          )
         )}
         <HideButton
           post={post}
@@ -345,21 +363,23 @@ let PostControls = ({
             }}
           />
         )}
-        <ShareMenuButton
-          testID="postShareBtn"
-          post={post}
-          big={big}
-          record={record}
-          richText={richText}
-          timestamp={post.indexedAt}
-          threadgateRecord={threadgateRecord}
-          onShare={onShare}
-          hitSlop={{
-            left: secondaryControlSpacingStyles.gap / 2,
-            right: secondaryControlSpacingStyles.gap / 2,
-          }}
-          logContext={logContext}
-        />
+        {audienceOwner ? null : (
+          <ShareMenuButton
+            testID="postShareBtn"
+            post={post}
+            big={big}
+            record={record}
+            richText={richText}
+            timestamp={post.indexedAt}
+            threadgateRecord={threadgateRecord}
+            onShare={onShare}
+            hitSlop={{
+              left: secondaryControlSpacingStyles.gap / 2,
+              right: secondaryControlSpacingStyles.gap / 2,
+            }}
+            logContext={logContext}
+          />
+        )}
         <PostMenuButton
           testID="postDropdownBtn"
           post={post}

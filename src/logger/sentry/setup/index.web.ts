@@ -2,6 +2,11 @@ import {init} from '@sentry/browser'
 
 import {featureFlagsIntegration} from '#/logger/sentry/featureFlags'
 import {dropExpectedNetworkErrors} from '#/logger/sentry/network-errors'
+import {
+  dropPrivateBreadcrumbs,
+  withoutPrivateContext,
+  withoutPrivateLinks,
+} from '#/logger/sentry/private-links'
 import * as env from '#/env'
 
 /*
@@ -19,7 +24,13 @@ init({
   environment: env.ENV,
   dist: env.BUNDLE_IDENTIFIER,
   release: env.SENTRY_RELEASE,
-  beforeSend: dropExpectedNetworkErrors,
+  beforeSend: (event, hint) => {
+    const kept = dropExpectedNetworkErrors(event, hint)
+    return kept && withoutPrivateContext(kept)
+  },
+  beforeSendTransaction: withoutPrivateContext,
+  beforeBreadcrumb: dropPrivateBreadcrumbs,
+  beforeSendSpan: withoutPrivateLinks,
   ignoreErrors: [
     /*
      * Unknown internals errors

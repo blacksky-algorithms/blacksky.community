@@ -4,8 +4,10 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {useMutation} from '@tanstack/react-query'
 
+import {isAudienceRecordUri} from '#/lib/api/audience'
 import {logger} from '#/logger'
 import {useAppviewClient} from '#/state/session'
+import {BLACKSKY_LABELER} from '#/state/session/additional-moderation-authorities'
 import {com} from '#/lexicons'
 import {NEW_TO_OLD_REASONS_MAP, REPORT_MOD_TOOL_NAME} from './const'
 import {type ReportState} from './state'
@@ -56,6 +58,18 @@ export function useSubmitReportMutation() {
        */
       if (supportsOldReasonType && !supportsNewReasonType) {
         reasonType = backwardsCompatibleReasonType
+      }
+
+      // Nobody but Blacksky's moderators is told that a post for an
+      // audience exists.
+      if (
+        subject.type === 'post' &&
+        isAudienceRecordUri(subject.uri) &&
+        labeler.creator.did !== BLACKSKY_LABELER
+      ) {
+        throw new Error(
+          _(msg`This post can only be reported to Blacksky's moderators`),
+        )
       }
 
       let report: ReportInput

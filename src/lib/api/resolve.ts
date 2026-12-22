@@ -1,6 +1,7 @@
 import {type Client, jsonToLex} from '@atproto/lex'
 import {AtUri, type AtUriString, type HandleString} from '@atproto/syntax'
 
+import {isAudienceRecordUri} from '#/lib/api/audience'
 import {communityXrpc} from '#/lib/api/community'
 import {fetchCommunityPostView} from '#/lib/api/community-post'
 import {spacePostUriFromRoute} from '#/lib/api/space-permalink'
@@ -174,6 +175,10 @@ export async function resolveLink(
     // A `?space=` link addresses a record inside a permissioned space, which
     // is read back through the appview like any other community post.
     const spaceUri = spacePostUriFromRoute(space, user, rkey, collection)
+    // A post for an audience cannot be quoted, so it is not read here.
+    if (isAudienceRecordUri(spaceUri)) {
+      throw new EmbeddingDisabledError()
+    }
     const recordUri = spaceUri ?? makeRecordUri(user, collection, rkey)
     const post =
       spaceUri || collection === COMMUNITY_POST_COLLECTION

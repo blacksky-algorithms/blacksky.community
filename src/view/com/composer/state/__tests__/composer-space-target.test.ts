@@ -17,7 +17,7 @@ jest.mock('#/view/com/composer/text-input/text-input-util', () => ({
   shortenLinks: jest.fn(value => value),
 }))
 
-import {composerReducer, type ComposerState} from '../composer'
+import {composerReducer, type ComposerState, isPublicTarget} from '../composer'
 
 const privateTarget = {
   feed: 'at://did:plc:test/app.bsky.feed.generator/private',
@@ -154,5 +154,111 @@ describe('composer target changes', () => {
         }
       ).video.abortController.signal.aborted,
     ).toBe(true)
+  })
+})
+
+describe('choosing mutuals as the audience', () => {
+  const SPACE = 'at://did:plc:test/space/community.blacksky.feed/private'
+
+  it('leaves every other audience, and is not a public target', () => {
+    const state = stateWithVideo()
+    state.thread.blackskyOnly = true
+    state.thread.communityFeed = undefined
+    const next = composerReducer(state, {
+      type: 'set_post_target',
+      target: 'mutuals',
+    })
+
+    expect(next.thread.mutuals).toBe(true)
+    expect(next.thread.blackskyOnly).toBe(false)
+    expect(next.thread.communityFeed).toBeUndefined()
+    expect(next.thread.communityFeedUri).toBeUndefined()
+    expect(next.isDirty).toBe(true)
+    expect(isPublicTarget(next.thread)).toBe(false)
+    expect(isPublicTarget(state.thread)).toBe(false)
+  })
+
+  it('clears and aborts a video that was being uploaded as public', () => {
+    const state = stateWithVideo()
+    const media = state.thread.posts[0].embed.media
+    const next = composerReducer(state, {
+      type: 'set_post_target',
+      target: 'mutuals',
+    })
+
+    expect(next.thread.posts[0].embed.media).toBeUndefined()
+    expect(
+      media?.type === 'video' && media.video.abortController.signal.aborted,
+    ).toBe(true)
+  })
+
+  it('clears and aborts a video that was being uploaded as private when going public', () => {
+    const state = stateWithVideo()
+    state.thread.mutuals = true
+    const media = state.thread.posts[0].embed.media
+    const next = composerReducer(state, {
+      type: 'set_post_target',
+      target: 'public',
+    })
+
+    expect(next.thread.mutuals).toBe(false)
+    expect(isPublicTarget(next.thread)).toBe(true)
+    expect(next.thread.posts[0].embed.media).toBeUndefined()
+    expect(
+      media?.type === 'video' && media.video.abortController.signal.aborted,
+    ).toBe(true)
+  })
+
+  it.each(['blacksky', privateTarget] as const)(
+    'is left when %p is chosen',
+    target => {
+      const state = stateWithVideo()
+      state.thread.mutuals = true
+      const next = composerReducer(state, {type: 'set_post_target', target})
+
+      expect(next.thread.mutuals).toBe(false)
+    },
+  )
+
+  it('is left when Blacksky Only is switched on', () => {
+    const state = stateWithVideo()
+    state.thread.mutuals = true
+    const next = composerReducer(state, {type: 'toggle_blacksky_only'})
+
+    expect(next.thread.mutuals).toBe(false)
+    expect(next.thread.blackskyOnly).toBe(true)
+  })
+
+  it('is not offered to a thread that is bound to a space', () => {
+    const state = stateWithVideo()
+    state.thread.communitySpaceUri = SPACE
+    const next = composerReducer(state, {
+      type: 'set_post_target',
+      target: 'mutuals',
+    })
+
+    expect(next).toBe(state)
+    expect(next.thread.mutuals).toBeUndefined()
+  })
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])('is %s on a draft restored with mutuals %s', (expected, mutuals) => {
+    const state = stateWithVideo()
+    state.thread.mutuals = !mutuals
+    const next = composerReducer(state, {
+      type: 'restore_from_draft',
+      draftId: 'draft-1',
+      posts: [],
+      audience: {mutuals},
+      threadgateAllow: undefined,
+      postgateEmbeddingRules: undefined,
+      loadedMedia: new Map(),
+      originalLocalRefs: new Set(),
+    })
+
+    expect(next.thread.mutuals).toBe(expected)
+    expect(next.thread.blackskyOnly).toBe(false)
   })
 })

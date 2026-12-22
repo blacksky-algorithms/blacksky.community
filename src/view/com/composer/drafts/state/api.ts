@@ -17,6 +17,7 @@ import {type ComposerImage} from '#/state/gallery'
 import {threadgateAllowUISettingToAllowRecordValue} from '#/state/queries/threadgate/util'
 import {
   type ComposerState,
+  type DraftAudience,
   type EmbedDraft,
   LEGACY_IMAGES_EMBED_MAX,
   type PostDraft,
@@ -34,12 +35,26 @@ import * as storage from './storage'
 
 const DRAFT_POLL_KEY = 'communityBlackskyPoll'
 const DRAFT_EVENT_KEY = 'communityBlackskyEvent'
+const DRAFT_AUDIENCE_KEY = 'communityBlackskyAudience'
 
 // app.bsky.draft.defs is not ours to extend, so the poll travels as an extra
 // property that the draft schema passes through untouched.
 type DraftPostWithPoll = app.bsky.draft.defs.DraftPost & {
   [DRAFT_POLL_KEY]?: unknown
   [DRAFT_EVENT_KEY]?: unknown
+}
+
+/**
+ * Who a saved draft was for, or null when this version cannot tell, which must
+ * never be taken to mean the public.
+ */
+export function readDraftAudience(
+  draft: app.bsky.draft.defs.Draft,
+): DraftAudience | null {
+  const saved = (draft as {[DRAFT_AUDIENCE_KEY]?: unknown})[DRAFT_AUDIENCE_KEY]
+  if (saved === undefined) return {mutuals: false}
+  const {type} = (saved ?? {}) as {type?: unknown}
+  return type === 'mutuals' ? {mutuals: true} : null
 }
 
 function readDraftPoll(post: DraftPostWithPoll) {
@@ -111,6 +126,10 @@ export async function composerStateToDraft(
       state.thread.postgate.embeddingRules.length > 0
         ? state.thread.postgate.embeddingRules
         : undefined,
+  }
+
+  if (state.thread.mutuals) {
+    Object.assign(draft, {[DRAFT_AUDIENCE_KEY]: {type: 'mutuals'}})
   }
 
   return {draft, localRefPaths}

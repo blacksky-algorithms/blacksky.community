@@ -1,8 +1,13 @@
 import {type Client, jsonToLex} from '@atproto/lex'
 import {AtUri} from '@atproto/syntax'
 
+import {isAudienceRecordUri} from '#/lib/api/audience'
 import {communityXrpc} from '#/lib/api/community'
-import {isSpaceRecordUri, parseSpaceUri} from '#/lib/api/space-uri'
+import {
+  isSpaceRecordUri,
+  parseSpaceUri,
+  spaceOfRecordUri,
+} from '#/lib/api/space-uri'
 import {toPostView} from '#/lib/api/space-views'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -68,8 +73,10 @@ export function getCommunitySpaceUri(
   const space = (post as unknown as {communitySpace?: unknown} | undefined)
     ?.communitySpace
   // The 4-segment pointer only: a record inside a space is not the space.
-  return typeof space === 'string' && parseSpaceUri(space) !== null
-    ? space
+  if (typeof space === 'string' && parseSpaceUri(space) !== null) return space
+  // A post for an audience names its space only in its own address.
+  return isAudienceRecordUri(post?.uri)
+    ? (spaceOfRecordUri(post?.uri) ?? undefined)
     : undefined
 }
 

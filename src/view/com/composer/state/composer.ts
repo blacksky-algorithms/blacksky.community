@@ -191,7 +191,15 @@ export type ThreadDraft = {
    * chose to post into: a space is where content goes, a feed is a view.
    */
   communitySpaceUri?: string
+  /**
+   * For the author's mutuals only. Their space is found, or made, when the
+   * post is published.
+   */
+  mutuals?: boolean
 }
+
+/** The part of a thread's audience that a saved draft keeps. */
+export type DraftAudience = Pick<ThreadDraft, 'mutuals'>
 
 export type ComposerState = {
   thread: ThreadDraft
@@ -213,7 +221,7 @@ export type ComposerAction =
   | {type: 'toggle_blacksky_only'}
   | {
       type: 'set_post_target'
-      target: 'public' | 'blacksky' | CommunityFeedTarget
+      target: 'public' | 'blacksky' | 'mutuals' | CommunityFeedTarget
     }
   | {
       type: 'update_post'
@@ -235,6 +243,7 @@ export type ComposerAction =
       type: 'restore_from_draft'
       draftId: string
       posts: PostDraft[]
+      audience: DraftAudience
       threadgateAllow: app.bsky.draft.defs.Draft['threadgateAllow']
       postgateEmbeddingRules: app.bsky.draft.defs.Draft['postgateEmbeddingRules']
 
@@ -256,7 +265,8 @@ export type ComposerAction =
 function hasSpaceVideoTarget(thread: ThreadDraft): boolean {
   return (
     !!thread.communitySpaceUri ||
-    isSpaceBackedFeed(thread.communityFeed?.config)
+    isSpaceBackedFeed(thread.communityFeed?.config) ||
+    !!thread.mutuals
   )
 }
 
@@ -280,6 +290,7 @@ function isCommunityQuote(uri: string | undefined): boolean {
 export function isPublicTarget(thread: ThreadDraft): boolean {
   return (
     !thread.blackskyOnly &&
+    !thread.mutuals &&
     !thread.communitySpaceUri &&
     isPublicFeedTarget(thread)
   )
@@ -408,6 +419,7 @@ export function composerReducer(
       const nextThread = {
         ...state.thread,
         blackskyOnly: !state.thread.blackskyOnly,
+        mutuals: false,
         communityFeed: undefined,
         communityFeedUri: undefined,
         communitySpaceUri: undefined,
@@ -420,9 +432,15 @@ export function composerReducer(
       )
     }
     case 'set_post_target': {
+      // A thread bound to a space goes there whatever else is chosen, so it
+      // must never be shown as going to mutuals.
+      if (action.target === 'mutuals' && state.thread.communitySpaceUri) {
+        return state
+      }
       const nextThread = {
         ...state.thread,
         blackskyOnly: action.target === 'blacksky',
+        mutuals: action.target === 'mutuals',
         communityFeed:
           typeof action.target === 'string' ? undefined : action.target,
         communityFeedUri:
@@ -538,6 +556,7 @@ export function composerReducer(
       const {
         draftId,
         posts,
+        audience,
         threadgateAllow,
         postgateEmbeddingRules,
         loadedMedia,
@@ -564,6 +583,7 @@ export function composerReducer(
             allow: threadgateAllow,
           }),
           blackskyOnly: false,
+          mutuals: !!audience.mutuals,
         },
       }
     }

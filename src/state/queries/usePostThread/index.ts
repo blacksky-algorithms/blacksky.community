@@ -2,6 +2,7 @@ import {useCallback, useMemo, useState} from 'react'
 import {type AtUriString} from '@atproto/syntax'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 
+import {isAudienceRecordUri} from '#/lib/api/audience'
 import {fetchCommunityThread} from '#/lib/api/community-thread'
 import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {HOME_APPVIEW_PINNED_OPTS} from '#/lib/constants'
@@ -70,9 +71,11 @@ export function usePostThread({anchor}: {anchor?: string}) {
    * appview so they survive the fallback header flip, otherwise the thread
    * 404s during an appview outage.
    */
-  const pinnedOpts = anchor?.includes('/community.blacksky.feed.post/')
-    ? HOME_APPVIEW_PINNED_OPTS
-    : undefined
+  const isAudienceAnchor = isAudienceRecordUri(anchor)
+  const pinnedOpts =
+    isAudienceAnchor || anchor?.includes('/community.blacksky.feed.post/')
+      ? HOME_APPVIEW_PINNED_OPTS
+      : undefined
 
   const postThreadQueryKey = createPostThreadQueryKey({
     anchor,
@@ -91,23 +94,25 @@ export function usePostThread({anchor}: {anchor?: string}) {
       const branchingFactor = view === 'linear' ? LINEAR_VIEW_BF : TREE_VIEW_BF
       // A space record cannot be an anchor on the standard endpoint: that
       // parameter is an at-uri and a space URI is not one. The community
-      // endpoint answers with the same item shape.
-      const data = isSpaceRecordUri(anchor)
-        ? ((await fetchCommunityThread(client, {
-            anchor: anchor!,
-            branchingFactor,
-            below,
-          })) as app.bsky.unspecced.getPostThreadV2.$OutputBody)
-        : await client.call(
-            app.bsky.unspecced.getPostThreadV2,
-            {
-              anchor: anchor! as AtUriString,
+      // endpoint answers with the same item shape. A post for an audience is
+      // the exception: the standard endpoint serves it.
+      const data =
+        isSpaceRecordUri(anchor) && !isAudienceAnchor
+          ? ((await fetchCommunityThread(client, {
+              anchor: anchor!,
               branchingFactor,
               below,
-              sort: sort,
-            },
-            pinnedOpts,
-          )
+            })) as app.bsky.unspecced.getPostThreadV2.$OutputBody)
+          : await client.call(
+              app.bsky.unspecced.getPostThreadV2,
+              {
+                anchor: anchor! as AtUriString,
+                branchingFactor,
+                below,
+                sort: sort,
+              },
+              pinnedOpts,
+            )
 
       const cachedKnownLikers =
         placeholder &&

@@ -368,6 +368,7 @@ describe('one poll per thread', () => {
       type: 'restore_from_draft',
       draftId: 'draft-1',
       posts: [textOnly, posts[1], posts[2]],
+      audience: {mutuals: false},
       threadgateAllow: undefined,
       postgateEmbeddingRules: undefined,
       loadedMedia: new Map(),

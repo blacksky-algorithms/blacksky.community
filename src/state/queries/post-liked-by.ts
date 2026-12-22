@@ -7,8 +7,10 @@ import {
   useInfiniteQuery,
 } from '@tanstack/react-query'
 
+import {isAudienceRecordUri} from '#/lib/api/audience'
 import {getSpacePostLikes} from '#/lib/api/community'
 import {isSpaceRecordUri} from '#/lib/api/space-uri'
+import {HOME_APPVIEW_PINNED_OPTS} from '#/lib/constants'
 import {useAppviewClient} from '#/state/session'
 import {app} from '#/lexicons'
 
@@ -24,18 +26,19 @@ export async function fetchLikedByPage(
   resolvedUri: string,
   cursor?: string,
 ): Promise<app.bsky.feed.getLikes.$OutputBody> {
-  if (isSpaceRecordUri(resolvedUri)) {
+  const isAudience = isAudienceRecordUri(resolvedUri)
+  if (isSpaceRecordUri(resolvedUri) && !isAudience) {
     return getSpacePostLikes(client, {
       uri: resolvedUri,
       limit: PAGE_SIZE,
       cursor,
     })
   }
-  return await client.call(app.bsky.feed.getLikes, {
-    uri: resolvedUri as AtUriString,
-    limit: PAGE_SIZE,
-    cursor,
-  })
+  return await client.call(
+    app.bsky.feed.getLikes,
+    {uri: resolvedUri as AtUriString, limit: PAGE_SIZE, cursor},
+    isAudience ? HOME_APPVIEW_PINNED_OPTS : undefined,
+  )
 }
 
 export function useLikedByQuery(resolvedUri: string | undefined) {

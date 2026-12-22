@@ -3,6 +3,10 @@ import {composerReducer, createComposerState} from './composer'
 jest.mock('#/state/gallery', () => ({
   createInitialImages: jest.fn(),
 }))
+jest.mock('#/analytics/features', () => ({
+  Features: {},
+  features: {isOn: () => false},
+}))
 jest.mock('#/logger', () => ({
   logger: {
     warn: jest.fn(),

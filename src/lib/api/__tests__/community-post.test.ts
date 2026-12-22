@@ -35,6 +35,26 @@ describe(getCommunitySpaceUri, () => {
   })
 })
 
+describe('the space of a post for an audience', () => {
+  const MUTUALS = 'at:space/did:plc:alice/community.blacksky.audience/mutuals'
+
+  it("is read from the post's own address", () => {
+    expect(
+      getCommunitySpaceUri({
+        uri: `${MUTUALS}/did:plc:bob/app.bsky.feed.post/3k`,
+      } as never),
+    ).toBe(MUTUALS)
+  })
+
+  it.each([
+    'at://did:plc:c/space/community.blacksky.feed/main/did:plc:a/app.bsky.feed.post/3k',
+    'at:space/did:plc:c/community.blacksky.feed/main/did:plc:a/app.bsky.feed.post/3k',
+    'at://did:plc:a/space/community.blacksky.audience/mutuals/did:plc:a/app.bsky.feed.post/3k',
+  ])('is not made up for %s', uri => {
+    expect(getCommunitySpaceUri({uri} as never)).toBeUndefined()
+  })
+})
+
 describe(isPeerModLabelableUri, () => {
   it.each([
     'at://did:plc:a/app.bsky.feed.post/3k',

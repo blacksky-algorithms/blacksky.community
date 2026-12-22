@@ -1,6 +1,7 @@
 import {onAppStateChange} from '#/lib/appState'
 import {isNetworkError} from '#/lib/strings/errors'
 import {Logger} from '#/logger'
+import {withoutPrivatePost} from '#/analytics/metrics/private'
 import * as env from '#/env'
 
 type Event<M extends Record<string, Record<string, unknown>>> = {
@@ -59,7 +60,7 @@ export class MetricsClient<M extends Record<string, any>> {
       source: 'app',
       time: Date.now(),
       event,
-      payload,
+      payload: withoutPrivatePost(payload),
       metadata,
     }
     this.queue.push(e)

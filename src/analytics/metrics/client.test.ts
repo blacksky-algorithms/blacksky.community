@@ -58,6 +58,29 @@ describe('MetricsClient', () => {
     jest.clearAllMocks()
   })
 
+  it('never queues the address or the author of a post in a private space', async () => {
+    const post =
+      'at:space/did:plc:alice/community.blacksky.audience/mutuals/did:plc:bob/app.bsky.feed.post/3kreply'
+    const client = new MetricsClient<{
+      'post:like': {uri: string; authorDid: string; logContext: string}
+    }>()
+
+    client.track('post:like', {
+      uri: post,
+      authorDid: 'did:plc:bob',
+      logContext: 'FeedItem',
+    })
+    client.flush()
+    await jest.advanceTimersByTimeAsync(0)
+
+    expect(fetchRequests).toHaveLength(1)
+    expect(JSON.stringify(fetchRequests[0].body)).not.toContain('did:plc:')
+    expect(fetchRequests[0].body.events[0]).toMatchObject({
+      event: 'post:like',
+      payload: {logContext: 'FeedItem'},
+    })
+  })
+
   it('flushes events on interval', async () => {
     const client = new MetricsClient<TestEvents>()
     client.track('click', {button: 'submit'})

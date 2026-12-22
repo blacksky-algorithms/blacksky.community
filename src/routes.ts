@@ -65,6 +65,8 @@ export const router = new Router<AllNavigatableRoutes>({
   AutomationLabelSettings: '/settings/automation-label',
   PrivacyAndSecuritySettings: '/settings/privacy-and-security',
   ActivityPrivacySettings: '/settings/privacy-and-security/activity',
+  MutualsSettings: '/settings/privacy-and-security/mutuals',
+  ManageMutuals: '/settings/privacy-and-security/mutuals/manage',
   ContentAndMediaSettings: '/settings/content-and-media',
   InterestsSettings: '/settings/interests',
   AboutSettings: '/settings/about',
