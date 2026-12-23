@@ -6,6 +6,7 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
 import {isDeclaredUnder18} from '#/lib/age'
+import {closeFriendsOffered} from '#/lib/api/audience'
 import {UNREAD_NOTIFICATION_CAP} from '#/lib/constants'
 import {getLabelingServiceTitle, isAppLabeler} from '#/lib/moderation'
 import {
@@ -314,7 +315,7 @@ export function ModerationScreenInner({
           a.overflow_hidden,
           t.atoms.bg_contrast_25,
         ]}>
-        {ax.features.enabled(ax.features.AudienceCloseFriendsEnable) && (
+        {closeFriendsOffered(ax.features) && (
           <>
             <Link
               label={_(msg`Choose your close friends`)}

@@ -53,7 +53,11 @@ import {useNavigation} from '@react-navigation/native'
 import {useQueries, useQueryClient} from '@tanstack/react-query'
 
 import {AssemblyError, type AssemblyErrorCode} from '#/lib/api/assembly'
-import {isAudienceSpaceUri, isCloseFriendsUri} from '#/lib/api/audience'
+import {
+  closeFriendsOffered,
+  isAudienceSpaceUri,
+  isCloseFriendsUri,
+} from '#/lib/api/audience'
 import {
   type CommunityFeedTarget,
   isSpaceBackedFeed,
@@ -767,8 +771,7 @@ export const ComposePost = ({
         !audience ||
         (audience.mutuals &&
           !ax.features.enabled(ax.features.AudienceMutualsEnable)) ||
-        (audience.closeFriends &&
-          !ax.features.enabled(ax.features.AudienceCloseFriendsEnable))
+        (audience.closeFriends && !closeFriendsOffered(ax.features))
       ) {
         Toast.show(
           l`This draft is for an audience this version of the app doesn’t support. Update the app to open it.`,

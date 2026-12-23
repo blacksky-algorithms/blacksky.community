@@ -29,6 +29,11 @@ import {
 
 notifyManager.setScheduler(fn => fn())
 
+const onlyMutuals = () =>
+  mockFetchSpace.mockImplementation((_client, _did, audience) =>
+    Promise.resolve(audience === 'mutuals' ? SPACE : undefined),
+  )
+
 const ME = 'did:plc:me'
 const SPACE = `at:space/${ME}/community.blacksky.audience/mutuals`
 const CHOSEN = `at:space/${ME}/community.blacksky.audience/close-friends`
@@ -50,7 +55,6 @@ const mockRemove = jest.fn()
 const mockLeave = jest.fn()
 const mockFetchLeft = jest.fn()
 const mockSetLeft = jest.fn()
-let mockCloseFriendsOn = false
 const TWINKL = {
   clientId: 'https://twinkl.social/client.json',
   grantedAt: '2027-05-23T00:00:00.000Z',
@@ -88,7 +92,7 @@ jest.mock('#/analytics', () => ({
   useAnalytics: () => ({
     features: {
       AudienceCloseFriendsEnable: 'audience:closeFriends:enable',
-      enabled: () => mockCloseFriendsOn,
+      enabled: () => false,
     },
   }),
 }))
@@ -134,7 +138,6 @@ describe('audience queries', () => {
       mock.mockReset()
     }
     mockDid = ME
-    mockCloseFriendsOn = false
   })
 
   it('reads the mutuals a page at a time, and finds them for the follow button', async () => {
@@ -188,7 +191,9 @@ describe('audience queries', () => {
 
     await act(() => result.current.mutateAsync(SPACE))
 
-    expect(mockFetchSpace).not.toHaveBeenCalled()
+    expect(mockFetchSpace.mock.calls).toEqual([
+      [mockAppview, ME, 'close-friends'],
+    ])
     expect(mockKeepRule).toHaveBeenCalledWith(mockPds, SPACE, [])
     expect(mockDeleteSpace).toHaveBeenCalledWith(mockPds, SPACE)
     expect(queryClient.getQueryData(mutualsSpaceQueryKey(ME))).toBeNull()
@@ -201,7 +206,6 @@ describe('audience queries', () => {
   ] as const)(
     'gives the space that stays the rule for apps before it deletes the one for %s',
     async (audience, leaving, other, staying) => {
-      mockCloseFriendsOn = true
       const order: string[] = []
       mockFetchSpace.mockResolvedValue(staying)
       mockKeepRule.mockImplementation(() => {
@@ -229,7 +233,6 @@ describe('audience queries', () => {
   )
 
   it('has no rule to pass on when no other space is shared', async () => {
-    mockCloseFriendsOn = true
     mockFetchSpace.mockResolvedValue(undefined)
     const {result} = render(() => useDeleteMutualsSpaceMutation())
 
@@ -240,7 +243,6 @@ describe('audience queries', () => {
   })
 
   it('deletes nothing when the rule for apps cannot be passed on', async () => {
-    mockCloseFriendsOn = true
     mockFetchSpace.mockResolvedValue(CHOSEN)
     mockKeepRule.mockRejectedValue(new Error('the host is away'))
     const {result, queryClient} = render(() => useDeleteMutualsSpaceMutation())
@@ -302,7 +304,7 @@ describe('audience queries', () => {
 
   it('reads the account’s own rule for apps from its own host', async () => {
     const rule = {block: [MU.clientId], createdAt: MU.grantedAt}
-    mockFetchSpace.mockResolvedValue(SPACE)
+    onlyMutuals()
     mockFetchRule.mockResolvedValue(rule)
     const {result} = render(() => useAudienceAppRuleQuery())
 
@@ -310,7 +312,10 @@ describe('audience queries', () => {
 
     expect(result.current.data).toEqual(rule)
     expect(mockFetchRule).toHaveBeenCalledWith(mockPds, [SPACE])
-    expect(mockFetchSpace.mock.calls).toEqual([[mockAppview, ME, 'mutuals']])
+    expect(mockFetchSpace.mock.calls).toEqual([
+      [mockAppview, ME, 'mutuals'],
+      [mockAppview, ME, 'close-friends'],
+    ])
   })
 
   it('asks for no rule, and makes no space, for an account without one', async () => {
@@ -318,7 +323,7 @@ describe('audience queries', () => {
     const space = render(() => useMutualsSpaceQuery())
     const {result} = render(() => useAudienceAppRuleQuery())
     await waitFor(() => expect(space.result.current.isSuccess).toBe(true))
-    await waitFor(() => expect(mockFetchSpace).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(mockFetchSpace).toHaveBeenCalledTimes(3))
 
     expect(result.current.fetchStatus).toBe('idle')
     expect(result.current.isLoading).toBe(false)
@@ -327,7 +332,7 @@ describe('audience queries', () => {
     expect(mockFetchRule).not.toHaveBeenCalled()
 
     const revoke = render(() => useRevokeAudienceAppMutation())
-    await waitFor(() => expect(mockFetchSpace).toHaveBeenCalledTimes(3))
+    await waitFor(() => expect(mockFetchSpace).toHaveBeenCalledTimes(5))
     await expect(
       act(() => revoke.result.current.mutateAsync(TWINKL.clientId)),
     ).rejects.toThrow('There are no posts to protect yet')
@@ -346,7 +351,7 @@ describe('audience queries', () => {
 
   it('revokes an app on the account’s own host and keeps the rule that results', async () => {
     const rule = {block: [TWINKL.clientId], createdAt: TWINKL.grantedAt}
-    mockFetchSpace.mockResolvedValue(SPACE)
+    onlyMutuals()
     mockFetchRule.mockResolvedValue(null)
     mockRevoke.mockResolvedValue(rule)
     const {result, queryClient} = render(() => ({
@@ -368,7 +373,7 @@ describe('audience queries', () => {
 
   it('keeps the rule it knows when the app cannot be revoked', async () => {
     const rule = {block: [MU.clientId], createdAt: MU.grantedAt}
-    mockFetchSpace.mockResolvedValue(SPACE)
+    onlyMutuals()
     mockFetchRule.mockResolvedValue(rule)
     mockRevoke.mockRejectedValue(new Error('the host is away'))
     const {result, queryClient} = render(() => ({
@@ -389,9 +394,8 @@ describe('audience queries', () => {
     ['both spaces', CHOSEN, [SPACE, CHOSEN]],
     ['the one space there is', undefined, [SPACE]],
   ])(
-    'keeps one rule for apps across %s once close friends are on',
+    'keeps one rule for apps across %s, whether or not close friends are still offered',
     async (_name, chosen, spaces) => {
-      mockCloseFriendsOn = true
       const rule = {block: [TWINKL.clientId], createdAt: TWINKL.grantedAt}
       mockFetchSpace.mockImplementation((_client, _did, audience) =>
         Promise.resolve(audience === 'mutuals' ? SPACE : chosen),
@@ -415,7 +419,6 @@ describe('audience queries', () => {
   )
 
   it('reads no rule until it knows every space the rule may be in', async () => {
-    mockCloseFriendsOn = true
     let known: (space: string) => void = () => {}
     mockFetchSpace.mockImplementation((_client, _did, audience) =>
       audience === 'mutuals'

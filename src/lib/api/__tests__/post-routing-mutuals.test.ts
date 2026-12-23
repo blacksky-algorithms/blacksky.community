@@ -199,7 +199,10 @@ describe('a post for close friends', () => {
       uris: ['at:space/post'],
     })
 
-    expect(mockIsOn.mock.calls).toEqual([['audience:closeFriends:enable']])
+    expect(mockIsOn.mock.calls).toEqual([
+      ['audience:mutuals:enable'],
+      ['audience:closeFriends:enable'],
+    ])
     expect(ensureAudienceSpace).toHaveBeenCalledTimes(1)
     expect(ensureAudienceSpace).toHaveBeenCalledWith(
       client,
@@ -214,10 +217,11 @@ describe('a post for close friends', () => {
     expect(fetchHandler).not.toHaveBeenCalled()
   })
 
-  it('is refused while posts for close friends are switched off, though mutuals are on', async () => {
-    mockIsOn.mockImplementation(
-      feature => feature === 'audience:mutuals:enable',
-    )
+  it.each([
+    ['close friends are switched off, though mutuals are on', 'mutuals'],
+    ['mutuals are switched off, though close friends are on', 'closeFriends'],
+  ])('is refused while posts for %s', async (_when, on) => {
+    mockIsOn.mockImplementation(feature => feature === `audience:${on}:enable`)
     const {clients, call, fetchHandler} = mockClient()
 
     await expect(

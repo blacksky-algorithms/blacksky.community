@@ -99,6 +99,7 @@ export function CloseFriendsPicker({inDialog}: {inDialog?: boolean}) {
 
   const header = (
     <View style={[a.px_lg, a.pt_sm, a.gap_md]}>
+      {inDialog && <DialogTitle />}
       <SearchInput
         testID="closeFriendsSearchInput"
         label={l`Search mutuals`}
@@ -173,6 +174,29 @@ export function CloseFriendsPicker({inDialog}: {inDialog?: boolean}) {
       windowSize={11}
       sideBorders={false}
     />
+  )
+}
+
+function DialogTitle() {
+  const {t: l} = useLingui()
+  const control = Dialog.useDialogContext()
+  return (
+    <View style={[a.flex_row, a.align_center, a.justify_between]}>
+      <Text style={[a.text_xl, a.font_bold]}>
+        <Trans>Close Friends</Trans>
+      </Text>
+      <Button
+        testID="closeFriendsDoneButton"
+        label={l`Done`}
+        size="small"
+        variant="ghost"
+        color="primary"
+        onPress={() => control.close()}>
+        <ButtonText>
+          <Trans>Done</Trans>
+        </ButtonText>
+      </Button>
+    </View>
   )
 }
 

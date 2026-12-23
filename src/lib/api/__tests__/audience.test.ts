@@ -9,6 +9,7 @@ import {
   audienceOwnerOf,
   audienceRepostOff,
   blockedApps,
+  closeFriendsOffered,
   closeFriendsToLeave,
   detachAudienceQuote,
   ensureAudienceSpace,
@@ -164,6 +165,17 @@ describe('audience spaces', () => {
     expect(audienceOwnerOf('at://did:plc:bob/app.bsky.feed.post/3k')).toBe(
       undefined,
     )
+  })
+
+  it.each([
+    [['audience:mutuals:enable', 'audience:closeFriends:enable'], true],
+    [['audience:closeFriends:enable'], false],
+    [['audience:mutuals:enable'], false],
+    [[], false],
+  ])('offers close friends only with posts for mutuals: %j', (on, offered) => {
+    expect(
+      closeFriendsOffered({enabled: feature => on.includes(feature)}),
+    ).toBe(offered)
   })
 
   it('lets someone leave the close friends of another, never their own', () => {

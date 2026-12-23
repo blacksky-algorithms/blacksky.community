@@ -24,6 +24,7 @@ import {
 } from '#/lib/api/assembly'
 import {
   CLOSE_FRIENDS,
+  closeFriendsOffered,
   ensureAudienceSpace,
   fetchAudiencePosts,
   isAudienceRecordUri,
@@ -220,11 +221,9 @@ export async function post(
   }
   if (hasAudience(thread)) {
     if (
-      !features.isOn(
-        thread.closeFriends
-          ? Features.AudienceCloseFriendsEnable
-          : Features.AudienceMutualsEnable,
-      )
+      !(thread.closeFriends
+        ? closeFriendsOffered({enabled: feature => features.isOn(feature)})
+        : features.isOn(Features.AudienceMutualsEnable))
     ) {
       throw new Error(
         thread.closeFriends

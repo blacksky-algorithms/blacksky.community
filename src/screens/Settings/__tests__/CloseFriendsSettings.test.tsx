@@ -11,13 +11,12 @@ jest.mock('#/alf', () => ({
   atoms: new Proxy({}, {get: () => ({})}),
   useTheme: () => ({atoms: {text_contrast_medium: {}}}),
 }))
-let mockEnabled = true
+let mockEnabled = ['audience:mutuals:enable', 'audience:closeFriends:enable']
 jest.mock('#/analytics', () => ({
   useAnalytics: () => ({
     features: {
       AudienceCloseFriendsEnable: 'audience:closeFriends:enable',
-      enabled: (flag: string) =>
-        flag === 'audience:closeFriends:enable' && mockEnabled,
+      enabled: (flag: string) => mockEnabled.includes(flag),
     },
   }),
 }))
@@ -25,7 +24,6 @@ jest.mock('#/view/screens/NotFound', () => {
   const {View} = require('react-native')
   return {NotFoundScreen: () => <View testID="notFoundView" />}
 })
-jest.mock('#/lib/api/audience', () => ({CLOSE_FRIENDS: 'close-friends'}))
 jest.mock('#/lib/strings/errors', () => ({
   cleanError: (error: Error) => error.message,
 }))
@@ -154,11 +152,15 @@ describe('CloseFriendsSettingsScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     Object.assign(mockState, {space: SPACE, isDeleting: false})
-    mockEnabled = true
+    mockEnabled = ['audience:mutuals:enable', 'audience:closeFriends:enable']
   })
 
-  it('is not there, and asks for nothing, without the feature', () => {
-    mockEnabled = false
+  it.each([
+    ['neither feature', []],
+    ['only posts for mutuals', ['audience:mutuals:enable']],
+    ['only posts for close friends', ['audience:closeFriends:enable']],
+  ])('is not there, and asks for nothing, with %s', (_with, enabled) => {
+    mockEnabled = enabled
     const view = screen()
 
     expect(view.getByTestId('notFoundView')).toBeTruthy()

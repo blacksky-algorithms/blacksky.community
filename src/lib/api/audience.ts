@@ -3,6 +3,7 @@ import {type Client, jsonToLex} from '@atproto/lex'
 import {type AtUriString} from '@atproto/syntax'
 
 import {HOME_APPVIEW_PINNED_OPTS} from '#/lib/constants'
+import {Features} from '#/analytics/features/types'
 import {BLUESKY_PROXY_DID} from '#/env'
 import {app} from '#/lexicons'
 import {communityXrpc} from './community'
@@ -23,6 +24,13 @@ export const LISTS = 'lists'
 /** Who the posts in an audience space are shared with. */
 export type AudienceKind = typeof MUTUALS | typeof CLOSE_FRIENDS
 export const SHARED_AUDIENCES: AudienceKind[] = [MUTUALS, CLOSE_FRIENDS]
+
+/** Whether posts for close friends are offered: they are read and written as posts for mutuals are, so both must be on. */
+export const closeFriendsOffered = (features: {
+  enabled(feature: Features): boolean
+}): boolean =>
+  features.enabled(Features.AudienceMutualsEnable) &&
+  features.enabled(Features.AudienceCloseFriendsEnable)
 /** The most close friends one account's list keeps. */
 export const MAX_CLOSE_FRIENDS = 1000
 const GET_SPACE = 'community.blacksky.audience.getSpace'

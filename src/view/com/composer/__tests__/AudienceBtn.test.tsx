@@ -155,7 +155,8 @@ jest.mock('#/analytics', () => ({
     features: {
       AudienceCloseFriendsEnable: 'audience:closeFriends:enable',
       enabled: (flag: string) =>
-        flag === 'audience:closeFriends:enable' && mockCloseFriendsEnabled,
+        flag === 'audience:mutuals:enable' ||
+        (flag === 'audience:closeFriends:enable' && mockCloseFriendsEnabled),
     },
   }),
 }))

@@ -1,12 +1,11 @@
 import {render} from '@testing-library/react-native'
 
-let mockEnabled = true
+let mockEnabled = ['audience:mutuals:enable', 'audience:closeFriends:enable']
 jest.mock('#/analytics', () => ({
   useAnalytics: () => ({
     features: {
       AudienceCloseFriendsEnable: 'audience:closeFriends:enable',
-      enabled: (flag: string) =>
-        flag === 'audience:closeFriends:enable' && mockEnabled,
+      enabled: (flag: string) => mockEnabled.includes(flag),
     },
   }),
 }))
@@ -53,11 +52,15 @@ const PROPS = {} as React.ComponentProps<typeof ManageCloseFriendsScreen>
 describe('ManageCloseFriendsScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockEnabled = true
+    mockEnabled = ['audience:mutuals:enable', 'audience:closeFriends:enable']
   })
 
-  it('is not there, and asks for nothing, without the feature', () => {
-    mockEnabled = false
+  it.each([
+    ['neither feature', []],
+    ['only posts for mutuals', ['audience:mutuals:enable']],
+    ['only posts for close friends', ['audience:closeFriends:enable']],
+  ])('is not there, and asks for nothing, with %s', (_with, enabled) => {
+    mockEnabled = enabled
     const view = render(<ManageCloseFriendsScreen {...PROPS} />)
 
     expect(view.getByTestId('notFoundView')).toBeTruthy()

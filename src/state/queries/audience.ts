@@ -16,6 +16,7 @@ import {
   CLOSE_FRIENDS,
   type CloseFriendChoice,
   type CloseFriendsLeftPage,
+  closeFriendsOffered,
   type CloseFriendsPage,
   ensureAudienceSpace,
   fetchAudienceAppRule,
@@ -108,16 +109,16 @@ export const useMutualsSpaceQuery = () => useAudienceSpaceQuery(MUTUALS)
 
 /** Whether this account is offered posts for close friends. */
 export function useCloseFriendsEnabled(): boolean {
-  const ax = useAnalytics()
-  return ax.features.enabled(ax.features.AudienceCloseFriendsEnable)
+  return closeFriendsOffered(useAnalytics().features)
 }
 
-/** The spaces the signed-in account shares posts in. Undefined until each is known. */
+/**
+ * The spaces the signed-in account shares posts in. Undefined until each is known.
+ * A space made while Close Friends was offered still counts once it no longer is.
+ */
 function useSharedSpaces(): string[] | undefined {
-  const withCloseFriends = useCloseFriendsEnabled()
   const {data: mutuals} = useAudienceSpaceQuery(MUTUALS)
-  const {data: chosen} = useAudienceSpaceQuery(CLOSE_FRIENDS, withCloseFriends)
-  const closeFriends = withCloseFriends ? chosen : null
+  const {data: closeFriends} = useAudienceSpaceQuery(CLOSE_FRIENDS)
   return useMemo(
     () =>
       mutuals === undefined || closeFriends === undefined
@@ -134,13 +135,9 @@ export function useDeleteAudienceSpaceMutation(audience: AudienceKind) {
   const queryClient = useQueryClient()
   const {currentAccount} = useSession()
   const did = currentAccount?.did ?? ''
-  const withCloseFriends = useCloseFriendsEnabled()
   return useMutation({
     mutationFn: async (space: string) => {
-      const kinds = SHARED_AUDIENCES.filter(
-        kind =>
-          kind !== audience && (kind !== CLOSE_FRIENDS || withCloseFriends),
-      )
+      const kinds = SHARED_AUDIENCES.filter(kind => kind !== audience)
       const others = await Promise.all(
         kinds.map(kind => fetchAudienceSpace(appviewClient, did, kind)),
       )

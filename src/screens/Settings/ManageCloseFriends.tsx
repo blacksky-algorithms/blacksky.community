@@ -1,5 +1,6 @@
 import {Trans} from '@lingui/react/macro'
 
+import {closeFriendsOffered} from '#/lib/api/audience'
 import {
   type CommonNavigatorParams,
   type NativeStackScreenProps,
@@ -12,7 +13,7 @@ import {useAnalytics} from '#/analytics'
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'ManageCloseFriends'>
 export function ManageCloseFriendsScreen(_props: Props) {
   const ax = useAnalytics()
-  return ax.features.enabled(ax.features.AudienceCloseFriendsEnable) ? (
+  return closeFriendsOffered(ax.features) ? (
     <Layout.Screen testID="manageCloseFriendsScreen">
       <Layout.Header.Outer>
         <Layout.Header.BackButton />

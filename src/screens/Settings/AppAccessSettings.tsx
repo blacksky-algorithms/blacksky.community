@@ -67,10 +67,7 @@ function AppAccessSettings() {
   const withCloseFriends = useCloseFriendsEnabled()
   const initialNumToRender = useInitialNumToRender()
   const space = useMutualsSpaceQuery()
-  const closeFriendsSpace = useAudienceSpaceQuery(
-    CLOSE_FRIENDS,
-    withCloseFriends,
-  )
+  const closeFriendsSpace = useAudienceSpaceQuery(CLOSE_FRIENDS)
   const rule = useAudienceAppRuleQuery()
   const {
     data,
@@ -120,7 +117,7 @@ function AppAccessSettings() {
   const refetch = () =>
     Promise.all([
       space.refetch(),
-      withCloseFriends ? closeFriendsSpace.refetch() : undefined,
+      closeFriendsSpace.refetch(),
       rule.refetch(),
       refetchApps(),
     ])

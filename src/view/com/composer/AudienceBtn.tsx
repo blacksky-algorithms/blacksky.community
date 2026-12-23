@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react'
 import {Keyboard, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
+import {closeFriendsOffered} from '#/lib/api/audience'
 import {
   type ComposerAction,
   type ThreadDraft,
@@ -58,9 +59,7 @@ export function AudienceBtn({
     mutuals: [l`Mutuals`, HandshakeIcon] as const,
     closeFriends: [l`Close Friends`, HeartIcon] as const,
   }[audience]
-  const canChooseCloseFriends = ax.features.enabled(
-    ax.features.AudienceCloseFriendsEnable,
-  )
+  const canChooseCloseFriends = closeFriendsOffered(ax.features)
   const anyoneCanInteract =
     thread.threadgate.length === 1 &&
     thread.threadgate[0].type === 'everybody' &&

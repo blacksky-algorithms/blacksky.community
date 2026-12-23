@@ -76,8 +76,10 @@ const mockRenderList = (
 jest.mock('#/view/com/util/List', () => ({
   List: (props: ListProps) => mockRenderList('page', props),
 }))
+const mockCloseDialog = jest.fn()
 jest.mock('#/components/Dialog', () => ({
   InnerFlatList: (props: ListProps) => mockRenderList('dialog', props),
+  useDialogContext: () => ({close: mockCloseDialog}),
 }))
 jest.mock('#/view/com/util/UserAvatar', () => ({UserAvatar: () => null}))
 jest.mock('#/components/Button', () => {
@@ -251,6 +253,17 @@ describe('CloseFriendsPicker', () => {
     expect(view.getByTestId('closeFriendsList').props.accessibilityHint).toBe(
       'dialog',
     )
+    expect(view.getByText('Close Friends')).toBeTruthy()
+    fireEvent.press(view.getByTestId('closeFriendsDoneButton'))
+    expect(mockCloseDialog).toHaveBeenCalledTimes(1)
+  })
+
+  it('has no title or way out of its own on a page, which has them already', () => {
+    answers(answer([{count: 0, mutuals: [CAROL]}]))
+    const view = render(<CloseFriendsPicker />)
+
+    expect(view.queryByTestId('closeFriendsDoneButton')).toBeNull()
+    expect(view.queryByText('Close Friends')).toBeNull()
   })
 
   it('saves a change as it is made', () => {

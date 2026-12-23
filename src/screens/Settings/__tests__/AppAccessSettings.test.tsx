@@ -231,7 +231,7 @@ const mockState: {
   ruleError: null,
   isPending: false,
 }
-const mockAskedFor = jest.fn<void, [string, boolean]>()
+const mockAskedFor = jest.fn<void, [string, boolean | undefined]>()
 jest.mock('#/state/queries/audience', () => ({
   useAudienceAppsQuery: () => ({
     data: mockState.pages ? {pages: mockState.pages} : undefined,
@@ -249,7 +249,7 @@ jest.mock('#/state/queries/audience', () => ({
     refetch: mockRefetch,
   }),
   useCloseFriendsEnabled: () => mockState.closeFriends,
-  useAudienceSpaceQuery: (audience: string, enabled: boolean) => {
+  useAudienceSpaceQuery: (audience: string, enabled?: boolean) => {
     mockAskedFor(audience, enabled)
     return {
       data: mockState.chosen,
@@ -489,12 +489,12 @@ describe('AppAccessSettingsScreen', () => {
     })
   })
 
-  it('leaves the space for close friends alone for someone without them', () => {
+  it('looks for a space for close friends even for someone no longer offered them', () => {
     screen()
 
     expect(mockAskedFor.mock.calls.length).toBeGreaterThan(0)
     for (const call of mockAskedFor.mock.calls) {
-      expect(call).toEqual(['close-friends', false])
+      expect(call).toEqual(['close-friends', undefined])
     }
   })
 
@@ -502,7 +502,6 @@ describe('AppAccessSettingsScreen', () => {
     Object.assign(mockState, {closeFriends: true, chosen: null})
     const view = screen()
 
-    expect(mockAskedFor).toHaveBeenCalledWith('close-friends', true)
     expect(said(view)).toContain('Apps with Mutuals and Close Friends Access')
     fireEvent.press(view.getByTestId(`revokeAppButton-${TWINKL}`))
     expect(view.getByTestId('sheetBody').props.children).toBe(
@@ -571,7 +570,7 @@ describe('AppAccessSettingsScreen', () => {
     )
     const onRetry = mockPlaceholder.mock.calls[0][0].onRetry as () => unknown
     void onRetry()
-    expect(mockRefetch).toHaveBeenCalledTimes(3)
+    expect(mockRefetch).toHaveBeenCalledTimes(4)
   })
 
   it('says so when the list cannot be read', () => {
