@@ -1,4 +1,4 @@
-import {render} from '@testing-library/react-native'
+import {fireEvent, render} from '@testing-library/react-native'
 
 import {DisabledControlButton} from './DisabledControlButton'
 
@@ -11,14 +11,14 @@ jest.mock('./PostControlButton', () => {
     PostControlButton: ({
       testID,
       label,
-      disabled,
       big,
+      onPress,
       children,
     }: {
       testID: string
       label: string
-      disabled?: boolean
       big?: boolean
+      onPress: () => void
       children: React.ReactNode
     }) => (
       <Pressable
@@ -26,10 +26,8 @@ jest.mock('./PostControlButton', () => {
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint=""
-        accessibilityState={{disabled}}
-        disabled={disabled}
-        // @ts-expect-error carried through for the assertion below
-        big={big}>
+        big={big}
+        onPress={onPress}>
         {children}
       </Pressable>
     ),
@@ -42,27 +40,62 @@ jest.mock('./PostControlButton', () => {
     }) => <View testID="disabledIcon" style={style} icon={icon} />,
   }
 })
+jest.mock('#/components/Tooltip', () => {
+  const {Text, View} = require('react-native')
+  const {createContext, useContext} =
+    jest.requireActual<typeof import('react')>('react')
+  const Shown = createContext(false)
+  return {
+    Outer: ({
+      visible,
+      children,
+    }: {
+      visible: boolean
+      children: React.ReactNode
+    }) => (
+      <Shown.Provider value={visible}>
+        <View>{children}</View>
+      </Shown.Provider>
+    ),
+    Target: ({children}: {children: React.ReactNode}) => children,
+    BubbleText: ({children}: {children: React.ReactNode}) =>
+      useContext(Shown) ? <Text testID="tooltip">{children}</Text> : null,
+  }
+})
 
 describe('DisabledControlButton', () => {
-  it('shows its icon in the disabled colour and cannot be pressed', () => {
-    const Icon = () => null
-    const {getByTestId} = render(
-      <DisabledControlButton
-        testID="postShareDisabledBtn"
-        label="Sharing disabled"
-        icon={Icon}
-        big
-      />,
-    )
+  const Icon = () => null
+  const button = (
+    <DisabledControlButton
+      testID="postShareDisabledBtn"
+      label="Sharing disabled"
+      icon={Icon}
+      big
+    />
+  )
+
+  it('shows its icon in the disabled colour', () => {
+    const {getByTestId} = render(button)
 
     expect(getByTestId('postShareDisabledBtn').props).toMatchObject({
       accessibilityLabel: 'Sharing disabled',
-      accessibilityState: {disabled: true},
       big: true,
     })
     expect(getByTestId('disabledIcon').props).toMatchObject({
       style: {color: '#4a4a79'},
       icon: Icon,
     })
+  })
+
+  it('takes the press and says why it does nothing, until pressed again', () => {
+    const {getByTestId, queryByTestId} = render(button)
+
+    expect(queryByTestId('tooltip')).toBeNull()
+
+    fireEvent.press(getByTestId('postShareDisabledBtn'))
+    expect(getByTestId('tooltip').props.children).toBe('Sharing disabled')
+
+    fireEvent.press(getByTestId('postShareDisabledBtn'))
+    expect(queryByTestId('tooltip')).toBeNull()
   })
 })
