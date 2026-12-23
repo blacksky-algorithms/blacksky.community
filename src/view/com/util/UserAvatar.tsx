@@ -40,6 +40,12 @@ import {
 import {unstableCacheProfileView} from '#/state/queries/unstable-profile-cache'
 import {EditImageDialog} from '#/view/com/composer/photos/EditImageDialog'
 import {atoms as a, tokens, useTheme} from '#/alf'
+import {
+  CloseFriendsAvatarBadge,
+  CloseFriendsRing,
+  isMarkedForCloseFriends,
+} from '#/components/audience/CloseFriendsAvatarMark'
+import {type Audience} from '#/components/AudienceBadge'
 import {Button} from '#/components/Button'
 import {useDialogControl} from '#/components/Dialog'
 import {useSheetWrapper} from '#/components/Dialog/sheet-wrapper'
@@ -69,6 +75,8 @@ interface BaseUserAvatarProps {
   avatar?: string | null
   live?: boolean
   hideLiveBadge?: boolean
+  /** Draws the border that marks a post for close friends. */
+  closeFriends?: boolean
 }
 
 interface UserAvatarProps extends BaseUserAvatarProps {
@@ -92,6 +100,8 @@ interface PreviewableUserAvatarProps extends BaseUserAvatarProps {
   disableNavigation?: boolean
   disableLink?: boolean
   onBeforePress?: () => void
+  /** Who can see the post this avatar is on, so that one for close friends is marked. */
+  audience?: Audience
 }
 
 const BLUR_AMOUNT = IS_WEB ? 5 : 100
@@ -227,6 +237,7 @@ let UserAvatar = ({
   style,
   live,
   hideLiveBadge,
+  closeFriends,
   noBorder,
   extraAviStyle,
 }: UserAvatarProps): React.ReactNode => {
@@ -336,6 +347,7 @@ let UserAvatar = ({
         />
       )}
       {!noBorder && <MediaInsetBorder style={borderStyle} />}
+      {closeFriends && !live && <CloseFriendsRing size={size} />}
       {live && size > 16 && !hideLiveBadge && (
         <LiveIndicator size={size > 32 ? 'small' : 'tiny'} />
       )}
@@ -345,6 +357,7 @@ let UserAvatar = ({
     <View style={containerStyle}>
       <DefaultAvatar type={type} shape={finalShape} size={size} />
       {!noBorder && <MediaInsetBorder style={borderStyle} />}
+      {closeFriends && !live && <CloseFriendsRing size={size} />}
       {live && size > 16 && !hideLiveBadge && (
         <LiveIndicator size={size > 32 ? 'small' : 'tiny'} />
       )}
@@ -555,6 +568,7 @@ let PreviewableUserAvatar = ({
   disableLink,
   onBeforePress,
   live,
+  audience,
   ...props
 }: PreviewableUserAvatarProps): React.ReactNode => {
   const ax = useAnalytics()
@@ -581,6 +595,7 @@ let PreviewableUserAvatar = ({
       moderation={moderation}
       type={profile.associated?.labeler ? 'labeler' : 'user'}
       live={status.isActive || live}
+      closeFriends={isMarkedForCloseFriends(audience, props.size)}
       {...props}
     />
   )
@@ -590,7 +605,7 @@ let PreviewableUserAvatar = ({
       ? a.rounded_full
       : {borderRadius: props.size > 32 ? 8 : 3}
 
-  return (
+  const card = (
     <ProfileHoverCard did={profile.did} disable={disableHoverCard}>
       {disableNavigation ? (
         avatarEl
@@ -633,6 +648,18 @@ let PreviewableUserAvatar = ({
         </Link>
       )}
     </ProfileHoverCard>
+  )
+
+  if (!isMarkedForCloseFriends(audience, props.size)) return card
+  return (
+    <View style={{width: props.size, height: props.size}}>
+      {card}
+      <CloseFriendsAvatarBadge
+        size={props.size}
+        audience={audience}
+        raised={status.isActive || live || !!moderation?.alert}
+      />
+    </View>
   )
 }
 PreviewableUserAvatar = memo(PreviewableUserAvatar)

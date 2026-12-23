@@ -24,6 +24,7 @@ import {Link} from '#/view/com/util/Link'
 import {PostMeta} from '#/view/com/util/PostMeta'
 import {PreviewableUserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, select, useTheme} from '#/alf'
+import {audienceOf} from '#/components/AudienceBadge'
 import {
   GalleryBleed,
   maybeApplyGalleryOffsetStyles,
@@ -151,6 +152,7 @@ function PostInner({
   }, [queryClient, post.author, outerOnBeforePress])
 
   const [hover, setHover] = useState(false)
+  const audience = useMemo(() => audienceOf(post), [post])
 
   return (
     <GalleryBleed>
@@ -191,6 +193,7 @@ function PostInner({
               profile={post.author}
               moderation={moderation.ui('avatar')}
               type={post.author.associated?.labeler ? 'labeler' : 'user'}
+              audience={audience}
             />
           </View>
           <View
@@ -205,6 +208,7 @@ function PostInner({
             <PostMeta
               author={post.author}
               post={post}
+              authorAvatarSize={42}
               moderation={moderation}
               timestamp={post.indexedAt}
               postHref={itemHref}

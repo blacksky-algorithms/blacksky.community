@@ -39,6 +39,7 @@ import {
   REPLY_LINE_WIDTH,
 } from '#/screens/PostThread/const'
 import {atoms as a, useTheme} from '#/alf'
+import {isMarkedBesideName} from '#/components/audience/CloseFriendsAvatarMark'
 import {AudienceIndicator, audienceOf} from '#/components/AudienceBadge'
 import {Button} from '#/components/Button'
 import {DebugFieldDisplay} from '#/components/DebugFieldDisplay'
@@ -195,7 +196,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
   const showPostNumber = useHasThreadItemPostNumber(postNumbering)
   const moderation = item.moderation
   const authorShadow = useProfileShadow(post.author)
-  const audience = audienceOf(post)
+  const audience = useMemo(() => audienceOf(post), [post])
   const {isActive: live} = useActorStatus(post.author)
   const richText = useMemo(
     () =>
@@ -346,6 +347,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                 type={post.author.associated?.labeler ? 'labeler' : 'user'}
                 live={live}
                 onBeforePress={onOpenAuthor}
+                audience={audience}
               />
             </View>
             <Link
@@ -382,7 +384,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                         interactive
                       />
                     </View>
-                    {audience && (
+                    {isMarkedBesideName(audience, 42) && (
                       <View style={[a.pl_xs]}>
                         <AudienceIndicator {...audience} />
                       </View>

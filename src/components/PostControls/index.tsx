@@ -31,6 +31,8 @@ import {
 } from '#/state/shell/progress-guide'
 import {atoms as a, useBreakpoints, useTheme} from '#/alf'
 import {CommunityOnlyBadge} from '#/components/CommunityOnlyBadge'
+import {ArrowShareRight_Stroke2_Corner2_Rounded as ArrowShareRightIcon} from '#/components/icons/ArrowShareRight'
+import {Bookmark_Stroke2_Corner0_Rounded as BookmarkIcon} from '#/components/icons/Bookmark'
 import {Reply as Bubble} from '#/components/icons/Reply'
 import {useFormatPostStatCount} from '#/components/PostControls/util'
 import * as Skele from '#/components/Skeleton'
@@ -38,6 +40,7 @@ import * as Toast from '#/components/Toast'
 import {useAnalytics} from '#/analytics'
 import {type app} from '#/lexicons'
 import {BookmarkButton} from './BookmarkButton'
+import {DisabledControlButton} from './DisabledControlButton'
 import {HideButton} from './HideButton'
 import {
   PostControlButton,
@@ -359,7 +362,14 @@ let PostControls = ({
             right: secondaryControlSpacingStyles.gap / 2,
           }}
         />
-        {isCommunityPostUri(post.uri) ? null : (
+        {audienceOwner ? (
+          <DisabledControlButton
+            testID="postBookmarkDisabledBtn"
+            big={big}
+            label={l`Saving disabled`}
+            icon={BookmarkIcon}
+          />
+        ) : isCommunityPostUri(post.uri) ? null : (
           <BookmarkButton
             post={post}
             big={big}
@@ -370,7 +380,14 @@ let PostControls = ({
             }}
           />
         )}
-        {audienceOwner ? null : (
+        {audienceOwner ? (
+          <DisabledControlButton
+            testID="postShareDisabledBtn"
+            big={big}
+            label={l`Sharing disabled`}
+            icon={ArrowShareRightIcon}
+          />
+        ) : (
           <ShareMenuButton
             testID="postShareBtn"
             post={post}

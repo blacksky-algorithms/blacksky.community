@@ -167,7 +167,7 @@ export function AudienceBtn({
                     <AudienceChoice
                       icon={HandshakeIcon}
                       title={l`Mutuals`}
-                      note={l`People you follow who also follow you can see, reply to and like your post`}
+                      note={l`People you follow who also follow you can see and interact with your post`}
                     />
                   )}
                 </Toggle.Item>

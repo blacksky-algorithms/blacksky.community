@@ -87,10 +87,13 @@ export function Avatar({
   profile,
   icon: Icon,
   tone = 'follow',
+  closeFriends,
 }: {
   profile: bsky.profile.AnyProfileView
   icon?: React.ComponentType<SVGIconProps>
   tone?: BadgeTone
+  /** The notification is about a post for close friends, so the avatar keeps that border. */
+  closeFriends?: boolean
 }) {
   const t = useTheme()
   const ringColor = useItemBackgroundColor()
@@ -120,6 +123,7 @@ export function Avatar({
         type={profile.associated?.labeler ? 'labeler' : 'user'}
         // It would cover the badge. The red ring still says they're live
         hideLiveBadge
+        closeFriends={closeFriends}
       />
       {Icon && (
         /*
