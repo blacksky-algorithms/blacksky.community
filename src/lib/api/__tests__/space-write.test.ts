@@ -597,7 +597,6 @@ describe('a repost of a space post', () => {
 })
 
 describe('whether a pds serves spaces', () => {
-  const MUTUALS = 'at:space/did:plc:me/community.blacksky.audience/mutuals'
   const methods = (...values: string[]) => ({
     methods: values.map(value => ({value})),
   })
@@ -610,58 +609,81 @@ describe('whether a pds serves spaces', () => {
       ),
     })
 
-    await expect(spacesSupported(client, MUTUALS)).resolves.toBe(true)
+    await expect(spacesSupported(client)).resolves.toBe(true)
     expect(calls.map(call => call.path)).toEqual([
       '/xrpc/community.lexicon.service.describe?',
     ])
     expect(calls[0].method).toBe('GET')
   })
 
-  it('is no for a pds that describes itself without the space methods', async () => {
-    const {client, calls} = clientWith({
-      body: methods('com.atproto.repo.createRecord'),
-    })
+  it.each([
+    ['com.atproto.repo.createRecord'],
+    // Records with no way to make the space they go in.
+    ['com.atproto.space.createRecord', 'com.atproto.space.getRecord'],
+  ])(
+    'is no for a pds that describes itself without what a first post needs: %s',
+    async (...served) => {
+      const {client, calls} = clientWith({body: methods(...served)})
 
-    await expect(spacesSupported(client, MUTUALS)).resolves.toBe(false)
-    expect(calls).toHaveLength(1)
-  })
+      await expect(spacesSupported(client)).resolves.toBe(false)
+      expect(calls).toHaveLength(1)
+    },
+  )
 
   it.each([
-    [{status: 200, body: {uri: 'at:space/record', cid: 'bafy'}}, true],
-    [{status: 400, body: {error: 'RecordNotFound'}}, true],
-    [{status: 403, body: {error: 'InsufficientScope'}}, true],
-    [{status: 404, body: {error: 'SpaceNotFound'}}, true],
+    [{status: 400, body: {error: 'InvalidRequest'}}, true],
+    [{status: 401, body: {error: 'AuthenticationRequired'}}, true],
+    [{status: 405, body: {}}, true],
     [{status: 404, body: {}}, false],
+    [{status: 404, body: {error: 'NotFound'}}, false],
     [{status: 501, body: {error: 'MethodNotImplemented'}}, false],
     [{status: 400, body: {error: 'MethodNotImplemented'}}, false],
   ])(
-    'asks a pds that does not describe itself for a record: %j is %s',
+    'asks a pds that does not describe itself for the method that makes a space: %j is %s',
     async (answer, supported) => {
       const {client, calls} = clientWith([
         {status: 501, body: {error: 'MethodNotImplemented'}},
         answer,
       ])
 
-      await expect(spacesSupported(client, MUTUALS)).resolves.toBe(supported)
-      expect(calls[1].path).toBe(
-        `/xrpc/com.atproto.space.getRecord?${new URLSearchParams({
-          space: MUTUALS,
-          repo: 'did:plc:me',
-          collection: POST_COLLECTION,
-          rkey: 'self',
-        })}`,
-      )
-      expect(calls[1].headers).toEqual({})
+      await expect(spacesSupported(client)).resolves.toBe(supported)
+      // A read of a method that only writes can make nothing.
+      expect(calls[1]).toMatchObject({
+        path: '/xrpc/com.atproto.simplespace.createSpace?',
+        method: 'GET',
+        body: '',
+      })
     },
   )
 
-  it('asks for a record when the description lists no methods', async () => {
+  it('asks for the method when the description lists none', async () => {
     const {client, calls} = clientWith([
       {body: {roles: ['pds']}},
-      {status: 400, body: {error: 'RecordNotFound'}},
+      {status: 400, body: {error: 'InvalidRequest'}},
     ])
 
-    await expect(spacesSupported(client, MUTUALS)).resolves.toBe(true)
+    await expect(spacesSupported(client)).resolves.toBe(true)
     expect(calls).toHaveLength(2)
+  })
+})
+
+describe('a pds that does not serve a space method', () => {
+  it.each([
+    {status: 404, body: {}},
+    {status: 501, body: {error: 'MethodNotImplemented'}},
+    {status: 400, body: {error: 'MethodNotImplemented'}},
+  ])('is told apart the same way for every call: %j', async answer => {
+    await expect(
+      spaceCreateRecord(clientWith(answer).client, SPACE, POST_COLLECTION, {}),
+    ).rejects.toBeInstanceOf(SpaceUnsupportedError)
+    await expect(
+      spaceCreateSpace(clientWith(answer).client, 'type', 'key', {
+        policy: 'managing-app',
+        managingApp: 'did:web:app.test#audience',
+      }),
+    ).rejects.toBeInstanceOf(SpaceUnsupportedError)
+    await expect(
+      spaceDeleteSpace(clientWith(answer).client, SPACE),
+    ).rejects.toBeInstanceOf(SpaceUnsupportedError)
   })
 })
