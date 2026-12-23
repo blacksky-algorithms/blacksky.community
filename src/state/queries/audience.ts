@@ -13,7 +13,6 @@ import {
   type AudienceAppRule,
   type AudienceAppsPage,
   type AudienceKind,
-  audienceSpaceUri,
   CLOSE_FRIENDS,
   type CloseFriendChoice,
   type CloseFriendsLeftPage,
@@ -90,7 +89,7 @@ export function useAudienceSupportedQuery(enabled = true) {
   const did = currentAccount?.did ?? ''
   return useQuery({
     queryKey: audienceSupportedQueryKey(did),
-    queryFn: () => spacesSupported(client, audienceSpaceUri(did, MUTUALS)),
+    queryFn: () => spacesSupported(client),
     staleTime: STALE.HOURS.ONE,
     enabled: enabled && !!did,
   })

@@ -82,7 +82,6 @@ jest.mock('#/lib/api/audience', () => ({
   removeCloseFriend: (...args: unknown[]) => mockRemove(...args),
   leaveCloseFriends: (...args: unknown[]) => mockLeave(...args),
   fetchCloseFriendsLeft: (...args: unknown[]) => mockFetchLeft(...args),
-  audienceSpaceUri: (did: string, skey: string) => `space:${did}:${skey}`,
   MUTUALS: 'mutuals',
   CLOSE_FRIENDS: 'close-friends',
   LISTS: 'lists',
@@ -287,7 +286,7 @@ describe('audience queries', () => {
       await waitFor(() => expect(result.current.isSuccess).toBe(true))
 
       expect(result.current.data).toBe(supported)
-      expect(mockSupported).toHaveBeenCalledWith(mockPds, `space:${ME}:mutuals`)
+      expect(mockSupported).toHaveBeenCalledWith(mockPds)
     },
   )
 

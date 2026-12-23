@@ -110,10 +110,18 @@ async function errorBody(response: Response): Promise<XrpcErrorBody> {
   return (await response.json().catch(() => ({}))) as XrpcErrorBody
 }
 
+/**
+ * How a PDS answers for a method it does not serve: 404 when it has never
+ * heard of it, and 501 when it passed the call on to a service that has not.
+ */
+const unserved = (response: Response, body: XrpcErrorBody): boolean =>
+  response.status === 404 ||
+  response.status === 501 ||
+  body.error === 'MethodNotImplemented'
+
 function failure(response: Response, body: XrpcErrorBody): never {
-  // A PDS that has never heard of the space methods answers 404 rather than an
-  // XRPC error, which is how a foreign-PDS account is recognised.
-  if (response.status === 404) {
+  // This is how an account on a PDS without spaces is recognised.
+  if (unserved(response, body)) {
     throw new SpaceUnsupportedError()
   }
   const message = body.message || body.error || `HTTP ${response.status}`
@@ -123,20 +131,12 @@ function failure(response: Response, body: XrpcErrorBody): never {
   throw new Error(message)
 }
 
-const unimplemented = (response: Response, body: XrpcErrorBody): boolean =>
-  response.status === 501 ||
-  body.error === 'MethodNotImplemented' ||
-  (response.status === 404 && !body.error)
-
 /**
- * Whether the account's PDS serves the space methods. A PDS that describes
- * itself is taken at its word. Any other is asked for a record: one that
- * refuses for a reason other than not knowing the method serves them.
+ * Whether the account's PDS can make a space and write to it. A PDS that
+ * describes itself is taken at its word. Any other is asked for the method
+ * that makes a space, in a way that can make none.
  */
-export async function spacesSupported(
-  client: Client,
-  space: string,
-): Promise<boolean> {
+export async function spacesSupported(client: Client): Promise<boolean> {
   const described = await spaceQuery(client, SERVICE_DESCRIBE, {})
   if (described.ok) {
     const {methods} = (await described.json().catch(() => ({}))) as {
@@ -147,13 +147,8 @@ export async function spacesSupported(
       return served.has(SPACE_CREATE_SPACE) && served.has(SPACE_CREATE_RECORD)
     }
   }
-  const response = await spaceQuery(client, SPACE_GET_RECORD, {
-    space,
-    repo: authenticatedRepo(client),
-    collection: POST_COLLECTION,
-    rkey: 'self',
-  })
-  return response.ok || !unimplemented(response, await errorBody(response))
+  const response = await spaceQuery(client, SPACE_CREATE_SPACE, {})
+  return !unserved(response, await errorBody(response))
 }
 
 async function existingRecord(
@@ -193,9 +188,6 @@ export async function spaceCreateSpace(
   const body = await errorBody(response)
   if (body.error === 'SpaceExists' || body.error === 'SpaceAlreadyExists') {
     return
-  }
-  if (response.status === 501 || body.error === 'MethodNotImplemented') {
-    throw new SpaceUnsupportedError()
   }
   failure(response, body)
 }
