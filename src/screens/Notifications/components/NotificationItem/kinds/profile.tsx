@@ -12,6 +12,7 @@ import {atoms as a} from '#/alf'
 import {Contacts_Filled_Corner2_Rounded as ContactsIcon} from '#/components/icons/Contacts'
 import {
   NotificationFollowSmall_Filled_Corner0_Rounded as PersonPlusIcon,
+  NotificationLikeSmall_Filled_Corner0_Rounded as HeartIcon,
   NotificationStarterPackSmall_Filled_Corner0_Rounded as StarterPackIcon,
   NotificationVerifiedSmall_Filled_Corner0_Rounded as CheckIcon,
 } from '#/components/icons/Notification'
@@ -357,6 +358,41 @@ export function ContactMatchNotification({
             </Trans>
           </Item.PrimaryText>
         </Item.HeadlineWithButton>
+        <Item.Timestamp date={notification.indexedAt} />
+      </Item.Content>
+    </Item.Root>
+  )
+}
+
+/**
+ * Someone added the viewer to their Close Friends. Pressing the row opens
+ * their profile.
+ */
+export function CloseFriendAddedNotification({
+  notification,
+}: {
+  notification: NotificationOf<'closeFriendAdded'>
+}) {
+  const {t: l} = useLingui()
+  const {actor} = notification
+  const name = Item.useDisplayName(actor)
+  const cacheProfile = useCacheProfile(actor)
+
+  return (
+    <Item.Root
+      href={makeProfileLink(actor)}
+      isRead={notification.isRead}
+      label={l`${name} added you to Close Friends`}
+      onBeforePress={cacheProfile}
+      style={a.align_center}
+      testID={`notification-closeFriendAdded-${notification.id}`}>
+      <Item.Avatar profile={actor} icon={HeartIcon} tone="follow" />
+      <Item.Content>
+        <Item.PrimaryText>
+          <Trans>
+            <Item.Name profile={actor} /> added you to Close Friends
+          </Trans>
+        </Item.PrimaryText>
         <Item.Timestamp date={notification.indexedAt} />
       </Item.Content>
     </Item.Root>

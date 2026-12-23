@@ -30,6 +30,8 @@ overrides:
   # 0.3.x builds a Response around the body stream in peekJson, which throws
   # under React Native's Response polyfill and drops the DPoP nonce retry.
   '@atproto-labs/fetch': '0.4.2'
+  # Every copy must parse at:space/ URIs; lex-schema 0.2.x pins ^0.7.x.
+  '@atproto/syntax': '0.8.0'
 allowBuilds:
   '@sentry/cli': true
   '@swc/core': false

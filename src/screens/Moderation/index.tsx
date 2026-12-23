@@ -6,6 +6,7 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
 import {isDeclaredUnder18} from '#/lib/age'
+import {closeFriendsOffered} from '#/lib/api/audience'
 import {UNREAD_NOTIFICATION_CAP} from '#/lib/constants'
 import {getLabelingServiceTitle, isAppLabeler} from '#/lib/moderation'
 import {
@@ -38,6 +39,7 @@ import {type Props as SVGIconProps} from '#/components/icons/common'
 import {EditBig_Stroke2_Corner2_Rounded as EditBig} from '#/components/icons/EditBig'
 import {Filter_Stroke2_Corner0_Rounded as Filter} from '#/components/icons/Filter'
 import {Group3_Stroke2_Corner0_Rounded as Group} from '#/components/icons/Group'
+import {Heart2_Stroke2_Corner0_Rounded as Heart} from '#/components/icons/Heart2'
 import {Inbox_Stroke2_Corner2_Rounded as Inbox} from '#/components/icons/Inbox'
 import {Person_Stroke2_Corner0_Rounded as Person} from '#/components/icons/Person'
 import * as LabelingService from '#/components/LabelingServiceCard'
@@ -313,6 +315,27 @@ export function ModerationScreenInner({
           a.overflow_hidden,
           t.atoms.bg_contrast_25,
         ]}>
+        {closeFriendsOffered(ax.features) && (
+          <>
+            <Link
+              label={_(msg`Choose your close friends`)}
+              testID="closeFriendsBtn"
+              to="/settings/privacy-and-security/close-friends/manage">
+              {state => (
+                <SubItem
+                  title={_(msg`Close Friends`)}
+                  icon={Heart}
+                  style={[
+                    (state.hovered || state.pressed) && [
+                      t.atoms.bg_contrast_50,
+                    ],
+                  ]}
+                />
+              )}
+            </Link>
+            <Divider />
+          </>
+        )}
         <Link
           label={_(msg`View your default post interaction settings`)}
           testID="interactionSettingsBtn"

@@ -27,6 +27,8 @@ export enum Features {
   ImageUploadsNativeCompressionEnable = 'image_uploads:native_compression:enable',
   ImageUploadsWebCompressionEnable = 'image_uploads:web_compression:enable',
   ConfidentialOauthBffEnable = 'confidential_oauth_bff:enable',
+  AudienceMutualsEnable = 'audience:mutuals:enable',
+  AudienceCloseFriendsEnable = 'audience:closeFriends:enable',
 
   // values
   AppviewFallbackTarget = 'appview_fallback:target',

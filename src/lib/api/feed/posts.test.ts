@@ -4,6 +4,7 @@ import {
   CommunityPostError,
   fetchCommunityPostView,
 } from '#/lib/api/community-post'
+import {HOME_APPVIEW_PINNED_OPTS} from '#/lib/constants'
 import {app} from '#/lexicons'
 import {PostListFeedAPI} from './posts'
 
@@ -84,5 +85,27 @@ describe('PostListFeedAPI', () => {
     await api.fetch({})
 
     expect(call).not.toHaveBeenCalled()
+  })
+
+  it('reads posts for an audience as ordinary posts on the home appview', async () => {
+    const AUDIENCE = `at:space/did:plc:alice/community.blacksky.audience/mutuals/did:plc:bob/app.bsky.feed.post/3kaud`
+    const {api, call} = setup([AUDIENCE, PRIVATE, PUBLIC])
+
+    const page = await api.fetch({})
+
+    expect(call).toHaveBeenCalledTimes(2)
+    expect(call).toHaveBeenCalledWith(app.bsky.feed.getPosts, {uris: [PUBLIC]})
+    expect(call).toHaveBeenCalledWith(
+      app.bsky.feed.getPosts,
+      {uris: [AUDIENCE]},
+      HOME_APPVIEW_PINNED_OPTS,
+    )
+    expect(fetchCommunityPostView).toHaveBeenCalledTimes(1)
+    expect(jest.mocked(fetchCommunityPostView).mock.calls[0][1]).toBe(PRIVATE)
+    expect(page.feed.map(item => item.post.uri)).toEqual([
+      AUDIENCE,
+      PRIVATE,
+      PUBLIC,
+    ])
   })
 })

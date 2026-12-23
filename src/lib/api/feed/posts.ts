@@ -1,5 +1,6 @@
 import {type Client, type XrpcRequestParams} from '@atproto/lex'
 
+import {fetchAudiencePosts, isAudienceRecordUri} from '#/lib/api/audience'
 import {
   CommunityPostError,
   fetchCommunityPostView,
@@ -52,12 +53,16 @@ export class PostListFeedAPI implements FeedAPI {
      * membership-gated route. One the viewer can no longer read is left out;
      * any other failure fails the page, so the feed shows its error and retries.
      */
-    const community = this.params.uris.filter(uri => isCommunityPostUri(uri))
+    const audience = this.params.uris.filter(uri => isAudienceRecordUri(uri))
+    const community = this.params.uris.filter(
+      uri => isCommunityPostUri(uri) && !isAudienceRecordUri(uri),
+    )
     const standard = this.params.uris.filter(uri => !isCommunityPostUri(uri))
-    const [data, communityPosts] = await Promise.all([
+    const [data, audiencePosts, communityPosts] = await Promise.all([
       standard.length > 0
         ? this.client.call(app.bsky.feed.getPosts, {uris: standard})
         : {posts: []},
+      fetchAudiencePosts(this.client, audience),
       Promise.all(
         community.map(uri =>
           fetchCommunityPostView(this.client, uri).catch((e: unknown) => {
@@ -70,7 +75,7 @@ export class PostListFeedAPI implements FeedAPI {
       ),
     ])
     const byUri = new Map<string, app.bsky.feed.defs.PostView>()
-    for (const post of [...data.posts, ...communityPosts]) {
+    for (const post of [...data.posts, ...audiencePosts, ...communityPosts]) {
       if (post) byUri.set(post.uri, post)
     }
     const posts = this.params.uris.flatMap(uri => {

@@ -5,6 +5,7 @@ import {HOME_PROXY_HEADER} from '#/lib/constants'
 import {createLexClient} from '#/lib/lexClient'
 import {getErrorName, getErrorStatus} from '#/lib/xrpc-error'
 import {
+  CLOSE_FRIEND_ADDED_KIND,
   GET_GROUPED_NOTIFICATIONS_METHOD,
   GET_UNREAD_COUNT_METHOD,
   getGroupedNotifications,
@@ -216,6 +217,28 @@ describe('community notification API', () => {
     expect(request(0).method).toBe(GET_GROUPED_NOTIFICATIONS_METHOD)
     expect(request(0).query.get('feed')).toBe('all')
     expect(request(0).proxy).toBe(HOME_PROXY_HEADER)
+  })
+
+  it('keeps the kind that only the community lexicon has', async () => {
+    const {client, fetchHandler} = mockClient()
+    const added = (method: string) => ({
+      $type: `${method}#group`,
+      id: 'added-1',
+      isRead: false,
+      indexedAt: '2026-09-01T00:00:00.000Z',
+      count: 1,
+      kind: {$type: CLOSE_FRIEND_ADDED_KIND, actor: 'did:plc:alice'},
+    })
+    fetchHandler.mockResolvedValue(
+      json({groups: [added(GET_GROUPED_NOTIFICATIONS_METHOD)]}),
+    )
+
+    const res = await getGroupedNotifications(client, {feed: 'all', limit: 30})
+
+    expect(CLOSE_FRIEND_ADDED_KIND).toBe(
+      'community.blacksky.notification.getGroupedNotifications#closeFriendAddedNotification',
+    )
+    expect(res.groups).toEqual([added(STANDARD_GROUPED)])
   })
 
   it('falls back to the standard grouped notifications on the home appview', async () => {

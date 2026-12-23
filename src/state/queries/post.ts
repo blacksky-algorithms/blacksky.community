@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 
+import {fetchAudiencePosts, isAudienceRecordUri} from '#/lib/api/audience'
 import {communityXrpc} from '#/lib/api/community'
 import {fetchCommunityPostView} from '#/lib/api/community-post'
 import {setSpaceThreadMute} from '#/lib/api/community-thread'
@@ -16,8 +17,10 @@ import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {
   spaceDeleteIfSpace,
   spaceLikeIfSpace,
+  spaceRepostIfSpace,
   spaceUnlikeIfSpace,
 } from '#/lib/api/space-write'
+import {HOME_APPVIEW_PINNED_OPTS} from '#/lib/constants'
 import {useToggleMutationQueue} from '#/lib/hooks/useToggleMutationQueue'
 import {updatePostShadow} from '#/state/cache/post-shadow'
 import {type Shadow} from '#/state/cache/types'
@@ -64,6 +67,9 @@ async function fetchPost(
 ): Promise<app.bsky.feed.defs.PostView | undefined> {
   // Checked before AtUri, which misparses a space URI, and before
   // getPosts, whose uris are at-uris.
+  if (isAudienceRecordUri(uri)) {
+    return (await fetchAudiencePosts(client, [uri]))[0]
+  }
   if (isSpaceRecordUri(uri)) {
     return fetchCommunityPostView(client, uri)
   }
@@ -354,12 +360,23 @@ function usePostRepostMutation(
     {uri: string; cid: string; via?: {uri: string; cid: string}} // the post's uri and cid, and the repost uri/cid if present
   >({
     mutationFn: ({uri, cid, via}) => {
+      const isAudience = isAudienceRecordUri(uri)
+      if (isSpaceRecordUri(uri) && !isAudience) {
+        throw new Error('A post in a private space cannot be reposted')
+      }
       ax.metric('post:repost', {
         uri,
         authorDid: post.author.did,
         logContext,
         feedDescriptor,
       })
+      // A repost of a post for an audience is kept beside it: a public one
+      // would announce the post.
+      if (isAudience) {
+        return spaceRepostIfSpace(pdsClient, uri, cid) as Promise<{
+          uri: AtUriString
+        }>
+      }
       return pdsClient.call(repost, {
         uri: uri as AtUriString,
         cid: cid,
@@ -384,7 +401,10 @@ function usePostUnrepostMutation(
         logContext,
         feedDescriptor,
       })
-      return pdsClient.call(deleteRepost, repostUri as AtUriString)
+      return (
+        spaceDeleteIfSpace(pdsClient, repostUri) ??
+        pdsClient.call(deleteRepost, repostUri as AtUriString)
+      )
     },
   })
 }
@@ -503,12 +523,15 @@ function useThreadMuteMutation() {
     {uri: string} // the root post's uri
   >({
     mutationFn: async ({uri}) => {
-      if (isSpaceRecordUri(uri)) {
+      const isAudience = isAudienceRecordUri(uri)
+      if (isSpaceRecordUri(uri) && !isAudience) {
         return setSpaceThreadMute(appviewClient, uri, true)
       }
-      await appviewClient.call(app.bsky.graph.muteThread, {
-        root: uri as AtUriString,
-      })
+      await appviewClient.call(
+        app.bsky.graph.muteThread,
+        {root: uri as AtUriString},
+        isAudience ? HOME_APPVIEW_PINNED_OPTS : undefined,
+      )
       return {}
     },
   })
@@ -518,12 +541,15 @@ function useThreadUnmuteMutation() {
   const appviewClient = useAppviewClient()
   return useMutation<{}, Error, {uri: string}>({
     mutationFn: async ({uri}) => {
-      if (isSpaceRecordUri(uri)) {
+      const isAudience = isAudienceRecordUri(uri)
+      if (isSpaceRecordUri(uri) && !isAudience) {
         return setSpaceThreadMute(appviewClient, uri, false)
       }
-      await appviewClient.call(app.bsky.graph.unmuteThread, {
-        root: uri as AtUriString,
-      })
+      await appviewClient.call(
+        app.bsky.graph.unmuteThread,
+        {root: uri as AtUriString},
+        isAudience ? HOME_APPVIEW_PINNED_OPTS : undefined,
+      )
       return {}
     },
   })

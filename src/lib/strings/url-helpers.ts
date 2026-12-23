@@ -2,7 +2,7 @@ import {type AtIdentifierString, AtUri} from '@atproto/syntax'
 import {parse} from 'psl'
 import TLDs from 'tlds'
 
-import {parseSpaceRecordUri, spaceUriOf} from '#/lib/api/space-uri'
+import {parseSpaceRecordUri, spaceOfRecordUri} from '#/lib/api/space-uri'
 import {DEFAULT_BRAND_CONFIG} from '#/lib/community/BrandContext'
 import {BSKY_SERVICE} from '#/lib/constants'
 import {parseLinkingUrl} from '#/lib/parseLinkingUrl'
@@ -399,7 +399,7 @@ export function postUriToRelativePath(
   // is what rebuilds it on the way back.
   const spaceRef = parseSpaceRecordUri(uri)
   if (spaceRef) {
-    return `/profile/${spaceRef.authorDid}/post/${spaceRef.rkey}?space=${encodeURIComponent(spaceUriOf(spaceRef))}`
+    return `/profile/${spaceRef.authorDid}/post/${spaceRef.rkey}?space=${encodeURIComponent(spaceOfRecordUri(uri)!)}`
   }
   try {
     const {hostname, rkey, collection} = new AtUri(uri)

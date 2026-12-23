@@ -117,3 +117,50 @@ describe(postToSpace, () => {
     expect(spaceCreateRecord).not.toHaveBeenCalled()
   })
 })
+
+describe('posting into an audience space', () => {
+  const MUTUALS = 'at:space/did:plc:alice/community.blacksky.audience/mutuals'
+  const TID_KEY = /^[234567abcdefghij][234567abcdefghijklmnopqrstuvwxyz]{12}$/
+  const keyOf = (call: number) =>
+    jest.mocked(spaceCreateRecord).mock.calls[call][4] as string
+
+  beforeEach(() => jest.clearAllMocks())
+
+  it('keys the post as an ordinary post is keyed', async () => {
+    await postToSpace(queryClient, MUTUALS, {
+      ...clients,
+      thread: thread({}, 'draft-audience-1'),
+    })
+
+    expect(spaceCreateRecord).toHaveBeenCalledTimes(1)
+    expect(spaceCreateRecord).toHaveBeenCalledWith(
+      client,
+      MUTUALS,
+      'app.bsky.feed.post',
+      expect.objectContaining({$type: 'app.bsky.feed.post', text: 'hello'}),
+      expect.stringMatching(TID_KEY),
+    )
+  })
+
+  it('keeps the key when the same draft is published again', async () => {
+    const opts = {...clients, thread: thread({}, 'draft-audience-2')}
+
+    await postToSpace(queryClient, MUTUALS, opts)
+    await postToSpace(queryClient, MUTUALS, opts)
+
+    expect(keyOf(1)).toBe(keyOf(0))
+  })
+
+  it('gives another draft another key', async () => {
+    await postToSpace(queryClient, MUTUALS, {
+      ...clients,
+      thread: thread({}, 'draft-audience-3'),
+    })
+    await postToSpace(queryClient, MUTUALS, {
+      ...clients,
+      thread: thread({}, 'draft-audience-4'),
+    })
+
+    expect(keyOf(1)).not.toBe(keyOf(0))
+  })
+})

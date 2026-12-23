@@ -9,6 +9,10 @@ import {useIsBlackskyPds} from '#/lib/hooks/useIsBlackskyPds'
 import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {useNotificationDeclarationQuery} from '#/state/queries/activity-subscriptions'
 import {useAppPasswordsQuery} from '#/state/queries/app-passwords'
+import {
+  useCloseFriendsEnabled,
+  useCloseFriendsLeftQuery,
+} from '#/state/queries/audience'
 import {useSession} from '#/state/session'
 import {isOAuthAccount} from '#/state/session/auth-kind'
 import * as SettingsList from '#/screens/Settings/components/SettingsList'
@@ -16,12 +20,17 @@ import {atoms as a, useTheme} from '#/alf'
 import * as Admonition from '#/components/Admonition'
 import {BellRinging_Stroke2_Corner0_Rounded as BellRingingIcon} from '#/components/icons/BellRinging'
 import {EyeSlash_Stroke2_Corner0_Rounded as EyeSlashIcon} from '#/components/icons/EyeSlash'
+import {Group3_Stroke2_Corner0_Rounded as GroupIcon} from '#/components/icons/Group'
+import {Heart2_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
 import {Key_Stroke2_Corner2_Rounded as KeyIcon} from '#/components/icons/Key'
 import {MagnifyingGlass_Stroke2_Corner0_Rounded as MagnifyingGlassIcon} from '#/components/icons/MagnifyingGlass'
 import {ShieldCheck_Stroke2_Corner0_Rounded as ShieldIcon} from '#/components/icons/Shield'
+import {Window_Stroke2_Corner2_Rounded as WindowIcon} from '#/components/icons/Window'
 import * as Layout from '#/components/Layout'
 import {InlineLinkText} from '#/components/Link'
+import {useAnalytics} from '#/analytics'
 import {type app} from '#/lexicons'
+import {useAppAccessTitle} from './AppAccessSettings'
 import {AlgoVisibilityOptOut} from './components/AlgoVisibilityOptOut'
 import {Email2FAToggle} from './components/Email2FAToggle'
 import {PwiOptOut} from './components/PwiOptOut'
@@ -33,6 +42,15 @@ type Props = NativeStackScreenProps<
 >
 export function PrivacyAndSecuritySettingsScreen({}: Props) {
   const {_} = useLingui()
+  const ax = useAnalytics()
+  const appAccessTitle = useAppAccessTitle()
+  const withMutuals = ax.features.enabled(ax.features.AudienceMutualsEnable)
+  const withCloseFriends = useCloseFriendsEnabled()
+  // Someone not offered Close Friends can still have left a list, and must be able to undo that.
+  const {data: left} = useCloseFriendsLeftQuery(
+    withMutuals && !withCloseFriends,
+  )
+  const hasLeft = !withCloseFriends && !!left?.pages[0]?.actors.length
   const brand = useBrand()
   const t = useTheme()
   const {currentAccount} = useSession()
@@ -128,6 +146,48 @@ export function PrivacyAndSecuritySettingsScreen({}: Props) {
               showSkeleton={isPending}
             />
           </SettingsList.LinkItem>
+          {withMutuals && (
+            <>
+              <SettingsList.LinkItem
+                testID="mutualsSettingsLink"
+                to={{screen: 'MutualsSettings'}}
+                label={_(msg`Mutuals`)}>
+                <SettingsList.ItemIcon icon={GroupIcon} />
+                <SettingsList.ItemText>
+                  <Trans>Mutuals</Trans>
+                </SettingsList.ItemText>
+              </SettingsList.LinkItem>
+              {withCloseFriends && (
+                <SettingsList.LinkItem
+                  testID="closeFriendsSettingsLink"
+                  to={{screen: 'CloseFriendsSettings'}}
+                  label={_(msg`Close Friends`)}>
+                  <SettingsList.ItemIcon icon={HeartIcon} />
+                  <SettingsList.ItemText>
+                    <Trans>Close Friends</Trans>
+                  </SettingsList.ItemText>
+                </SettingsList.LinkItem>
+              )}
+              {hasLeft && (
+                <SettingsList.LinkItem
+                  testID="closeFriendsLeftSettingsLink"
+                  to={{screen: 'CloseFriendsLeft'}}
+                  label={_(msg`Close Friends lists you left`)}>
+                  <SettingsList.ItemIcon icon={HeartIcon} />
+                  <SettingsList.ItemText>
+                    <Trans>Close Friends lists you left</Trans>
+                  </SettingsList.ItemText>
+                </SettingsList.LinkItem>
+              )}
+              <SettingsList.LinkItem
+                testID="appAccessSettingsLink"
+                to={{screen: 'AppAccessSettings'}}
+                label={appAccessTitle}>
+                <SettingsList.ItemIcon icon={WindowIcon} />
+                <SettingsList.ItemText>{appAccessTitle}</SettingsList.ItemText>
+              </SettingsList.LinkItem>
+            </>
+          )}
           <SettingsList.Divider />
           <SettingsList.Item style={[a.align_start]}>
             <SettingsList.ItemIcon icon={MagnifyingGlassIcon} />

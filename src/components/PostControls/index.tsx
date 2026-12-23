@@ -5,6 +5,12 @@ import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 
 import {
+  audienceOwnerOf,
+  audienceRepostOff,
+  isCloseFriendsUri,
+  isLimitedView,
+} from '#/lib/api/audience'
+import {
   getCommunitySpaceUri,
   isCommunityPostUri,
 } from '#/lib/api/community-post'
@@ -40,6 +46,7 @@ import {
 } from './PostControlButton'
 import {PostMenuButton} from './PostMenu'
 import {RepostButton} from './RepostButton'
+import {RepostDisabledButton} from './RepostDisabledButton'
 import {ShareMenuButton} from './ShareMenu'
 
 let PostControls = ({
@@ -77,6 +84,7 @@ let PostControls = ({
 }): React.ReactNode => {
   const ax = useAnalytics()
   const t = useTheme()
+  const audienceOwner = audienceOwnerOf(post.uri)
   const {t: l} = useLingui()
   const {openComposer} = useOpenComposer()
   const {feedDescriptor} = useFeedFeedbackContext()
@@ -100,7 +108,8 @@ let PostControls = ({
     post.author.viewer?.blockedBy ||
     post.author.viewer?.blockingByList,
   )
-  const replyDisabled = post.viewer?.replyDisabled
+  const limitedView = isLimitedView(post)
+  const replyDisabled = post.viewer?.replyDisabled || limitedView
   const {gtPhone} = useBreakpoints()
   const formatPostStatCount = useFormatPostStatCount()
 
@@ -115,6 +124,15 @@ let PostControls = ({
     }
 
     const existingLike = post.viewer?.like
+    if (limitedView && !existingLike) {
+      Toast.show(
+        isCloseFriendsUri(post.uri)
+          ? l`Only the author's close friends can interact with this post`
+          : l`Only the author's mutuals can interact with this post`,
+        {type: 'warning'},
+      )
+      return
+    }
     try {
       setHasLikeIconBeenToggled(true)
       if (!existingLike) {
@@ -260,15 +278,22 @@ let PostControls = ({
           </PostControlButton>
         </View>
         <View style={[a.flex_1, a.align_start]}>
-          <RepostButton
-            isReposted={!!post.viewer?.repost}
-            repostCount={(post.repostCount ?? 0) + (post.quoteCount ?? 0)}
-            onRepost={() => void onRepost()}
-            onQuote={onQuote}
-            big={big}
-            embeddingDisabled={Boolean(post.viewer?.embeddingDisabled)}
-            repostDisabled={isSpaceRecordUri(post.uri)}
-          />
+          {audienceRepostOff(post) ? (
+            <RepostDisabledButton big={big} />
+          ) : (
+            // An earlier repost of a Mutuals post keeps the button so that it can be undone.
+            <RepostButton
+              isReposted={!!post.viewer?.repost}
+              repostCount={(post.repostCount ?? 0) + (post.quoteCount ?? 0)}
+              onRepost={() => void onRepost()}
+              onQuote={onQuote}
+              big={big}
+              embeddingDisabled={
+                Boolean(post.viewer?.embeddingDisabled) || !!audienceOwner
+              }
+              repostDisabled={isSpaceRecordUri(post.uri) && !audienceOwner}
+            />
+          )}
         </View>
         <View style={[a.flex_1, a.align_start]}>
           <PostControlButton
@@ -323,7 +348,7 @@ let PostControls = ({
           a.align_center,
           secondaryControlSpacingStyles,
         ]}>
-        {isCommunityPostUri(post.uri) && (
+        {!audienceOwner && isCommunityPostUri(post.uri) && (
           <CommunityOnlyBadge communitySpace={getCommunitySpaceUri(post)} />
         )}
         <HideButton
@@ -345,21 +370,23 @@ let PostControls = ({
             }}
           />
         )}
-        <ShareMenuButton
-          testID="postShareBtn"
-          post={post}
-          big={big}
-          record={record}
-          richText={richText}
-          timestamp={post.indexedAt}
-          threadgateRecord={threadgateRecord}
-          onShare={onShare}
-          hitSlop={{
-            left: secondaryControlSpacingStyles.gap / 2,
-            right: secondaryControlSpacingStyles.gap / 2,
-          }}
-          logContext={logContext}
-        />
+        {audienceOwner ? null : (
+          <ShareMenuButton
+            testID="postShareBtn"
+            post={post}
+            big={big}
+            record={record}
+            richText={richText}
+            timestamp={post.indexedAt}
+            threadgateRecord={threadgateRecord}
+            onShare={onShare}
+            hitSlop={{
+              left: secondaryControlSpacingStyles.gap / 2,
+              right: secondaryControlSpacingStyles.gap / 2,
+            }}
+            logContext={logContext}
+          />
+        )}
         <PostMenuButton
           testID="postDropdownBtn"
           post={post}

@@ -2,6 +2,7 @@ import {type Unknown$Type} from '@atproto/lex'
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import {describe, expect, it} from '@jest/globals'
 
+import {CLOSE_FRIEND_ADDED_KIND} from '#/lib/api/community-notifications'
 import {
   createGroupedNotificationsFixture,
   UNRESOLVED_FOLLOWER_DIDS,
@@ -74,6 +75,7 @@ const ALL_TYPES: NotificationViewType[] = [
   'unverified',
   'starterPackJoined',
   'contactMatch',
+  'closeFriendAdded',
 ]
 
 function setup() {
@@ -408,6 +410,9 @@ describe('hydratePage', () => {
       expect(get(page, 'contact-match', 'contactMatch').actor).toBe(
         related(res, 'did:plc:jonas'),
       )
+      expect(get(page, 'close-friend-added', 'closeFriendAdded').actor).toBe(
+        related(res, 'did:plc:lena'),
+      )
     })
 
     it('shares one view object across notifications', () => {
@@ -659,6 +664,10 @@ describe('hydratePage', () => {
       [
         'contactMatch',
         actor => ({$type: `${NS}#contactMatchNotification`, actor}),
+      ],
+      [
+        'closeFriendAdded',
+        actor => ({$type: CLOSE_FRIEND_ADDED_KIND as Unknown$Type, actor}),
       ],
       [
         'multiPostLike',

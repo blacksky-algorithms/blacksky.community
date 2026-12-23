@@ -32,6 +32,8 @@ export function ThreadgateBtn({
   onChangePostgate,
   threadgateAllowUISettings,
   onChangeThreadgateAllowUISettings,
+  control: givenControl,
+  isButtonHidden,
 }: {
   postgate: app.bsky.feed.postgate.Main
   onChangePostgate: (v: app.bsky.feed.postgate.Main) => void
@@ -40,23 +42,27 @@ export function ThreadgateBtn({
   onChangeThreadgateAllowUISettings: (v: ThreadgateAllowUISetting[]) => void
 
   style?: StyleProp<AnimatedStyle<ViewStyle>>
+  /** Lets the dialog be opened from somewhere other than this button. */
+  control?: Dialog.DialogControlProps
+  isButtonHidden?: boolean
 }) {
   const {t: l} = useLingui()
   const ax = useAnalytics()
-  const control = Dialog.useDialogControl()
+  const ownControl = Dialog.useDialogControl()
+  const control = givenControl ?? ownControl
   const [threadgateNudged, setThreadgateNudged] = useThreadgateNudged()
   const [showTooltip, setShowTooltip] = useState(false)
   // eslint-disable-next-line react/hook-use-state
   const [tooltipWasShown] = useState(!threadgateNudged)
 
   useEffect(() => {
-    if (!threadgateNudged) {
+    if (!threadgateNudged && !isButtonHidden) {
       const timeout = setTimeout(() => {
         setShowTooltip(true)
       }, 1000)
       return () => clearTimeout(timeout)
     }
-  }, [threadgateNudged])
+  }, [threadgateNudged, isButtonHidden])
 
   const onDismissTooltip = (visible: boolean) => {
     if (visible) return
@@ -138,30 +144,32 @@ export function ThreadgateBtn({
 
   return (
     <>
-      <Tooltip.Outer
-        visible={showTooltip}
-        onVisibleChange={onDismissTooltip}
-        position="top">
-        <Tooltip.Target>
-          <Button
-            color={showTooltip ? 'primary_subtle' : 'secondary'}
-            size="small"
-            testID="openReplyGateButton"
-            onPress={onPress}
-            label={label}
-            accessibilityHint={l`Opens a dialog to choose who can interact with this post`}>
-            <ButtonIcon icon={anyoneCanInteract ? EarthIcon : GroupIcon} />
-            <ButtonText numberOfLines={1} maxFontSizeMultiplier={2}>
-              {label}
-            </ButtonText>
-            <ButtonIcon icon={TinyChevronIcon} size="2xs" />
-          </Button>
-        </Tooltip.Target>
-        <Tooltip.BubbleText
-          label={l`Psst! You can edit who can interact with this post.`}>
-          <Trans>Psst! You can edit who can interact with this post.</Trans>
-        </Tooltip.BubbleText>
-      </Tooltip.Outer>
+      {isButtonHidden ? null : (
+        <Tooltip.Outer
+          visible={showTooltip}
+          onVisibleChange={onDismissTooltip}
+          position="top">
+          <Tooltip.Target>
+            <Button
+              color={showTooltip ? 'primary_subtle' : 'secondary'}
+              size="small"
+              testID="openReplyGateButton"
+              onPress={onPress}
+              label={label}
+              accessibilityHint={l`Opens a dialog to choose who can interact with this post`}>
+              <ButtonIcon icon={anyoneCanInteract ? EarthIcon : GroupIcon} />
+              <ButtonText numberOfLines={1} maxFontSizeMultiplier={2}>
+                {label}
+              </ButtonText>
+              <ButtonIcon icon={TinyChevronIcon} size="2xs" />
+            </Button>
+          </Tooltip.Target>
+          <Tooltip.BubbleText
+            label={l`Psst! You can edit who can interact with this post.`}>
+            <Trans>Psst! You can edit who can interact with this post.</Trans>
+          </Tooltip.BubbleText>
+        </Tooltip.Outer>
+      )}
       <PostInteractionSettingsControlledDialog
         control={control}
         onSave={() => {

@@ -7,6 +7,7 @@ import {
   useInfiniteQuery,
 } from '@tanstack/react-query'
 
+import {isAudienceRecordUri} from '#/lib/api/audience'
 import {getSpacePostQuotes} from '#/lib/api/community'
 import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {useAppviewClient} from '#/state/session'
@@ -53,6 +54,10 @@ export async function fetchPostQuotesPage(
   resolvedUri: string,
   {cursor, sort}: {cursor?: string; sort?: QuotesSort} = {},
 ): Promise<app.bsky.feed.getQuotes.$OutputBody> {
+  // A post for an audience cannot be quoted, so there is nothing to ask for.
+  if (isAudienceRecordUri(resolvedUri)) {
+    return {uri: resolvedUri as AtUriString, posts: []}
+  }
   if (isSpaceRecordUri(resolvedUri)) {
     return getSpacePostQuotes(client, {
       uri: resolvedUri,

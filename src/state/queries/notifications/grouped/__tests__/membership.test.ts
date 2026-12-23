@@ -60,6 +60,7 @@ describe('isInGroupedFeed', () => {
       'repost-via-repost',
       'subscribed-post',
       'contact-match',
+      'close-friend-added',
     ]) {
       expect(isInGroupedFeed('all', notification(reason))).toBe(true)
     }
@@ -89,7 +90,13 @@ describe('isInGroupedFeed', () => {
   })
 
   it('keeps everything else to All', () => {
-    for (const reason of ['like', 'repost', 'verified', 'contact-match']) {
+    for (const reason of [
+      'like',
+      'repost',
+      'verified',
+      'contact-match',
+      'close-friend-added',
+    ]) {
       expect(feedsFor(notification(reason))).toEqual(['all'])
     }
   })

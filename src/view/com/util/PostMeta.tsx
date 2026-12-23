@@ -14,6 +14,7 @@ import {niceDate} from '#/lib/strings/time'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
 import {unstableCacheProfileView} from '#/state/queries/profile'
 import {atoms as a, useTheme, web} from '#/alf'
+import {AudienceIndicator, audienceOf} from '#/components/AudienceBadge'
 import {WebOnlyInlineLinkText} from '#/components/Link'
 import {ProfileBadges} from '#/components/ProfileBadges'
 import {ProfileHoverCard} from '#/components/ProfileHoverCard'
@@ -34,6 +35,8 @@ interface PostMetaOpts {
   avatarSize?: number
   onOpenAuthor?: () => void
   style?: StyleProp<ViewStyle>
+  /** The post, so that one for someone's mutuals is marked. */
+  post?: {uri: string; viewer?: unknown}
 }
 
 let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
@@ -58,6 +61,7 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
   const {isActive: live} = useActorStatus(author)
 
   const MaybeLinkText = opts.linkDisabled ? Text : WebOnlyInlineLinkText
+  const audience = opts.post && audienceOf({...opts.post, author: opts.author})
 
   return (
     <View
@@ -114,6 +118,11 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
               size="sm"
               style={[a.pl_2xs, a.self_center]}
             />
+            {audience && (
+              <View style={[a.pl_xs, a.self_center]}>
+                <AudienceIndicator {...audience} />
+              </View>
+            )}
             <MaybeLinkText
               emoji
               numberOfLines={1}

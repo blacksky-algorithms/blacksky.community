@@ -1,5 +1,6 @@
 import {type DidString} from '@atproto/syntax'
 
+import {CLOSE_FRIEND_ADDED_KIND} from '#/lib/api/community-notifications'
 import {
   type ActorGroup,
   type GroupedNotificationsPage,
@@ -287,6 +288,15 @@ function hydrateGroup(
     const actor = resolveActor(kind.actor, ctx)
     if (!actor) return
     return {...base, type: 'contactMatch', actor}
+  }
+
+  if (kind.$type === CLOSE_FRIEND_ADDED_KIND) {
+    const actor =
+      'actor' in kind && typeof kind.actor === 'string'
+        ? resolveActor(kind.actor, ctx)
+        : undefined
+    if (!actor) return
+    return {...base, type: 'closeFriendAdded', actor}
   }
 
   // Unknown kind, which the lexicon tells clients to ignore.

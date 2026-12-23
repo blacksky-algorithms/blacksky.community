@@ -1,6 +1,7 @@
 import {type $Typed} from '@atproto/lex'
-import {AtUri, type AtUriString, toDatetimeString} from '@atproto/syntax'
+import {type AtUriString, toDatetimeString} from '@atproto/syntax'
 
+import {postUriAuthor} from '#/lib/api/space-permalink'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 
@@ -164,22 +165,22 @@ export function getMaybeDetachedQuoteEmbed({
   if (bsky.isType(app.bsky.embed.record.view, post.embed)) {
     // detached
     if (bsky.isType(app.bsky.embed.record.viewDetached, post.embed.record)) {
-      const urip = new AtUri(post.embed.record.uri)
+      const uri = post.embed.record.uri
       return {
         embed: post.embed,
-        uri: urip.toString(),
-        isOwnedByViewer: urip.host === viewerDid,
+        uri,
+        isOwnedByViewer: postUriAuthor(uri) === viewerDid,
         isDetached: true,
       }
     }
 
     // post
     if (bsky.isType(app.bsky.embed.record.viewRecord, post.embed.record)) {
-      const urip = new AtUri(post.embed.record.uri)
+      const uri = post.embed.record.uri
       return {
         embed: post.embed,
-        uri: urip.toString(),
-        isOwnedByViewer: urip.host === viewerDid,
+        uri,
+        isOwnedByViewer: postUriAuthor(uri) === viewerDid,
         isDetached: false,
       }
     }
@@ -188,11 +189,11 @@ export function getMaybeDetachedQuoteEmbed({
     if (
       bsky.isType(app.bsky.embed.record.viewDetached, post.embed.record.record)
     ) {
-      const urip = new AtUri(post.embed.record.record.uri)
+      const uri = post.embed.record.record.uri
       return {
         embed: post.embed,
-        uri: urip.toString(),
-        isOwnedByViewer: urip.host === viewerDid,
+        uri,
+        isOwnedByViewer: postUriAuthor(uri) === viewerDid,
         isDetached: true,
       }
     }
@@ -201,11 +202,11 @@ export function getMaybeDetachedQuoteEmbed({
     if (
       bsky.isType(app.bsky.embed.record.viewRecord, post.embed.record.record)
     ) {
-      const urip = new AtUri(post.embed.record.record.uri)
+      const uri = post.embed.record.record.uri
       return {
         embed: post.embed,
-        uri: urip.toString(),
-        isOwnedByViewer: urip.host === viewerDid,
+        uri,
+        isOwnedByViewer: postUriAuthor(uri) === viewerDid,
         isDetached: false,
       }
     }

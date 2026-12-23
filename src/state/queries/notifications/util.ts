@@ -8,6 +8,7 @@ import {
 import {type QueryClient} from '@tanstack/react-query'
 import chunk from 'lodash.chunk'
 
+import {fetchAudiencePosts, isAudienceRecordUri} from '#/lib/api/audience'
 import {communityXrpc} from '#/lib/api/community'
 import {listNotifications} from '#/lib/api/community-notifications'
 import {isCommunityPostUri} from '#/lib/api/community-post'
@@ -267,10 +268,13 @@ export async function fetchSubjects(
 }> {
   const postUris = new Set<string>()
   const communityPostUris = new Set<string>()
+  const audiencePostUris = new Set<string>()
   const packUris = new Set<string>()
   for (const notif of groupedNotifs) {
     const subjectUri = notif.subjectUri
-    if (subjectUri && isCommunityPostUri(subjectUri)) {
+    if (isAudienceRecordUri(subjectUri)) {
+      audiencePostUris.add(subjectUri!)
+    } else if (subjectUri && isCommunityPostUri(subjectUri)) {
       communityPostUris.add(subjectUri)
     } else if (subjectUri?.includes('app.bsky.feed.post')) {
       postUris.add(subjectUri)
@@ -307,6 +311,13 @@ export async function fetchSubjects(
         .catch(() => undefined),
     ),
   )
+  const audiencePostsChunks = await Promise.all(
+    chunk(Array.from(audiencePostUris), 25).map(uris =>
+      fetchAudiencePosts(client, uris).catch(
+        () => [] as app.bsky.feed.defs.PostView[],
+      ),
+    ),
+  )
   const packsChunks = await Promise.all(
     packUriChunks.map(uris =>
       client
@@ -317,7 +328,7 @@ export async function fetchSubjects(
   )
   const postsMap = new Map<string, app.bsky.feed.defs.PostView>()
   const packsMap = new Map<string, app.bsky.graph.defs.StarterPackViewBasic>()
-  for (const post of postsChunks.flat()) {
+  for (const post of [...postsChunks.flat(), ...audiencePostsChunks.flat()]) {
     if (bsky.isType(app.bsky.feed.post, post.record)) {
       postsMap.set(post.uri, post)
     }
@@ -355,7 +366,8 @@ function toKnownType(notif: Notification): NotificationType {
     notif.reason === 'like-via-repost' ||
     notif.reason === 'repost-via-repost' ||
     notif.reason === 'subscribed-post' ||
-    notif.reason === 'contact-match'
+    notif.reason === 'contact-match' ||
+    notif.reason === 'close-friend-added'
   ) {
     return notif.reason as NotificationType
   }

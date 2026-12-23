@@ -6,17 +6,19 @@ import {
   type ViewStyle,
 } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
-import {AtUri} from '@atproto/syntax'
 import {type RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
+import {closeFriendsToLeave, isAudienceRecordUri} from '#/lib/api/audience'
 import {
   getCommunitySpaceUri,
   isPeerModLabelableUri,
 } from '#/lib/api/community-post'
+import {postUriAuthor} from '#/lib/api/space-permalink'
 import {isSpaceRecordUri} from '#/lib/api/space-uri'
+import {SpacePermissionError} from '#/lib/api/space-write'
 import {useBrand} from '#/lib/community'
 import {getCurrentRoute} from '#/lib/routes/helpers'
 import {makeProfileLink, postPermalink} from '#/lib/routes/links'
@@ -32,6 +34,7 @@ import {type Shadow} from '#/state/cache/post-shadow'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
 import {useFeedFeedbackContext} from '#/state/feed-feedback'
 import {useHiddenPosts, useLanguagePrefs} from '#/state/preferences'
+import {useLeaveCloseFriendsMutation} from '#/state/queries/audience'
 import {useMyPeerModPermissions} from '#/state/queries/peer-mod-permissions'
 import {usePinnedPostMutation} from '#/state/queries/pinned-post'
 import {
@@ -72,6 +75,7 @@ import {
   Mute_Stroke2_Corner0_Rounded as MuteIcon,
 } from '#/components/icons/Mute'
 import {PeerModerator_Stroke2_Corner0_Rounded as PeerModBadge} from '#/components/icons/PeerModerator'
+import {PeopleRemove2_Stroke1_Corner0_Rounded as PeopleRemove} from '#/components/icons/PeopleRemove2'
 import {PersonX_Stroke2_Corner0_Rounded as PersonX} from '#/components/icons/Person'
 import {Pin_Stroke2_Corner0_Rounded as PinIcon} from '#/components/icons/Pin'
 import {SettingsGear2_Stroke2_Corner0_Rounded as Gear} from '#/components/icons/SettingsGear2'
@@ -190,7 +194,7 @@ let PostMenuItems = ({
   )
   const isPostHidden = hiddenPosts && hiddenPosts.includes(postUri)
   const isAuthor = postAuthor.did === currentAccount?.did
-  const isRootPostAuthor = new AtUri(rootUri).host === currentAccount?.did
+  const isRootPostAuthor = postUriAuthor(rootUri) === currentAccount?.did
   const threadgateHiddenReplies = useMergedThreadgateHiddenReplies({
     threadgateRecord,
   })
@@ -200,6 +204,28 @@ let PostMenuItems = ({
   // post cannot be pinned: the URI alone publishes that the private post
   // exists, and who wrote it.
   const canPin = !isSpaceRecordUri(postUri)
+  // A gate is a public record, and one that named a post for an audience
+  // would announce it.
+  const isAudiencePost = isAudienceRecordUri(postUri)
+  // Someone chosen as a close friend can take themselves off the list.
+  const closeFriendsOwner = closeFriendsToLeave(post, currentAccount?.did)
+  const {mutate: leaveCloseFriends} = useLeaveCloseFriendsMutation()
+  const leaveCloseFriendsControl = useDialogControl()
+  const onLeaveCloseFriends = () => {
+    if (!closeFriendsOwner) return
+    leaveCloseFriends(
+      {owner: closeFriendsOwner, left: true},
+      {
+        onSuccess: () => Toast.show(l`You were removed from Close Friends`),
+        onError: e => {
+          logger.error('Failed to leave close friends', {message: e})
+          Toast.show(l`Failed to remove you, please try again`, {
+            type: 'error',
+          })
+        },
+      },
+    )
+  }
 
   const {mutateAsync: toggleQuoteDetachment, isPending: isDetachPending} =
     useToggleQuoteDetachmentMutation()
@@ -249,7 +275,9 @@ let PostMenuItems = ({
         Toast.show(
           eventUri
             ? l`Failed to delete the post and event, please try again`
-            : l`Failed to delete post, please try again`,
+            : isAudiencePost && e instanceof SpacePermissionError
+              ? l`Sign out and sign in again to delete this post`
+              : l`Failed to delete post, please try again`,
           {
             type: 'error',
           },
@@ -389,7 +417,7 @@ let PostMenuItems = ({
   }
 
   const canHideReplyForEveryone =
-    !isAuthor && isRootPostAuthor && !isPostHidden && isReply
+    !isAudiencePost && !isAuthor && isRootPostAuthor && !isPostHidden && isReply
   const canDetachQuote = quoteEmbed && quoteEmbed.isOwnedByViewer
 
   const onToggleReplyVisibility = async () => {
@@ -718,6 +746,15 @@ let PostMenuItems = ({
           <>
             <Menu.Divider />
             <Menu.Group>
+              {closeFriendsOwner && (
+                <Menu.Item
+                  testID="postDropdownLeaveCloseFriendsBtn"
+                  label={l`Remove me from Close Friends`}
+                  onPress={() => leaveCloseFriendsControl.open()}>
+                  <Menu.ItemText>{l`Remove me from Close Friends`}</Menu.ItemText>
+                  <Menu.ItemIcon icon={PeopleRemove} position="right" />
+                </Menu.Item>
+              )}
               {!isAuthor && (
                 <>
                   <Menu.Item
@@ -780,25 +817,29 @@ let PostMenuItems = ({
 
               {isAuthor && (
                 <>
-                  <Menu.Item
-                    testID="postDropdownEditPostInteractions"
-                    label={l`Edit interaction settings`}
-                    onPress={() => postInteractionSettingsDialogControl.open()}
-                    {...(isAuthor
-                      ? Platform.select({
-                          web: {
-                            onHoverIn: prefetchPostInteractionSettings,
-                          },
-                          native: {
-                            onPressIn: prefetchPostInteractionSettings,
-                          },
-                        })
-                      : {})}>
-                    <Menu.ItemText>
-                      {l`Edit interaction settings`}
-                    </Menu.ItemText>
-                    <Menu.ItemIcon icon={Gear} position="right" />
-                  </Menu.Item>
+                  {!isAudiencePost && (
+                    <Menu.Item
+                      testID="postDropdownEditPostInteractions"
+                      label={l`Edit interaction settings`}
+                      onPress={() =>
+                        postInteractionSettingsDialogControl.open()
+                      }
+                      {...(isAuthor
+                        ? Platform.select({
+                            web: {
+                              onHoverIn: prefetchPostInteractionSettings,
+                            },
+                            native: {
+                              onPressIn: prefetchPostInteractionSettings,
+                            },
+                          })
+                        : {})}>
+                      <Menu.ItemText>
+                        {l`Edit interaction settings`}
+                      </Menu.ItemText>
+                      <Menu.ItemIcon icon={Gear} position="right" />
+                    </Menu.Item>
+                  )}
                   <Menu.Item
                     testID="postDropdownDeleteBtn"
                     label={l`Delete post`}
@@ -886,6 +927,14 @@ let PostMenuItems = ({
         description={l`This reply will be sorted into a hidden section at the bottom of your thread and will mute notifications for subsequent replies - both for yourself and others.`}
         onConfirm={() => void onToggleReplyVisibility()}
         confirmButtonCta={l`Yes, hide`}
+      />
+      <Prompt.Basic
+        control={leaveCloseFriendsControl}
+        title={l`Remove yourself from Close Friends?`}
+        description={l`You will stop seeing this person's posts for close friends. They can't add you back unless you allow it in Settings.`}
+        onConfirm={onLeaveCloseFriends}
+        confirmButtonCta={l`Remove me`}
+        confirmButtonColor="negative"
       />
       <BlockDialog
         control={blockPromptControl}

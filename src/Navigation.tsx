@@ -138,11 +138,17 @@ import {AccessibilitySettingsScreen} from '#/screens/Settings/AccessibilitySetti
 import {AccountSettingsScreen} from '#/screens/Settings/AccountSettings'
 import {ActivityPrivacySettingsScreen} from '#/screens/Settings/ActivityPrivacySettings'
 import {AIPreferencesSettingsScreen} from '#/screens/Settings/AIPreferencesSettings'
+import {
+  APP_ACCESS_TITLE,
+  AppAccessSettingsScreen,
+} from '#/screens/Settings/AppAccessSettings'
 import {AppearanceSettingsScreen} from '#/screens/Settings/AppearanceSettings'
 import {AppIconSettingsScreen} from '#/screens/Settings/AppIconSettings'
 import {AppPasswordsScreen} from '#/screens/Settings/AppPasswords'
 import {AutomationLabelSettingsScreen} from '#/screens/Settings/AutomationLabelSettings'
 import {BetaFeaturesSettingsScreen} from '#/screens/Settings/BetaFeaturesSettings'
+import {CloseFriendsLeftScreen} from '#/screens/Settings/CloseFriendsLeft'
+import {CloseFriendsSettingsScreen} from '#/screens/Settings/CloseFriendsSettings'
 import {ContentAndMediaSettingsScreen} from '#/screens/Settings/ContentAndMediaSettings'
 import {ExternalMediaPreferencesScreen} from '#/screens/Settings/ExternalMediaPreferences'
 import {FindContactsSettingsScreen} from '#/screens/Settings/FindContactsSettings'
@@ -150,6 +156,9 @@ import {FollowingFeedPreferencesScreen} from '#/screens/Settings/FollowingFeedPr
 import {InterestsSettingsScreen} from '#/screens/Settings/InterestsSettings'
 import {LanguageSettingsScreen} from '#/screens/Settings/LanguageSettings'
 import {LegacyNotificationSettingsScreen} from '#/screens/Settings/LegacyNotificationSettings'
+import {ManageCloseFriendsScreen} from '#/screens/Settings/ManageCloseFriends'
+import {ManageMutualsScreen} from '#/screens/Settings/ManageMutuals'
+import {MutualsSettingsScreen} from '#/screens/Settings/MutualsSettings'
 import {NotificationSettingsScreen} from '#/screens/Settings/NotificationSettings'
 import {ActivityNotificationSettingsScreen} from '#/screens/Settings/NotificationSettings/ActivityNotificationSettings'
 import {PrivacyAndSecuritySettingsScreen} from '#/screens/Settings/PrivacyAndSecuritySettings'
@@ -526,6 +535,54 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         getComponent={() => ActivityPrivacySettingsScreen}
         options={{
           title: title(msg`Privacy and Security`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="MutualsSettings"
+        getComponent={() => MutualsSettingsScreen}
+        options={{
+          title: title(msg`Mutuals`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="ManageMutuals"
+        getComponent={() => ManageMutualsScreen}
+        options={{
+          title: title(msg`Manage Mutuals`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="CloseFriendsSettings"
+        getComponent={() => CloseFriendsSettingsScreen}
+        options={{
+          title: title(msg`Close Friends`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="ManageCloseFriends"
+        getComponent={() => ManageCloseFriendsScreen}
+        options={{
+          title: title(msg`Close friends`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="CloseFriendsLeft"
+        getComponent={() => CloseFriendsLeftScreen}
+        options={{
+          title: title(msg`Close Friends lists you left`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="AppAccessSettings"
+        getComponent={() => AppAccessSettingsScreen}
+        options={{
+          title: title(APP_ACCESS_TITLE),
           requireAuth: true,
         }}
       />

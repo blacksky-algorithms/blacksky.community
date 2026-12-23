@@ -4,6 +4,7 @@ import {utils} from '@bsky.app/alf'
 import * as Popover from '@radix-ui/react-popover'
 
 import {atoms as a, flattenToCSS, useTheme} from '#/alf'
+import {useOnScreenBlur} from '#/components/hooks/useOnScreenBlur'
 import {
   ARROW_SIZE,
   BUBBLE_MAX_WIDTH,
@@ -47,6 +48,10 @@ export function Outer({
   onVisibleChange: (visible: boolean) => void
 }) {
   const ctx = useMemo(() => ({position, color}), [position, color])
+  // A screen stays mounted behind the next one, and the bubble is drawn outside it.
+  useOnScreenBlur(() => {
+    if (visible) onVisibleChange(false)
+  })
   return (
     <Popover.Root open={visible} onOpenChange={onVisibleChange}>
       <TooltipContext.Provider value={ctx}>{children}</TooltipContext.Provider>

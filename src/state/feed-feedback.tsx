@@ -10,6 +10,7 @@ import {AppState, type AppStateStatus} from 'react-native'
 import {type AtUriString, type DidString} from '@atproto/syntax'
 import throttle from 'lodash.throttle'
 
+import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {PROD_FEEDS, STAGING_FEEDS, TRENDING_DID} from '#/lib/constants'
 import {type FeedSourceInfo, isFeedSourceFeedInfo} from '#/state/queries/feed'
 import {
@@ -137,9 +138,11 @@ export function useFeedFeedback(
     const interactions = Array.from(queue.current).map(toInteraction)
     queue.current.clear()
 
+    // A feed's own service is never told of a post in a private space.
     const interactionsToSend = interactions.filter(
       interaction =>
         interaction.event &&
+        !isSpaceRecordUri(interaction.item) &&
         isInteractionAllowed(enabled, feed?.feedDescriptor, interaction.event),
     )
 

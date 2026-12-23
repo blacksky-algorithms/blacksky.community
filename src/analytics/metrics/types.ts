@@ -633,7 +633,8 @@ export type Events = {
     hasQuote: boolean
     hasPoll: boolean
     pollStatementCount: number
-    audience: 'public' | 'blackskyOnly' | 'communityFeed'
+    audience:
+      'public' | 'blackskyOnly' | 'communityFeed' | 'mutuals' | 'closeFriends'
     langs: string
     logContext: 'Composer'
   }

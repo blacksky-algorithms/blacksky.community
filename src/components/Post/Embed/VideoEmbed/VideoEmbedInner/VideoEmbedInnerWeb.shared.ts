@@ -1,3 +1,4 @@
+import {namesSpace, withoutLinks} from '#/analytics/metrics/private'
 import {type app} from '#/lexicons'
 
 export type VideoEmbedInnerWebProps = {
@@ -44,9 +45,12 @@ export class HLSFatalError extends Error {
     cause: Error
     diagnostics: Record<string, unknown>
   }) {
-    super(cause.message, {cause})
+    // The link to a private post's video works for whoever holds it, so
+    // neither it nor a message that may quote it goes into an error report.
+    const isPrivate = namesSpace(diagnostics.playlist)
+    super(isPrivate ? detail : cause.message, isPrivate ? undefined : {cause})
     this.detail = detail
     this.type = type
-    this.diagnostics = diagnostics
+    this.diagnostics = isPrivate ? withoutLinks(diagnostics) : diagnostics
   }
 }

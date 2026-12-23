@@ -19,6 +19,11 @@ import {parseEmbedPlayerFromUrl} from '#/lib/strings/embed-player'
 import {com} from '#/lexicons'
 
 jest.mock('#/env', () => mockEnv('https://assembly.blacksky.community'))
+// Loading the real feature gates sends a request of its own.
+jest.mock('#/analytics/features', () => ({
+  Features: {},
+  features: {isOn: () => false},
+}))
 
 function mockEnv(url: string) {
   return {

@@ -404,6 +404,12 @@ func serve(cctx *cli.Context) error {
 	e.GET("/settings/automation-label", server.WebGenericNoindex)
 	e.GET("/settings/privacy-and-security", server.WebGenericNoindex)
 	e.GET("/settings/privacy-and-security/activity", server.WebGenericNoindex)
+	e.GET("/settings/privacy-and-security/mutuals", server.WebGenericNoindex)
+	e.GET("/settings/privacy-and-security/mutuals/manage", server.WebGenericNoindex)
+	e.GET("/settings/privacy-and-security/close-friends", server.WebGenericNoindex)
+	e.GET("/settings/privacy-and-security/close-friends/manage", server.WebGenericNoindex)
+	e.GET("/settings/privacy-and-security/close-friends/left", server.WebGenericNoindex)
+	e.GET("/settings/privacy-and-security/app-access", server.WebGenericNoindex)
 	e.GET("/settings/content-and-media", server.WebGenericNoindex)
 	e.GET("/settings/interests", server.WebGenericNoindex)
 	e.GET("/settings/about", server.WebGenericNoindex)
@@ -776,7 +782,7 @@ func (srv *Server) OAuthClientMetadata(c echo.Context) error {
 		"client_name":                brand.Name,
 		"client_uri":                 baseURL,
 		"redirect_uris":              []string{baseURL + "/auth/web/callback"},
-		"scope":                      "atproto transition:generic transition:email transition:chat.bsky identity:handle account:email?action=manage account:status?action=manage",
+		"scope":                      "atproto transition:generic transition:email transition:chat.bsky identity:handle account:email?action=manage account:status?action=manage include:community.blacksky.authSpaces",
 		"token_endpoint_auth_method": "none",
 		"response_types":             []string{"code"},
 		"grant_types":                []string{"authorization_code", "refresh_token"},
@@ -799,7 +805,7 @@ func (srv *Server) OAuthClientMetadataNative(c echo.Context) error {
 		"client_name":                "Blacksky Community",
 		"client_uri":                 baseURL,
 		"redirect_uris":              []string{"community.blacksky:/oauth/callback"},
-		"scope":                      "atproto transition:generic transition:email transition:chat.bsky identity:handle account:email?action=manage account:status?action=manage",
+		"scope":                      "atproto transition:generic transition:email transition:chat.bsky identity:handle account:email?action=manage account:status?action=manage include:community.blacksky.authSpaces",
 		"token_endpoint_auth_method": "none",
 		"response_types":             []string{"code"},
 		"grant_types":                []string{"authorization_code", "refresh_token"},

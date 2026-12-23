@@ -1,7 +1,7 @@
 import {TID} from '@atproto/common-web'
 import {type Client, lexStringify, type LexValue} from '@atproto/lex'
 
-import {parseSpaceRecordUri, spaceUriOf} from '#/lib/api/space-uri'
+import {parseSpaceRecordUri, spaceOfRecordUri} from '#/lib/api/space-uri'
 
 /**
  * Writes into a permissioned space.
@@ -22,9 +22,13 @@ import {parseSpaceRecordUri, spaceUriOf} from '#/lib/api/space-uri'
 export const SPACE_CREATE_RECORD = 'com.atproto.space.createRecord'
 export const SPACE_DELETE_RECORD = 'com.atproto.space.deleteRecord'
 export const SPACE_GET_RECORD = 'com.atproto.space.getRecord'
+export const SPACE_PUT_RECORD = 'com.atproto.space.putRecord'
+export const SPACE_CREATE_SPACE = 'com.atproto.simplespace.createSpace'
+export const SPACE_DELETE_SPACE = 'com.atproto.simplespace.deleteSpace'
 
 export const POST_COLLECTION = 'app.bsky.feed.post'
 export const LIKE_COLLECTION = 'app.bsky.feed.like'
+export const REPOST_COLLECTION = 'app.bsky.feed.repost'
 
 const LOCAL_SPACE_XRPC_ORIGIN =
   __DEV__ &&
@@ -41,6 +45,22 @@ export class SpaceUnsupportedError extends Error {
   constructor() {
     super('This account’s server does not support private feeds yet')
     this.name = 'SpaceUnsupportedError'
+  }
+}
+
+/** Raised when the session was never granted access to this space. */
+export class SpacePermissionError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SpacePermissionError'
+  }
+}
+
+/** Raised when a record changed between being read and being replaced. */
+export class SpaceSwapError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SpaceSwapError'
   }
 }
 
@@ -95,7 +115,11 @@ function failure(response: Response, body: XrpcErrorBody): never {
   if (response.status === 404) {
     throw new SpaceUnsupportedError()
   }
-  throw new Error(body.message || body.error || `HTTP ${response.status}`)
+  const message = body.message || body.error || `HTTP ${response.status}`
+  if (response.status === 403 && body.error === 'InsufficientScope') {
+    throw new SpacePermissionError(message)
+  }
+  throw new Error(message)
 }
 
 async function existingRecord(
@@ -119,6 +143,41 @@ async function existingRecord(
   return {uri: data.uri, cid: data.cid}
 }
 
+/** Makes a space of the caller's, unless it is already there. */
+export async function spaceCreateSpace(
+  client: Client,
+  type: string,
+  skey: string,
+  config: {policy: string; managingApp: string},
+): Promise<void> {
+  const response = await spaceXrpc(client, SPACE_CREATE_SPACE, {
+    type,
+    skey,
+    config,
+  })
+  if (response.ok) return
+  const body = await errorBody(response)
+  if (body.error === 'SpaceExists' || body.error === 'SpaceAlreadyExists') {
+    return
+  }
+  if (response.status === 501 || body.error === 'MethodNotImplemented') {
+    throw new SpaceUnsupportedError()
+  }
+  failure(response, body)
+}
+
+/** Deletes a space of the caller's, and with it what they wrote there. */
+export async function spaceDeleteSpace(
+  client: Client,
+  space: string,
+): Promise<void> {
+  const response = await spaceXrpc(client, SPACE_DELETE_SPACE, {space})
+  if (response.ok) return
+  const body = await errorBody(response)
+  if (body.error === 'SpaceNotFound') return
+  failure(response, body)
+}
+
 /** Create a record in the caller's permissioned repo within `space`. */
 export async function spaceCreateRecord(
   client: Client,
@@ -140,6 +199,71 @@ export async function spaceCreateRecord(
     const body = await errorBody(response)
     if (body.error === 'RecordExists') {
       return existingRecord(client, space, repo, collection, recordKey)
+    }
+    return failure(response, body)
+  }
+  const data = (await response.json()) as Partial<SpaceWriteResult>
+  if (!data.uri || !data.cid) {
+    throw new Error('Space host returned no record reference')
+  }
+  return {uri: data.uri, cid: data.cid}
+}
+
+export type SpaceRecord = {cid: string; value: unknown}
+
+const ABSENT = new Set(['RecordNotFound', 'RepoNotFound'])
+
+/** One of the caller's own records in `space`, if it is there. */
+export async function spaceGetRecord(
+  client: Client,
+  space: string,
+  collection: string,
+  rkey: string,
+): Promise<SpaceRecord | undefined> {
+  const repo = authenticatedRepo(client)
+  const response = await spaceQuery(client, SPACE_GET_RECORD, {
+    space,
+    repo,
+    collection,
+    rkey,
+  })
+  if (!response.ok) {
+    const body = await errorBody(response)
+    if (body.error && ABSENT.has(body.error)) return undefined
+    return failure(response, body)
+  }
+  const data = (await response.json()) as Partial<SpaceRecord>
+  if (!data.cid) {
+    throw new Error('Space host returned no record reference')
+  }
+  return {cid: data.cid, value: data.value}
+}
+
+/**
+ * Writes one of the caller's own records in `space` under a key that is
+ * known. With `swapRecord`, only the version that was read is replaced.
+ */
+export async function spacePutRecord(
+  client: Client,
+  space: string,
+  collection: string,
+  rkey: string,
+  record: Record<string, unknown>,
+  swapRecord?: string,
+): Promise<SpaceWriteResult> {
+  const repo = authenticatedRepo(client)
+  const response = await spaceXrpc(client, SPACE_PUT_RECORD, {
+    space,
+    repo,
+    collection,
+    rkey,
+    record,
+    ...(swapRecord ? {swapRecord} : {}),
+  })
+  if (!response.ok) {
+    const body = await errorBody(response)
+    if (body.error === 'InvalidSwap') {
+      throw new SpaceSwapError(body.message || body.error)
     }
     return failure(response, body)
   }
@@ -209,8 +333,27 @@ export function spaceLikeIfSpace(
   uri: string,
   cid: string,
 ): Promise<SpaceWriteResult> | null {
-  const ref = parseSpaceRecordUri(uri)
-  return ref ? spaceLike(client, spaceUriOf(ref), {uri, cid}) : null
+  const space = spaceOfRecordUri(uri)
+  return space ? spaceLike(client, space, {uri, cid}) : null
+}
+
+/**
+ * Repost `uri` in its own space, or null if it is not a space record. Undoing
+ * it is `spaceDeleteIfSpace` on the repost's URI.
+ */
+export function spaceRepostIfSpace(
+  client: Client,
+  uri: string,
+  cid: string,
+): Promise<SpaceWriteResult> | null {
+  const space = spaceOfRecordUri(uri)
+  return space
+    ? spaceCreateRecord(client, space, REPOST_COLLECTION, {
+        $type: REPOST_COLLECTION,
+        subject: {uri, cid},
+        createdAt: new Date().toISOString(),
+      })
+    : null
 }
 
 /** Undo a like held in a space, or null if `likeUri` is not a space record. */
@@ -218,8 +361,8 @@ export function spaceUnlikeIfSpace(
   client: Client,
   likeUri: string,
 ): Promise<void> | null {
-  const ref = parseSpaceRecordUri(likeUri)
-  return ref ? spaceUnlike(client, spaceUriOf(ref), likeUri) : null
+  const space = spaceOfRecordUri(likeUri)
+  return space ? spaceUnlike(client, space, likeUri) : null
 }
 
 /** Delete one's own space record, or null if `uri` is not one. */
@@ -229,6 +372,11 @@ export function spaceDeleteIfSpace(
 ): Promise<void> | null {
   const ref = parseSpaceRecordUri(uri)
   return ref
-    ? spaceDeleteRecord(client, spaceUriOf(ref), ref.collection, ref.rkey)
+    ? spaceDeleteRecord(
+        client,
+        spaceOfRecordUri(uri)!,
+        ref.collection,
+        ref.rkey,
+      )
     : null
 }

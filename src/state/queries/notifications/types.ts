@@ -63,6 +63,7 @@ type OtherNotificationType =
   | 'repost-via-repost'
   | 'subscribed-post'
   | 'contact-match'
+  | 'close-friend-added'
   | 'unknown'
 
 type FeedNotificationBase = {

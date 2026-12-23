@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState} from 'react'
+import {useEffect, useMemo, useState, useSyncExternalStore} from 'react'
 import {type AtUriString} from '@atproto/syntax'
 import {type QueryClient} from '@tanstack/react-query'
 import {EventEmitter} from 'eventemitter3'
@@ -16,6 +16,7 @@ import {findAllPostsInTopicQueryData} from '#/state/queries/topic-feed'
 import {findAllPostsInQueryData as findAllPostsInThreadV2QueryData} from '#/state/queries/usePostThread/queryCache'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
+import {isAudienceLeft, listenAudiencesLeft} from './audience-left'
 import {castAsShadow, type Shadow} from './types'
 export type {Shadow} from './types'
 
@@ -70,13 +71,19 @@ export function usePostShadow(
     }
   }, [post, setShadow])
 
+  const left = useSyncExternalStore(listenAudiencesLeft, () =>
+    isAudienceLeft(post),
+  )
+
   return useMemo(() => {
-    if (shadow) {
+    if (left) {
+      return POST_TOMBSTONE
+    } else if (shadow) {
       return mergeShadow(post, shadow)
     } else {
       return castAsShadow(post)
     }
-  }, [post, shadow])
+  }, [post, shadow, left])
 }
 
 function mergeShadow(

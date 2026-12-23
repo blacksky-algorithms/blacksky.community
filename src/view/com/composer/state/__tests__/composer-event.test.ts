@@ -187,6 +187,7 @@ describe('composer events', () => {
       type: 'restore_from_draft',
       draftId: 'd1',
       posts,
+      audience: {mutuals: false},
       threadgateAllow: undefined,
       postgateEmbeddingRules: undefined,
       loadedMedia: new Map(),

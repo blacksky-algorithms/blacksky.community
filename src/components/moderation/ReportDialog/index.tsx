@@ -10,12 +10,14 @@ import {Pressable, type ScrollView, View} from 'react-native'
 import {api} from '@bsky/sdk'
 import {Trans, useLingui} from '@lingui/react/macro'
 
+import {isAudienceRecordUri} from '#/lib/api/audience'
 import {wait} from '#/lib/async/wait'
 import {formatTime} from '#/lib/media/video/formatTime'
 import {getLabelingServiceTitle} from '#/lib/moderation'
 import {useCallOnce} from '#/lib/once'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {useMyLabelersQuery} from '#/state/queries/preferences'
+import {BLACKSKY_LABELER} from '#/state/session/additional-moderation-authorities'
 import {CharProgress} from '#/view/com/composer/char-progress/CharProgress'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useGutters, useTheme, web} from '#/alf'
@@ -193,12 +195,21 @@ function Inner(
   const isBskyOnlySubject = BSKY_LABELER_ONLY_SUBJECT_TYPES.has(
     props.subject.type,
   )
+  // A report of a post for an audience goes to Blacksky's moderators and
+  // nowhere else.
+  const isAudienceSubject =
+    props.subject.type === 'post' && isAudienceRecordUri(props.subject.uri)
 
   /**
    * Labelers that support this `subject` and its NSID collection
    */
   const supportedLabelers = useMemo(() => {
     if (!allLabelers) return []
+    if (isAudienceSubject) {
+      return state.selectedOption
+        ? allLabelers.filter(l => l.creator.did === BLACKSKY_LABELER)
+        : []
+    }
     return allLabelers
       .filter(l => {
         const subjectTypes: string[] | undefined = l.subjectTypes
@@ -247,6 +258,7 @@ function Inner(
     state.selectedOption,
     isBskyOnlyReason,
     isBskyOnlySubject,
+    isAudienceSubject,
   ])
   const hasSupportedLabelers = !!supportedLabelers.length
   const hasSingleSupportedLabeler = supportedLabelers.length === 1
@@ -258,7 +270,8 @@ function Inner(
    * step in the UI.
    */
   const isAlwaysBskyLabeler =
-    hasSingleSupportedLabeler && (isBskyOnlyReason || isBskyOnlySubject)
+    hasSingleSupportedLabeler &&
+    (isBskyOnlyReason || isBskyOnlySubject || isAudienceSubject)
 
   const onSubmit = useCallback(async () => {
     dispatch({type: 'clearError'})

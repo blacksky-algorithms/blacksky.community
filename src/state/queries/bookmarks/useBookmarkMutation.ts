@@ -1,6 +1,7 @@
 import {type AtUriString} from '@atproto/syntax'
 import {useMutation, useQueryClient} from '@tanstack/react-query'
 
+import {isSpaceRecordUri} from '#/lib/api/space-uri'
 import {isNetworkError} from '#/lib/strings/errors'
 import {logger} from '#/logger'
 import {updatePostShadow} from '#/state/cache/post-shadow'
@@ -28,6 +29,12 @@ export function useBookmarkMutation() {
 
   return useMutation({
     async mutationFn(args: MutationArgs) {
+      // A bookmark would name a private post outside its space.
+      if (
+        isSpaceRecordUri(args.action === 'create' ? args.post.uri : args.uri)
+      ) {
+        throw new Error('A post in a private space cannot be saved')
+      }
       if (args.action === 'create') {
         updatePostShadow(qc, args.post.uri, {bookmarked: true})
         await client.call(app.bsky.bookmark.createBookmark, {

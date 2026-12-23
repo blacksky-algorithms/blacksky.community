@@ -18,6 +18,7 @@ import {useIsKeyboardVisible} from '#/lib/hooks/useIsKeyboardVisible'
 import {GlobalGestureEventsProvider} from '#/state/global-gesture-events'
 import {atoms as a, useTheme} from '#/alf'
 import {useOnGesture} from '#/components/hooks/useOnGesture'
+import {useOnScreenBlur} from '#/components/hooks/useOnScreenBlur'
 import {createPortalGroup, Portal as RootPortal} from '#/components/Portal'
 import {
   ARROW_HALF_SIZE,
@@ -132,6 +133,11 @@ export function Outer({
     setVisible(false)
     setTargetMeasurements(undefined)
   }
+
+  // A screen stays mounted behind the next one, and the bubble is drawn outside it.
+  useOnScreenBlur(() => {
+    if (requestVisible) onVisibleChange(false)
+  })
 
   const ctx = useMemo(
     () => ({position, color, visible, onVisibleChange}),

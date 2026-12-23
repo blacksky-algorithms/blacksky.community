@@ -1,11 +1,11 @@
 import {useCallback, useMemo, useState} from 'react'
 import {LayoutAnimation, Text as NestedText, View} from 'react-native'
-import {AtUri} from '@atproto/syntax'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Plural, Trans} from '@lingui/react/macro'
 import {useQueryClient} from '@tanstack/react-query'
 
+import {postUriAuthor} from '#/lib/api/space-permalink'
 import {useHaptics} from '#/lib/haptics'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {STALE} from '#/state/queries'
@@ -182,7 +182,7 @@ export function PostInteractionSettingsDialogControlledInner(
   const isLoading = isLoadingThreadgate || isLoadingPostgate
   const threadgateView = threadgateViewLoaded || props.initialThreadgateView
   const isThreadgateOwnedByViewer = useMemo(() => {
-    return currentAccount?.did === new AtUri(props.rootPostUri).host
+    return currentAccount?.did === postUriAuthor(props.rootPostUri)
   }, [props.rootPostUri, currentAccount?.did])
 
   const postgateValue = useMemo(() => {

@@ -22,6 +22,16 @@ import {
   buildAssemblyExternal,
   ensureAssembly,
 } from '#/lib/api/assembly'
+import {
+  CLOSE_FRIENDS,
+  closeFriendsOffered,
+  ensureAudienceSpace,
+  fetchAudiencePosts,
+  isAudienceRecordUri,
+  isAudienceSpaceUri,
+  isCloseFriendsUri,
+  MUTUALS,
+} from '#/lib/api/audience'
 import {communityXrpc} from '#/lib/api/community'
 import {
   admitFeedPost,
@@ -56,9 +66,11 @@ import {
 } from '#/state/queries/threadgate'
 import {
   type EmbedDraft,
+  hasAudience,
   type PostDraft,
   type ThreadDraft,
 } from '#/view/com/composer/state/composer'
+import {Features, features} from '#/analytics/features'
 import {
   buildEventExternal,
   buildEventRecord,
@@ -172,10 +184,23 @@ export async function post(
   opts: PostOpts,
 ): Promise<PostResult> {
   let thread = opts.thread
+  const quoted = thread.posts
+    .map(p => quotedSpace(p.embed.quote?.uri))
+    .find(space => isAudienceSpaceUri(space))
+  if (quoted) {
+    throw new Error(
+      isCloseFriendsUri(quoted)
+        ? t`A post for close friends cannot be quoted.`
+        : t`A post for mutuals cannot be quoted.`,
+    )
+  }
   const replySpace = spaceOfRecordUri(opts.replyTo)
   // Replying to or quoting a space post: the parent's space is the target, and
   // no feed needs resolving — a feed is only a view over the space.
   if (thread.communitySpaceUri || replySpace) {
+    if (hasAudience(thread)) {
+      throw new Error(t`This post has two audiences. Choose one and try again.`)
+    }
     const space = thread.communitySpaceUri ?? replySpace!
     if (
       thread.communitySpaceUri &&
@@ -188,6 +213,32 @@ export async function post(
     }
     refusePoll(thread)
     refuseEvent(thread)
+    return postToSpace(queryClient, space, opts)
+  }
+
+  if (thread.mutuals && thread.closeFriends) {
+    throw new Error(t`This post has two audiences. Choose one and try again.`)
+  }
+  if (hasAudience(thread)) {
+    if (
+      !(thread.closeFriends
+        ? closeFriendsOffered({enabled: feature => features.isOn(feature)})
+        : features.isOn(Features.AudienceMutualsEnable))
+    ) {
+      throw new Error(
+        thread.closeFriends
+          ? t`Posts for close friends are not available yet.`
+          : t`Posts for mutuals are not available yet.`,
+      )
+    }
+    refusePoll(thread)
+    refuseEvent(thread)
+    opts.onStateChange?.(t`Processing...`)
+    const space = await ensureAudienceSpace(
+      opts.appviewClient,
+      opts.pdsClient,
+      thread.closeFriends ? CLOSE_FRIENDS : MUTUALS,
+    )
     return postToSpace(queryClient, space, opts)
   }
 
@@ -795,7 +846,10 @@ async function resolveReplyRefs(appviewClient: Client, replyTo: string) {
   // The parent is read back through the appview, which is the only read path
   // the client has into a space, and carries the root of its own thread.
   if (isSpaceRecordUri(replyTo)) {
-    const post = await fetchCommunityPostView(appviewClient, replyTo)
+    const post = isAudienceRecordUri(replyTo)
+      ? (await fetchAudiencePosts(appviewClient, [replyTo]))[0]
+      : await fetchCommunityPostView(appviewClient, replyTo)
+    if (!post) throw new ReplyDeletedError()
     const parent = {uri: post.uri, cid: post.cid}
     const root = (
       post.record as {reply?: {root?: {uri?: string; cid?: string}}}
