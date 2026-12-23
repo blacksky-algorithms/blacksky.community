@@ -1,9 +1,10 @@
-import {useEffect, useState} from 'react'
-import {type GestureResponderEvent, Pressable, View} from 'react-native'
+import {useState} from 'react'
+import {View} from 'react-native'
 import Svg, {Circle, Defs, LinearGradient, Stop} from 'react-native-svg'
 import {nanoid} from 'nanoid/non-secure'
 
 import {atoms as a, tokens, useTheme} from '#/alf'
+import {TapForNote} from '#/components/audience/TapForNote'
 import {
   type Audience,
   useAudienceLabel,
@@ -11,7 +12,6 @@ import {
 } from '#/components/AudienceBadge'
 import {GradientFill} from '#/components/GradientFill'
 import {Heart2_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
-import * as Tooltip from '#/components/Tooltip'
 
 /** The avatar size the ring and the heart are drawn for; other sizes scale from it. */
 const DRAWN_FOR = 42
@@ -73,19 +73,10 @@ export function CloseFriendsAvatarBadge({
   raised?: boolean
 }) {
   const t = useTheme()
-  const [visible, setVisible] = useState(false)
   const label = useAudienceLabel(audience)
   const note = useAudienceNote(audience)
   const badge = size / 2
   const overhang = (4 * size) / DRAWN_FOR
-
-  useEffect(() => () => setVisible(false), [])
-
-  const onPress = (e: GestureResponderEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setVisible(v => !v)
-  }
 
   return (
     <View
@@ -97,36 +88,23 @@ export function CloseFriendsAvatarBadge({
         {right: 0},
         raised ? {top: -overhang} : {bottom: -overhang},
       ]}>
-      <Tooltip.Outer
-        visible={visible}
-        onVisibleChange={setVisible}
-        position="top">
-        <Tooltip.Target>
-          <Pressable
-            testID="closeFriendsAvatarBadge"
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityHint={note}
-            hitSlop={8}
-            onPress={onPress}
-            style={[
-              a.rounded_full,
-              a.overflow_hidden,
-              a.align_center,
-              a.justify_center,
-              {width: badge, height: badge},
-            ]}>
-            <GradientFill gradient={tokens.gradients.primary} />
-            {/* On web the positioned gradient paints over an unpositioned sibling, whatever their order. */}
-            <View
-              testID="closeFriendsHeartLayer"
-              style={{position: 'relative'}}>
-              <HeartIcon width={badge * 0.65} fill={t.palette.white} />
-            </View>
-          </Pressable>
-        </Tooltip.Target>
-        <Tooltip.BubbleText label={note}>{note}</Tooltip.BubbleText>
-      </Tooltip.Outer>
+      <TapForNote
+        testID="closeFriendsAvatarBadge"
+        label={label}
+        note={note}
+        style={[
+          a.rounded_full,
+          a.overflow_hidden,
+          a.align_center,
+          a.justify_center,
+          {width: badge, height: badge},
+        ]}>
+        <GradientFill gradient={tokens.gradients.primary} />
+        {/* On web the positioned gradient paints over an unpositioned sibling, whatever their order. */}
+        <View testID="closeFriendsHeartLayer" style={{position: 'relative'}}>
+          <HeartIcon width={badge * 0.65} fill={t.palette.white} />
+        </View>
+      </TapForNote>
     </View>
   )
 }

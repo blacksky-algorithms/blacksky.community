@@ -87,7 +87,10 @@ describe('QuoteAudienceNote', () => {
     act(() => jest.advanceTimersByTime(1000))
     expect(view.getByTestId('noteShown')).toBeTruthy()
 
-    fireEvent.press(view.getByTestId('quoteAudienceNote'))
+    fireEvent.press(view.getByTestId('quoteAudienceNote'), {
+      preventDefault: jest.fn(),
+      stopPropagation: jest.fn(),
+    })
     expect(view.getByTestId('noteHidden')).toBeTruthy()
   })
 
