@@ -1,5 +1,6 @@
 import {useLingui} from '@lingui/react/macro'
 
+import {audienceRepostOff, isAudienceRecordUri} from '#/lib/api/audience'
 import {isCommunityPostUri} from '#/lib/api/community-post'
 import {useHaptics} from '#/lib/haptics'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
@@ -56,7 +57,10 @@ export function PostMenuControlItems({
   const {isBookmarked, toggleBookmark} = usePostBookmark({post, logContext})
 
   const isReposted = Boolean(post.viewer?.repost)
-  const embeddingDisabled = Boolean(post.viewer?.embeddingDisabled)
+  const isAudiencePost = isAudienceRecordUri(post.uri)
+  const embeddingDisabled =
+    Boolean(post.viewer?.embeddingDisabled) || isAudiencePost
+  const repostDisabled = audienceRepostOff(post)
   const isBlocked = Boolean(
     post.author.viewer?.blocking ||
     post.author.viewer?.blockedBy ||
@@ -161,7 +165,9 @@ export function PostMenuControlItems({
 
   const repostLabel = isReposted
     ? l`Undo repost`
-    : l({message: 'Repost', context: 'action'})
+    : repostDisabled
+      ? l`Reposts disabled`
+      : l({message: 'Repost', context: 'action'})
   const quoteLabel = embeddingDisabled ? l`Quote posts disabled` : l`Quote post`
   const shareLabel = IS_WEB ? l`Copy link to post` : l`Share`
   const bookmarkLabel = isBookmarked
@@ -174,6 +180,7 @@ export function PostMenuControlItems({
         <Menu.Item
           testID="postDropdownRepostBtn"
           label={repostLabel}
+          disabled={repostDisabled}
           onPress={() => requireAuth(() => void onRepost())}>
           <Menu.ItemText>{repostLabel}</Menu.ItemText>
           <Menu.ItemIcon icon={RepostIcon} position="right" />
@@ -186,16 +193,18 @@ export function PostMenuControlItems({
           <Menu.ItemText>{quoteLabel}</Menu.ItemText>
           <Menu.ItemIcon icon={QuoteIcon} position="right" />
         </Menu.Item>
-        <Menu.Item
-          testID="postDropdownSharePostBtn"
-          label={shareLabel}
-          onPress={onShare}>
-          <Menu.ItemText>{shareLabel}</Menu.ItemText>
-          <Menu.ItemIcon
-            icon={IS_WEB ? ChainLinkIcon : ShareIcon}
-            position="right"
-          />
-        </Menu.Item>
+        {!isAudiencePost && (
+          <Menu.Item
+            testID="postDropdownSharePostBtn"
+            label={shareLabel}
+            onPress={onShare}>
+            <Menu.ItemText>{shareLabel}</Menu.ItemText>
+            <Menu.ItemIcon
+              icon={IS_WEB ? ChainLinkIcon : ShareIcon}
+              position="right"
+            />
+          </Menu.Item>
+        )}
         {!isCommunityPostUri(post.uri) && (
           <Menu.Item
             testID="postDropdownBookmarkBtn"

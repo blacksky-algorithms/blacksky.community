@@ -4,7 +4,7 @@ import {type RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 
-import {audienceOwnerOf} from '#/lib/api/audience'
+import {audienceOwnerOf, audienceRepostOff} from '#/lib/api/audience'
 import {
   getCommunitySpaceUri,
   isCommunityPostUri,
@@ -41,6 +41,7 @@ import {
 } from './PostControlButton'
 import {PostMenuButton} from './PostMenu'
 import {RepostButton} from './RepostButton'
+import {RepostDisabledButton} from './RepostDisabledButton'
 import {ShareMenuButton} from './ShareMenu'
 
 let PostControls = ({
@@ -262,17 +263,22 @@ let PostControls = ({
           </PostControlButton>
         </View>
         <View style={[a.flex_1, a.align_start]}>
-          <RepostButton
-            isReposted={!!post.viewer?.repost}
-            repostCount={(post.repostCount ?? 0) + (post.quoteCount ?? 0)}
-            onRepost={() => void onRepost()}
-            onQuote={onQuote}
-            big={big}
-            embeddingDisabled={
-              Boolean(post.viewer?.embeddingDisabled) || !!audienceOwner
-            }
-            repostDisabled={isSpaceRecordUri(post.uri) && !audienceOwner}
-          />
+          {audienceRepostOff(post) ? (
+            <RepostDisabledButton big={big} />
+          ) : (
+            // An earlier repost of a Mutuals post keeps the button so that it can be undone.
+            <RepostButton
+              isReposted={!!post.viewer?.repost}
+              repostCount={(post.repostCount ?? 0) + (post.quoteCount ?? 0)}
+              onRepost={() => void onRepost()}
+              onQuote={onQuote}
+              big={big}
+              embeddingDisabled={
+                Boolean(post.viewer?.embeddingDisabled) || !!audienceOwner
+              }
+              repostDisabled={isSpaceRecordUri(post.uri) && !audienceOwner}
+            />
+          )}
         </View>
         <View style={[a.flex_1, a.align_start]}>
           <PostControlButton

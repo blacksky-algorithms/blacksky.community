@@ -5,6 +5,7 @@ import {
   appsNotBlocked,
   audienceAppName,
   audienceOwnerOf,
+  audienceRepostOff,
   blockedApps,
   detachAudienceQuote,
   ensureMutualsSpace,
@@ -560,5 +561,37 @@ describe('the apps that may read an audience', () => {
       revokeAudienceApp(unread.client, MUTUALS, TWINKL),
     ).rejects.toThrow('cannot read')
     expect(unread.asked.map(a => a.method)).toEqual([READ])
+  })
+})
+
+describe('reposting a post for an audience', () => {
+  const mutualsPost =
+    'at:space/did:plc:alice/community.blacksky.audience/mutuals/did:plc:alice/app.bsky.feed.post/3kabc'
+
+  it('is off', () => {
+    expect(audienceRepostOff({uri: mutualsPost})).toBe(true)
+    expect(audienceRepostOff({uri: mutualsPost, viewer: {}})).toBe(true)
+  })
+
+  it('stays on for an earlier repost, so that it can be undone', () => {
+    expect(
+      audienceRepostOff({
+        uri: mutualsPost,
+        viewer: {
+          repost: `at:space/did:plc:alice/community.blacksky.audience/mutuals/did:plc:bob/app.bsky.feed.repost/3kdef`,
+        },
+      }),
+    ).toBe(false)
+  })
+
+  it('does not touch a public post or a post in another kind of space', () => {
+    expect(
+      audienceRepostOff({uri: 'at://did:plc:alice/app.bsky.feed.post/3kabc'}),
+    ).toBe(false)
+    expect(
+      audienceRepostOff({
+        uri: 'at:space/did:plc:acorn/community.blacksky.feed/home/did:plc:alice/app.bsky.feed.post/3kabc',
+      }),
+    ).toBe(false)
   })
 })

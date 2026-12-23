@@ -45,6 +45,12 @@ export const isAudienceRecordUri = (uri: unknown): boolean =>
 export const audienceOwnerOf = (uri: unknown): string | undefined =>
   isAudienceRecordUri(uri) ? parseSpaceRecordUri(uri)?.spaceDid : undefined
 
+/** A post for an audience is never reposted; a repost made before that rule can still be undone. */
+export const audienceRepostOff = (post: {
+  uri: string
+  viewer?: {repost?: string}
+}): boolean => isAudienceRecordUri(post.uri) && !post.viewer?.repost
+
 export const audienceManagingApp = (): string =>
   `${BLUESKY_PROXY_DID}#blacksky_audience`
 
