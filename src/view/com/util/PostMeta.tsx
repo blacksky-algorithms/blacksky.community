@@ -66,6 +66,12 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
   const {isActive: live} = useActorStatus(author)
 
   const MaybeLinkText = opts.linkDisabled ? Text : WebOnlyInlineLinkText
+  const name = sanitizeDisplayName(
+    displayName,
+    opts.moderation?.ui('displayName'),
+  )
+  // A name hidden by moderation leaves the handle as all there is to go by.
+  const showHandle = !opts.hideHandle || !name
   const audience = opts.post && audienceOf({...opts.post, author: opts.author})
 
   return (
@@ -107,17 +113,12 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 a.font_semi_bold,
                 t.atoms.text,
                 a.leading_tight,
-                opts.hideHandle
-                  ? a.flex_shrink
-                  : [a.flex_shrink_0, {maxWidth: '70%'}],
+                showHandle
+                  ? [a.flex_shrink_0, {maxWidth: '70%'}]
+                  : a.flex_shrink,
                 web({direction: 'ltr', unicodeBidi: 'isolate'}),
               ]}>
-              {forceLTR(
-                sanitizeDisplayName(
-                  displayName,
-                  opts.moderation?.ui('displayName'),
-                ),
-              )}
+              {forceLTR(name)}
             </MaybeLinkText>
             <ProfileBadges
               profile={author}
@@ -132,7 +133,7 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 <AudienceIndicator {...audience} />
               </View>
             )}
-            {!opts.hideHandle && (
+            {showHandle && (
               <MaybeLinkText
                 emoji
                 numberOfLines={1}

@@ -2,8 +2,11 @@ import {useEffect, useState} from 'react'
 import {Keyboard, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
-import {closeFriendsOffered} from '#/lib/api/audience'
-import {useAudienceSupportedQuery} from '#/state/queries/audience'
+import {
+  closeFriendsOffered,
+  type PostAudience as Audience,
+} from '#/lib/api/audience'
+import {useRememberedAudience} from '#/state/queries/audience'
 import {
   type ComposerAction,
   type ThreadDraft,
@@ -29,10 +32,6 @@ import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE} from '#/env'
 import {useAudienceNudged} from '#/storage/hooks/audience-nudged'
-import {
-  type LastAudience as Audience,
-  useLastAudience,
-} from '#/storage/hooks/last-audience'
 
 /** Lines a note up with its title, past the icon. */
 const NOTE_INDENT = 32
@@ -52,9 +51,7 @@ export function AudienceBtn({
   const control = Dialog.useDialogControl()
   const reviewControl = Dialog.useDialogControl()
   const [nudged, setNudged] = useAudienceNudged()
-  const [lastAudience, setLastAudience] = useLastAudience()
-  const [chosen, setChosen] = useState<Audience>()
-  const {data: supported} = useAudienceSupportedQuery()
+  const {remember, supported} = useRememberedAudience()
   // Until the PDS has answered, nothing is held back.
   const unsupported = supported === false
   const [showTooltip, setShowTooltip] = useState(false)
@@ -91,19 +88,9 @@ export function AudienceBtn({
     setShowTooltip(false)
   }
 
-  // Only an audience the PDS is known to hold is remembered, so that a new post never starts where it can't go.
-  useEffect(() => {
-    const next = unsupported
-      ? 'public'
-      : supported || chosen === 'public'
-        ? chosen
-        : undefined
-    if (next && next !== lastAudience) setLastAudience(next)
-  }, [supported, unsupported, chosen, lastAudience, setLastAudience])
-
   const choose = (next: Audience) => {
     if (next === audience) return
-    setChosen(next)
+    remember(next)
     if (next !== 'public' && threadHasPoll(thread)) {
       Toast.show(
         l`Discussions are only available on public posts, so the discussion was removed.`,

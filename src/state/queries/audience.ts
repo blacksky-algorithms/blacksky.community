@@ -1,4 +1,4 @@
-import {useMemo} from 'react'
+import {useEffect, useMemo} from 'react'
 import {
   type InfiniteData,
   type QueryClient,
@@ -30,6 +30,7 @@ import {
   LISTS,
   MUTUALS,
   type MutualsPage,
+  type PostAudience,
   removeCloseFriend,
   revokeAudienceApp,
   SHARED_AUDIENCES,
@@ -40,6 +41,7 @@ import {STALE} from '#/state/queries'
 import {useAppviewClient, usePdsClient, useSession} from '#/state/session'
 import {useAnalytics} from '#/analytics'
 import {type app} from '#/lexicons'
+import {account, useStorage} from '#/storage'
 
 const PAGE_SIZE = 50
 const MUTUALS_ROOT = 'audience-mutuals'
@@ -93,6 +95,30 @@ export function useAudienceSupportedQuery(enabled = true) {
     staleTime: STALE.HOURS.ONE,
     enabled: enabled && !!did,
   })
+}
+
+/**
+ * Who the signed-in account's next post starts out for, and the way to change
+ * that. An audience is kept only while the account's PDS is known to hold
+ * posts for it, so that a post never starts where it can't go.
+ */
+export function useRememberedAudience(enabled = true) {
+  const {currentAccount} = useSession()
+  const [stored = 'public', setStored] = useStorage(account, [
+    currentAccount?.did ?? 'pwi',
+    'lastAudience',
+  ])
+  const {data: supported} = useAudienceSupportedQuery(enabled)
+
+  useEffect(() => {
+    if (supported === false && stored !== 'public') setStored('public')
+  }, [supported, stored, setStored])
+
+  const remember = (audience: PostAudience) => {
+    if (audience === 'public' || supported) setStored(audience)
+  }
+  const remembered: PostAudience = supported === false ? 'public' : stored
+  return {remembered, remember, supported}
 }
 
 /** The signed-in account's mutuals, newest follow first. */

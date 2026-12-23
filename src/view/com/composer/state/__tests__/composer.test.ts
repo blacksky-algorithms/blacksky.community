@@ -101,6 +101,28 @@ describe('a new post', () => {
     },
   )
 
+  it.each([
+    ['mutuals', true],
+    [undefined, false],
+  ] as const)(
+    'starts over with the audience it is given when cleared: %s',
+    (initAudience, mutuals) => {
+      const written = composerReducer(createComposerState(INIT), {
+        type: 'set_post_target',
+        target: 'closeFriends',
+      })
+
+      const {thread} = composerReducer(written, {
+        type: 'clear',
+        initInteractionSettings: undefined,
+        initAudience,
+      })
+
+      expect(thread.mutuals).toBe(mutuals)
+      expect(thread.closeFriends).toBe(false)
+    },
+  )
+
   it('goes to the space it is bound to, whatever audience it is given', () => {
     const {thread} = createComposerState({
       ...INIT,

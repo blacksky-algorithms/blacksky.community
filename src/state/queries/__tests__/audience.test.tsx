@@ -25,6 +25,7 @@ import {
   useLeaveCloseFriendsMutation,
   useMutualsQuery,
   useMutualsSpaceQuery,
+  useRememberedAudience,
   useRevokeAudienceAppMutation,
 } from '#/state/queries/audience'
 
@@ -102,6 +103,16 @@ jest.mock('#/lib/api/space-write', () => ({
   spaceDeleteSpace: (...args: unknown[]) => mockDeleteSpace(...args),
   spacesSupported: (...args: unknown[]) => mockSupported(...args),
 }))
+let mockStored: string | undefined
+const mockStore = jest.fn()
+const mockStoredAt = jest.fn()
+jest.mock('#/storage', () => ({
+  account: {name: 'account'},
+  useStorage: (store: unknown, scopes: unknown[]) => {
+    mockStoredAt(store, scopes)
+    return [mockStored, mockStore]
+  },
+}))
 jest.mock('#/state/session', () => ({
   useAppviewClient: () => mockAppview,
   usePdsClient: () => mockPds,
@@ -141,6 +152,7 @@ describe('audience queries', () => {
       mock.mockReset()
     }
     mockDid = ME
+    mockStored = undefined
   })
 
   it('reads the mutuals a page at a time, and finds them for the follow button', async () => {
@@ -305,6 +317,87 @@ describe('audience queries', () => {
     render(() => useAudienceSupportedQuery())
 
     expect(mockSupported).not.toHaveBeenCalled()
+  })
+
+  it('starts a post for the public until an audience is chosen', async () => {
+    mockSupported.mockResolvedValue(true)
+    const {result} = render(() => useRememberedAudience())
+
+    await waitFor(() => expect(result.current.supported).toBe(true))
+
+    expect(result.current.remembered).toBe('public')
+    expect(mockStoredAt).toHaveBeenCalledWith({name: 'account'}, [
+      ME,
+      'lastAudience',
+    ])
+    expect(mockStore).not.toHaveBeenCalled()
+  })
+
+  it('starts a post where the last one went, on a PDS that holds it', async () => {
+    mockStored = 'closeFriends'
+    mockSupported.mockResolvedValue(true)
+    const {result} = render(() => useRememberedAudience())
+
+    // The PDS held it when it was chosen, so there is nothing to wait for.
+    expect(result.current.remembered).toBe('closeFriends')
+    await waitFor(() => expect(result.current.supported).toBe(true))
+
+    expect(result.current.remembered).toBe('closeFriends')
+    expect(mockStore).not.toHaveBeenCalled()
+  })
+
+  it('starts a post for the public, and forgets the audience, on a PDS that no longer holds it', async () => {
+    mockStored = 'mutuals'
+    mockSupported.mockResolvedValue(false)
+    const {result} = render(() => useRememberedAudience())
+
+    await waitFor(() => expect(result.current.supported).toBe(false))
+
+    expect(result.current.remembered).toBe('public')
+    expect(mockStore.mock.calls).toEqual([['public']])
+  })
+
+  it('keeps an audience only once the PDS is known to hold it', async () => {
+    let answer: (supported: boolean) => void = () => {}
+    mockSupported.mockReturnValue(
+      new Promise<boolean>(resolve => (answer = resolve)),
+    )
+    const {result} = render(() => useRememberedAudience())
+
+    act(() => result.current.remember('mutuals'))
+    expect(mockStore).not.toHaveBeenCalled()
+    act(() => result.current.remember('public'))
+    expect(mockStore.mock.calls).toEqual([['public']])
+
+    act(() => answer(true))
+    await waitFor(() => expect(result.current.supported).toBe(true))
+    act(() => result.current.remember('mutuals'))
+
+    expect(mockStore.mock.calls).toEqual([['public'], ['mutuals']])
+  })
+
+  it('keeps no audience on a PDS that cannot hold it, or one that could not be asked', async () => {
+    mockSupported.mockResolvedValue(false)
+    const unsupported = render(() => useRememberedAudience())
+    await waitFor(() =>
+      expect(unsupported.result.current.supported).toBe(false),
+    )
+    act(() => unsupported.result.current.remember('closeFriends'))
+
+    mockSupported.mockRejectedValue(new Error('offline'))
+    const unknown = render(() => useRememberedAudience())
+    await waitFor(() => expect(mockSupported).toHaveBeenCalledTimes(2))
+    act(() => unknown.result.current.remember('mutuals'))
+
+    expect(mockStore).not.toHaveBeenCalled()
+  })
+
+  it('does not ask the PDS when told not to, and then holds nothing back', () => {
+    mockStored = 'mutuals'
+    const {result} = render(() => useRememberedAudience(false))
+
+    expect(mockSupported).not.toHaveBeenCalled()
+    expect(result.current.remembered).toBe('mutuals')
   })
 
   it('does not ask for a space it was told to leave alone', () => {
