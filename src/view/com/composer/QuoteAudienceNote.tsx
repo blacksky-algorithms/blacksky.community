@@ -1,12 +1,10 @@
-import {useEffect, useState} from 'react'
-import {Pressable} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {useResolveLinkQuery} from '#/state/queries/resolve-link'
 import {useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
-import * as Tooltip from '#/components/Tooltip'
+import {TapForNote} from '#/components/audience/TapForNote'
 import {Text} from '#/components/Typography'
 
 /**
@@ -37,14 +35,6 @@ export function QuoteAudienceNote({
     (isCloseFriends || !isMutual)
       ? sanitizeHandle(author.handle, '@')
       : undefined
-  const [visible, setVisible] = useState(false)
-
-  useEffect(() => {
-    if (!quotedHandle) return
-    const timeout = setTimeout(() => setVisible(true), 1000)
-    return () => clearTimeout(timeout)
-  }, [quotedHandle])
-  useEffect(() => () => setVisible(false), [])
 
   const label = isCloseFriends
     ? l`Posting to Close Friends`
@@ -62,22 +52,12 @@ export function QuoteAudienceNote({
     ? l`Your close friends and ${quotedHandle} will see your quote post`
     : l`Your mutuals and ${quotedHandle} will see your quote post`
   return (
-    <Tooltip.Outer
-      visible={visible}
-      onVisibleChange={setVisible}
-      position="top">
-      <Tooltip.Target>
-        <Pressable
-          testID="quoteAudienceNote"
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityHint={note}
-          hitSlop={8}
-          onPress={() => setVisible(v => !v)}>
-          {text}
-        </Pressable>
-      </Tooltip.Target>
-      <Tooltip.BubbleText label={note}>{note}</Tooltip.BubbleText>
-    </Tooltip.Outer>
+    <TapForNote
+      testID="quoteAudienceNote"
+      label={label}
+      note={note}
+      showAfter={1000}>
+      {text}
+    </TapForNote>
   )
 }

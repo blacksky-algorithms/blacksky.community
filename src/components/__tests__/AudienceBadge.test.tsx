@@ -162,7 +162,10 @@ describe('InteractionLimited', () => {
     })
     expect(getByText('Interaction limited')).toBeTruthy()
     expect(getByText(note)).toBeTruthy()
-    fireEvent.press(getByTestId('interactionLimited'))
+    fireEvent.press(getByTestId('interactionLimited'), {
+      preventDefault: jest.fn(),
+      stopPropagation: jest.fn(),
+    })
   })
 })
 
