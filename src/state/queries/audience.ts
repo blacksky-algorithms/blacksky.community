@@ -265,6 +265,8 @@ export function useChooseCloseFriendsMutation() {
     }
   }
   return useMutation({
+    // Saves run one after another, so a quick change of mind is stored in the order it was made.
+    scope: {id: `${CLOSE_FRIENDS_ROOT}:${did}`},
     mutationFn: async ({
       choices,
       closeFriend,

@@ -590,6 +590,40 @@ describe('audience queries', () => {
     ).toBe(1)
   })
 
+  it('saves one change at a time, in the order they were made', async () => {
+    mockEnsure.mockResolvedValue(LISTS)
+    let finishAdding = (_uri: string) => {}
+    mockAdd.mockReturnValueOnce(
+      new Promise<string>(resolve => {
+        finishAdding = resolve
+      }),
+    )
+    const {result} = render(() => useChooseCloseFriendsMutation())
+
+    let saves: Promise<unknown>[] = []
+    act(() => {
+      saves = [
+        result.current.mutateAsync({
+          choices: [choice(BOB, false)],
+          closeFriend: true,
+        }),
+        result.current.mutateAsync({
+          choices: [choice(BOB, true, 'r')],
+          closeFriend: false,
+        }),
+      ]
+    })
+    await waitFor(() => expect(mockAdd).toHaveBeenCalledTimes(1))
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(mockRemove).not.toHaveBeenCalled()
+
+    await act(async () => {
+      finishAdding('uri')
+      await Promise.all(saves)
+    })
+    expect(mockRemove.mock.calls).toEqual([[mockPds, LISTS, BOB.did]])
+  })
+
   it('reads the list again when a choice cannot be saved', async () => {
     mockEnsure.mockResolvedValue(LISTS)
     mockAdd.mockResolvedValueOnce('uri').mockRejectedValueOnce(new Error('no'))
