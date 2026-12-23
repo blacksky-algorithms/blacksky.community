@@ -52,9 +52,11 @@ export function AudienceBtn({
   const control = Dialog.useDialogControl()
   const reviewControl = Dialog.useDialogControl()
   const [nudged, setNudged] = useAudienceNudged()
-  const [, setLastAudience] = useLastAudience()
+  const [lastAudience, setLastAudience] = useLastAudience()
+  const [chosen, setChosen] = useState<Audience>()
+  const {data: supported} = useAudienceSupportedQuery()
   // Until the PDS has answered, nothing is held back.
-  const unsupported = useAudienceSupportedQuery().data === false
+  const unsupported = supported === false
   const [showTooltip, setShowTooltip] = useState(false)
   const audience: Audience = thread.closeFriends
     ? 'closeFriends'
@@ -89,9 +91,19 @@ export function AudienceBtn({
     setShowTooltip(false)
   }
 
+  // Only an audience the PDS is known to hold is remembered, so that a new post never starts where it can't go.
+  useEffect(() => {
+    const next = unsupported
+      ? 'public'
+      : supported || chosen === 'public'
+        ? chosen
+        : undefined
+    if (next && next !== lastAudience) setLastAudience(next)
+  }, [supported, unsupported, chosen, lastAudience, setLastAudience])
+
   const choose = (next: Audience) => {
     if (next === audience) return
-    setLastAudience(next)
+    setChosen(next)
     if (next !== 'public' && threadHasPoll(thread)) {
       Toast.show(
         l`Discussions are only available on public posts, so the discussion was removed.`,
@@ -173,6 +185,7 @@ export function AudienceBtn({
                     </View>
                   )}
                 </View>
+                {/* A post already for an audience stays there: moved to the public by itself, it would reach more people than it was written for. */}
                 <Toggle.Item
                   name="mutuals"
                   label={l`Mutuals`}

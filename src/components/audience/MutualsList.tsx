@@ -162,7 +162,25 @@ function MutualRow({profile}: {profile: app.bsky.actor.defs.ProfileView}) {
     <View
       testID={`mutualRow-${profile.handle}`}
       style={[a.py_md, a.px_lg, a.border_t, t.atoms.border_contrast_low]}>
-      <ProfileCard.Card profile={profile} moderationOpts={moderationOpts} />
+      <ProfileCard.Outer>
+        <ProfileCard.Header>
+          <ProfileCard.Avatar
+            profile={profile}
+            moderationOpts={moderationOpts}
+            disabledPreview
+          />
+          <ProfileCard.NameAndHandle
+            profile={profile}
+            moderationOpts={moderationOpts}
+          />
+          <ProfileCard.FollowButton
+            profile={profile}
+            moderationOpts={moderationOpts}
+            logContext="ProfileCard"
+          />
+        </ProfileCard.Header>
+        <ProfileCard.Labels profile={profile} moderationOpts={moderationOpts} />
+      </ProfileCard.Outer>
     </View>
   )
 }

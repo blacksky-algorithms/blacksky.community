@@ -167,9 +167,12 @@ let mockSupported: boolean | undefined
 jest.mock('#/state/queries/audience', () => ({
   useAudienceSupportedQuery: () => ({data: mockSupported}),
 }))
-const mockSetLastAudience = jest.fn()
+let mockLastAudience = 'public'
+const mockSetLastAudience = jest.fn((next: string) => {
+  mockLastAudience = next
+})
 jest.mock('#/storage/hooks/last-audience', () => ({
-  useLastAudience: () => ['public', mockSetLastAudience],
+  useLastAudience: () => [mockLastAudience, mockSetLastAudience],
 }))
 let mockCloseFriendsEnabled = false
 jest.mock('#/analytics', () => ({
@@ -243,6 +246,7 @@ describe('AudienceBtn', () => {
     mockNudged = true
     mockCloseFriendsEnabled = false
     mockSupported = undefined
+    mockLastAudience = 'public'
   })
 
   it('names the audience and opens the sheet', () => {
@@ -277,7 +281,42 @@ describe('AudienceBtn', () => {
     expect(mockToast).not.toHaveBeenCalled()
   })
 
-  it('remembers what was chosen, and not what was already so', () => {
+  it('waits for the PDS to say it can hold a post before remembering its audience', () => {
+    const view = renderButton()
+
+    fireEvent.press(view.getByTestId('mutuals'))
+    expect(mockSetLastAudience).not.toHaveBeenCalled()
+
+    mockSupported = true
+    view.rerender(
+      <AudienceBtn
+        thread={draft({mutuals: true})}
+        dispatch={view.dispatch}
+        onPressInteraction={view.onPressInteraction}
+      />,
+    )
+    expect(mockSetLastAudience.mock.calls).toEqual([['mutuals']])
+  })
+
+  it('remembers the public whatever the PDS can hold', () => {
+    mockLastAudience = 'mutuals'
+    const {getByTestId} = renderButton(draft({mutuals: true}))
+
+    fireEvent.press(getByTestId('public'))
+
+    expect(mockSetLastAudience.mock.calls).toEqual([['public']])
+  })
+
+  it('forgets an audience the PDS can no longer hold', () => {
+    mockSupported = false
+    mockLastAudience = 'closeFriends'
+    renderButton()
+
+    expect(mockSetLastAudience.mock.calls).toEqual([['public']])
+  })
+
+  it('remembers what was chosen on a PDS that can hold it, and not what was already so', () => {
+    mockSupported = true
     mockCloseFriendsEnabled = true
     const {getByTestId} = renderButton(draft({mutuals: true}))
 
