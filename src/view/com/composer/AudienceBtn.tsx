@@ -12,8 +12,12 @@ import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import * as Toggle from '#/components/forms/Toggle'
 import {TinyChevronBottom_Stroke2_Corner0_Rounded as TinyChevronIcon} from '#/components/icons/Chevron'
-import {Earth_Stroke2_Corner0_Rounded as EarthIcon} from '#/components/icons/Globe'
-import {Group3_Stroke2_Corner0_Rounded as GroupIcon} from '#/components/icons/Group'
+import {type Props as SVGIconProps} from '#/components/icons/common'
+import {
+  Earth_Stroke2_Corner0_Rounded as EarthIcon,
+  Globe_Stroke2_Corner0_Rounded as GlobeIcon,
+} from '#/components/icons/Globe'
+import {Handshake_Stroke2_Corner2_Rounded as HandshakeIcon} from '#/components/icons/Handshake'
 import * as Toast from '#/components/Toast'
 import * as Tooltip from '#/components/Tooltip'
 import {Text} from '#/components/Typography'
@@ -21,6 +25,9 @@ import {IS_NATIVE} from '#/env'
 import {useAudienceNudged} from '#/storage/hooks/audience-nudged'
 
 type Audience = 'public' | 'mutuals'
+
+/** Lines a note up with its title, past the icon. */
+const NOTE_INDENT = 32
 
 export function AudienceBtn({
   thread,
@@ -33,12 +40,18 @@ export function AudienceBtn({
   onPressInteraction: () => void
 }) {
   const {t: l} = useLingui()
-  const t = useTheme()
   const control = Dialog.useDialogControl()
   const [nudged, setNudged] = useAudienceNudged()
   const [showTooltip, setShowTooltip] = useState(false)
   const audience: Audience = thread.mutuals ? 'mutuals' : 'public'
   const label = thread.mutuals ? l`Mutuals` : l`Public`
+  const anyoneCanInteract =
+    thread.threadgate.length === 1 &&
+    thread.threadgate[0].type === 'everybody' &&
+    !thread.postgate.embeddingRules?.length
+  const interactionLabel = anyoneCanInteract
+    ? l`Anyone can interact`
+    : l`Interaction limited`
 
   useEffect(() => {
     if (nudged) return
@@ -82,7 +95,7 @@ export function AudienceBtn({
             }}
             label={label}
             accessibilityHint={l`Opens a dialog to choose who can see this post`}>
-            <ButtonIcon icon={thread.mutuals ? GroupIcon : EarthIcon} />
+            <ButtonIcon icon={thread.mutuals ? HandshakeIcon : EarthIcon} />
             <ButtonText numberOfLines={1} maxFontSizeMultiplier={2}>
               {label}
             </ButtonText>
@@ -107,47 +120,40 @@ export function AudienceBtn({
               type="radio"
               values={[audience]}
               onChange={values => choose(values[0] as Audience)}>
-              <View style={[a.gap_sm]}>
-                <Toggle.Item name="public" label={l`Public`}>
-                  {({selected}) => (
-                    <Toggle.Panel active={selected}>
-                      <Toggle.Radio />
-                      <Toggle.PanelText>
-                        <Trans>Public</Trans>
-                      </Toggle.PanelText>
-                    </Toggle.Panel>
+              <View style={[a.gap_lg]}>
+                <View style={[a.gap_md]}>
+                  <Toggle.Item name="public" label={l`Public`}>
+                    {() => (
+                      <AudienceChoice
+                        icon={GlobeIcon}
+                        title={l`Public`}
+                        note={l`Anyone`}
+                      />
+                    )}
+                  </Toggle.Item>
+                  {audience === 'public' && (
+                    <View style={[a.flex_row, {paddingLeft: NOTE_INDENT}]}>
+                      <Button
+                        testID="audienceInteractionButton"
+                        label={interactionLabel}
+                        accessibilityHint={l`Opens a dialog to choose who can interact with this post`}
+                        size="small"
+                        color="secondary"
+                        onPress={() => control.close(onPressInteraction)}>
+                        <ButtonIcon icon={EarthIcon} />
+                        <ButtonText>{interactionLabel}</ButtonText>
+                        <ButtonIcon icon={TinyChevronIcon} size="2xs" />
+                      </Button>
+                    </View>
                   )}
-                </Toggle.Item>
-                {audience === 'public' && (
-                  <Button
-                    testID="audienceInteractionButton"
-                    label={l`Who can interact`}
-                    size="small"
-                    variant="ghost"
-                    color="secondary"
-                    style={[a.justify_start]}
-                    onPress={() => control.close(onPressInteraction)}>
-                    <ButtonText>
-                      <Trans>Who can interact</Trans>
-                    </ButtonText>
-                  </Button>
-                )}
+                </View>
                 <Toggle.Item name="mutuals" label={l`Mutuals`}>
-                  {({selected}) => (
-                    <Toggle.Panel active={selected}>
-                      <Toggle.Radio />
-                      <View style={[a.flex_1, a.gap_2xs]}>
-                        <Toggle.PanelText>
-                          <Trans>Mutuals</Trans>
-                        </Toggle.PanelText>
-                        <Text style={[t.atoms.text_contrast_medium]}>
-                          <Trans>
-                            Your mutuals can reply, like, and repost but not
-                            quote post
-                          </Trans>
-                        </Text>
-                      </View>
-                    </Toggle.Panel>
+                  {() => (
+                    <AudienceChoice
+                      icon={HandshakeIcon}
+                      title={l`Mutuals`}
+                      note={l`People you follow who also follow you can see, reply to and like your post`}
+                    />
                   )}
                 </Toggle.Item>
               </View>
@@ -167,5 +173,35 @@ export function AudienceBtn({
         </Dialog.ScrollableInner>
       </Dialog.Outer>
     </>
+  )
+}
+
+function AudienceChoice({
+  icon: Icon,
+  title,
+  note,
+}: {
+  icon: React.ComponentType<SVGIconProps>
+  title: string
+  note: string
+}) {
+  const t = useTheme()
+  return (
+    <View style={[a.flex_1, a.gap_2xs]}>
+      <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+        <Icon size="lg" style={[t.atoms.text_contrast_medium]} />
+        <Text style={[a.flex_1, a.text_md, a.font_medium]}>{title}</Text>
+        <Toggle.Radio />
+      </View>
+      <Text
+        style={[
+          a.text_sm,
+          a.leading_snug,
+          t.atoms.text_contrast_medium,
+          {paddingLeft: NOTE_INDENT, paddingRight: NOTE_INDENT},
+        ]}>
+        {note}
+      </Text>
+    </View>
   )
 }

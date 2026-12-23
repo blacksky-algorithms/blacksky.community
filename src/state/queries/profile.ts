@@ -23,6 +23,7 @@ import {until} from '#/lib/async/until'
 import {PUBLIC_BSKY_API} from '#/lib/constants'
 import {BLUESKY_APPVIEW_PINNED_OPTS} from '#/lib/constants'
 import {useToggleMutationQueue} from '#/lib/hooks/useToggleMutationQueue'
+import {setAudienceLeft} from '#/state/cache/audience-left'
 import {updateProfileShadow} from '#/state/cache/profile-shadow'
 import {type Shadow} from '#/state/cache/types'
 import {type ImageMeta} from '#/state/gallery'
@@ -414,6 +415,9 @@ export function useProfileFollowMutationQueue(
       updateProfileShadow(queryClient, did, {
         followingUri: finalFollowingUri,
       })
+      if (currentAccount?.did) {
+        setAudienceLeft(currentAccount.did, did, !finalFollowingUri)
+      }
 
       // Optimistically update profile follows cache for avatar displays
       if (currentAccount?.did) {
@@ -696,6 +700,7 @@ export function useProfileBlockMutationQueue(
   profile: Shadow<bsky.profile.AnyProfileView>,
 ) {
   const queryClient = useQueryClient()
+  const {currentAccount} = useSession()
   const did = profile.did
   const initialBlockingUri = profile.viewer?.blocking
   const blockMutation = useProfileBlockMutation()
@@ -724,6 +729,10 @@ export function useProfileBlockMutationQueue(
       updateProfileShadow(queryClient, did, {
         blockingUri: finalBlockingUri,
       })
+      if (currentAccount?.did) {
+        const gone = !!finalBlockingUri || !profile.viewer?.following
+        setAudienceLeft(currentAccount.did, did, gone)
+      }
       // The shadow only reaches components that read profiles through shadow
       // hooks. The convo list is also read raw (e.g. the unread badge's
       // calculateCount, getMessageInfo), and blocks emit no chat log event,

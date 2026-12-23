@@ -4,7 +4,11 @@ import {type RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 
-import {audienceOwnerOf, audienceRepostOff} from '#/lib/api/audience'
+import {
+  audienceOwnerOf,
+  audienceRepostOff,
+  isLimitedView,
+} from '#/lib/api/audience'
 import {
   getCommunitySpaceUri,
   isCommunityPostUri,
@@ -103,7 +107,8 @@ let PostControls = ({
     post.author.viewer?.blockedBy ||
     post.author.viewer?.blockingByList,
   )
-  const replyDisabled = post.viewer?.replyDisabled
+  const limitedView = isLimitedView(post)
+  const replyDisabled = post.viewer?.replyDisabled || limitedView
   const {gtPhone} = useBreakpoints()
   const formatPostStatCount = useFormatPostStatCount()
 
@@ -118,6 +123,12 @@ let PostControls = ({
     }
 
     const existingLike = post.viewer?.like
+    if (limitedView && !existingLike) {
+      Toast.show(l`Only the author's mutuals can interact with this post`, {
+        type: 'warning',
+      })
+      return
+    }
     try {
       setHasLikeIconBeenToggled(true)
       if (!existingLike) {

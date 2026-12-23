@@ -16,6 +16,7 @@ import {
   fetchMutuals,
   isAudienceRecordUri,
   isAudienceSpaceUri,
+  isLimitedView,
   revokeAudienceApp,
   ruleBlocking,
 } from '../audience'
@@ -593,5 +594,13 @@ describe('reposting a post for an audience', () => {
         uri: 'at:space/did:plc:acorn/community.blacksky.feed/home/did:plc:alice/app.bsky.feed.post/3kabc',
       }),
     ).toBe(false)
+  })
+})
+
+describe('a limited view', () => {
+  it('is what the appview marks as one', () => {
+    expect(isLimitedView({viewer: {limitedView: true}})).toBe(true)
+    expect(isLimitedView({viewer: {}})).toBe(false)
+    expect(isLimitedView({})).toBe(false)
   })
 })

@@ -51,6 +51,10 @@ export const audienceRepostOff = (post: {
   viewer?: {repost?: string}
 }): boolean => isAudienceRecordUri(post.uri) && !post.viewer?.repost
 
+/** Whether the viewer sees `post` only because it quotes theirs: they can read it and nothing more. */
+export const isLimitedView = (post: {viewer?: unknown}): boolean =>
+  !!(post.viewer as {limitedView?: boolean} | undefined)?.limitedView
+
 export const audienceManagingApp = (): string =>
   `${BLUESKY_PROXY_DID}#blacksky_audience`
 

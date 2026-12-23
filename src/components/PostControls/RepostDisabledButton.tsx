@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react'
 import {useLingui} from '@lingui/react/macro'
 
 import {useTheme} from '#/alf'
+import {useOnScreenBlur} from '#/components/hooks/useOnScreenBlur'
 import {Repost_Stroke2_Corner3_Rounded as RepostIcon} from '#/components/icons/Repost'
 import * as Tooltip from '#/components/Tooltip'
 import {PostControlButton, PostControlButtonIcon} from './PostControlButton'
@@ -14,6 +15,7 @@ export function RepostDisabledButton({big}: {big?: boolean}) {
   const label = l`Reposts disabled`
 
   useEffect(() => () => setVisible(false), [])
+  useOnScreenBlur(() => setVisible(false))
 
   return (
     <Tooltip.Outer

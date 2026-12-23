@@ -131,8 +131,13 @@ jest.mock('#/components/Typography', () => {
   return {Text}
 })
 jest.mock('#/components/icons/Chevron', () => ({}))
-jest.mock('#/components/icons/Globe', () => ({}))
-jest.mock('#/components/icons/Group', () => ({}))
+jest.mock('#/components/icons/Globe', () => ({
+  Earth_Stroke2_Corner0_Rounded: () => null,
+  Globe_Stroke2_Corner0_Rounded: () => null,
+}))
+jest.mock('#/components/icons/Handshake', () => ({
+  Handshake_Stroke2_Corner2_Rounded: () => null,
+}))
 
 const mockToast = jest.fn()
 jest.mock('#/components/Toast', () => ({
@@ -252,6 +257,41 @@ describe('AudienceBtn', () => {
     })
     expect(mockToast).not.toHaveBeenCalled()
   })
+
+  it('says what a mutual can do with a Mutuals post', () => {
+    const {getByText, queryByText} = renderButton()
+
+    expect(
+      getByText(
+        'People you follow who also follow you can see, reply to and like your post',
+      ),
+    ).toBeTruthy()
+    expect(queryByText(/repost/i)).toBeNull()
+  })
+
+  it.each([
+    [[{type: 'everybody'}], {}, 'Anyone can interact'],
+    [[{type: 'nobody'}], {}, 'Interaction limited'],
+    [
+      [{type: 'everybody'}],
+      {embeddingRules: [{$type: 'app.bsky.feed.postgate#disableRule'}]},
+      'Interaction limited',
+    ],
+  ])(
+    'names who can interact with a public post: %j %j',
+    (threadgate, postgate, label) => {
+      const {getByTestId} = renderButton(
+        draft({
+          threadgate: threadgate as ThreadDraft['threadgate'],
+          postgate: postgate as ThreadDraft['postgate'],
+        }),
+      )
+
+      expect(
+        getByTestId('audienceInteractionButton').props.accessibilityLabel,
+      ).toBe(label)
+    },
+  )
 
   it('closes before who can interact opens', () => {
     const {getByTestId, onPressInteraction} = renderButton()

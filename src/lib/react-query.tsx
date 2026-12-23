@@ -13,6 +13,7 @@ import {
 } from '@tanstack/react-query-persist-client'
 
 import {createPersistedQueryStorage} from '#/lib/persisted-query-storage'
+import {forgetAudiencesLeft} from '#/state/cache/audience-left'
 import {listenNetworkConfirmed, listenNetworkLost} from '#/state/events'
 import {PERSISTED_QUERY_ROOT} from '#/state/queries'
 import {isQueryPersisted} from '#/state/queries/util'
@@ -187,7 +188,10 @@ function QueryProviderInner({
   }
   // We create the query client here so that it's scoped to a specific DID.
   // Do not move the query client creation outside of this component.
-  const [queryClient, _setQueryClient] = useState(() => createQueryClient())
+  const [queryClient, _setQueryClient] = useState(() => {
+    forgetAudiencesLeft()
+    return createQueryClient()
+  })
   const [persistOptions, _setPersistOptions] = useState(() => {
     const storage = createPersistedQueryStorage(currentDid ?? 'logged-out')
     const asyncPersister = createAsyncStoragePersister({
