@@ -21,6 +21,7 @@ import {
   ReplyNotification,
 } from './kinds/post'
 import {
+  CloseFriendAddedNotification,
   ContactMatchNotification,
   FollowBackNotification,
   FollowNotification,
@@ -106,6 +107,8 @@ function NotificationRow({notification}: {notification: NotificationView}) {
       return <StarterPackJoinedNotification notification={notification} />
     case 'contactMatch':
       return <ContactMatchNotification notification={notification} />
+    case 'closeFriendAdded':
+      return <CloseFriendAddedNotification notification={notification} />
     default:
       notification satisfies never
       return null

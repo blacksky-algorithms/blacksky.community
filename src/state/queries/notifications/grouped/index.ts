@@ -383,6 +383,7 @@ function* actorsInNotification(
     case 'unverified':
     case 'starterPackJoined':
     case 'contactMatch':
+    case 'closeFriendAdded':
       yield notification.actor
       break
     case 'subscribedPost':

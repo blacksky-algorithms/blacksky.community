@@ -12,6 +12,7 @@ import {
   toDatetimeString,
 } from '@atproto/syntax'
 
+import {CLOSE_FRIEND_ADDED_KIND} from '#/lib/api/community-notifications'
 import {type app} from '#/lexicons'
 
 type OutputBody = app.bsky.notification.getGroupedNotifications.$OutputBody
@@ -462,6 +463,11 @@ export function createGroupedNotificationsFixture(
    * Groups, newest first
    */
 
+  const closeFriendAdded = {
+    $type: CLOSE_FRIEND_ADDED_KIND as Unknown$Type,
+    actor: lena.did,
+  }
+
   const groups: Group[] = [
     {
       id: 'like-fungus',
@@ -908,6 +914,13 @@ export function createGroupedNotificationsFixture(
         $type: `${$group}#contactMatchNotification`,
         actor: jonas.did,
       },
+    },
+    {
+      id: 'close-friend-added',
+      isRead: true,
+      indexedAt: ago(15 * DAY),
+      count: 1,
+      kind: closeFriendAdded,
     },
   ]
 

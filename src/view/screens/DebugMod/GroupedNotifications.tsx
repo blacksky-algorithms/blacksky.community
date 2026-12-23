@@ -622,6 +622,14 @@ function createMockNotifications({
         actor: target,
       },
     },
+    {
+      title: 'Added to Close Friends',
+      notification: {
+        ...base('close-friend-added'),
+        type: 'closeFriendAdded',
+        actor: target,
+      },
+    },
   ]
 }
 

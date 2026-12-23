@@ -149,6 +149,7 @@ export type NotificationView =
       starterPack: StarterPackView
     })
   | (Base & {type: 'contactMatch'; actor: ProfileView})
+  | (Base & {type: 'closeFriendAdded'; actor: ProfileView})
 
 export type NotificationViewType = NotificationView['type']
 

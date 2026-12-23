@@ -21,6 +21,7 @@ const GROUPED_REASONS = new Set<string>([
   'repost-via-repost',
   'subscribed-post',
   'contact-match',
+  'close-friend-added',
 ])
 
 const CONVERSATION_REASONS = new Set<string>(['reply', 'quote', 'mention'])
