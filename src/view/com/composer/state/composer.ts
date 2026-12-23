@@ -1005,6 +1005,7 @@ export function createComposerState({
   initInteractionSettings,
   initBlackskyOnly,
   initCommunitySpaceUri,
+  initAudience,
 }: {
   initText: string | undefined
   initMention: string | undefined
@@ -1014,6 +1015,7 @@ export function createComposerState({
     app.bsky.actor.defs.PostInteractionSettingsPref | undefined
   initBlackskyOnly?: boolean
   initCommunitySpaceUri?: string
+  initAudience?: 'public' | 'mutuals' | 'closeFriends'
 }): ComposerState {
   let media: ImagesMedia | GalleryMedia | undefined
   if (initImageUris?.length) {
@@ -1136,6 +1138,8 @@ export function createComposerState({
       }),
       blackskyOnly: !!initBlackskyOnly,
       communitySpaceUri: initCommunitySpaceUri,
+      mutuals: !initCommunitySpaceUri && initAudience === 'mutuals',
+      closeFriends: !initCommunitySpaceUri && initAudience === 'closeFriends',
     },
   }
 }

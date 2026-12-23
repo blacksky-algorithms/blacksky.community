@@ -5,11 +5,14 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
+import {audienceOwnerOf, isCloseFriendsUri} from '#/lib/api/audience'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {sanitizeHandle} from '#/lib/strings/handles'
+import {useProfileQuery} from '#/state/queries/profile'
 import {type ComposerOptsPostRef} from '#/state/shell/composer'
 import {PreviewableUserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme, utils, web} from '#/alf'
+import {AudienceBadge} from '#/components/AudienceBadge'
 import {QuoteEmbed} from '#/components/Post/Embed'
 import {ProfileBadges} from '#/components/ProfileBadges'
 import {Text} from '#/components/Typography'
@@ -24,6 +27,13 @@ export function ComposerReplyTo({replyTo}: {replyTo: ComposerOptsPostRef}) {
   const pronouns = replyTo.moderation?.ui('profileView').blur
     ? undefined
     : replyTo.author.pronouns?.trim()
+
+  // A reply in someone's audience space goes to that audience, whoever wrote the post replied to.
+  const audienceOwner = audienceOwnerOf(replyTo.uri)
+  const ownerIsAuthor = audienceOwner === replyTo.author.did
+  const {data: owner} = useProfileQuery({
+    did: ownerIsAuthor ? undefined : audienceOwner,
+  })
 
   const [showFull, setShowFull] = useState(false)
 
@@ -137,6 +147,17 @@ export function ComposerReplyTo({replyTo}: {replyTo: ComposerOptsPostRef}) {
               ]}>
               {pronouns}
             </Text>
+          )}
+          {audienceOwner && (
+            <View style={[a.ml_auto, a.pl_sm]}>
+              <AudienceBadge
+                isReply
+                isCloseFriends={isCloseFriendsUri(replyTo.uri)}
+                ownerHandle={
+                  ownerIsAuthor ? replyTo.author.handle : owner?.handle
+                }
+              />
+            </View>
           )}
         </View>
         <View style={[a.flex_row, a.gap_md]}>

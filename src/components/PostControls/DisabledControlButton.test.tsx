@@ -6,7 +6,7 @@ jest.mock('#/alf', () => ({
   useTheme: () => ({palette: {contrast_300: '#4a4a79'}}),
 }))
 jest.mock('./PostControlButton', () => {
-  const {Pressable, View} = require('react-native')
+  const {Pressable, Text, View} = require('react-native')
   return {
     PostControlButton: ({
       testID,
@@ -38,6 +38,17 @@ jest.mock('./PostControlButton', () => {
       icon: () => null
       style: {color: string}
     }) => <View testID="disabledIcon" style={style} icon={icon} />,
+    PostControlButtonText: ({
+      style,
+      children,
+    }: {
+      style: {color: string}
+      children: string
+    }) => (
+      <Text testID="disabledCount" style={style}>
+        {children}
+      </Text>
+    ),
   }
 })
 jest.mock('#/components/Tooltip', () => {
@@ -84,6 +95,26 @@ describe('DisabledControlButton', () => {
     expect(getByTestId('disabledIcon').props).toMatchObject({
       style: {color: '#4a4a79'},
       icon: Icon,
+    })
+  })
+
+  it('shows no count unless it is given one', () => {
+    expect(render(button).queryByTestId('disabledCount')).toBeNull()
+  })
+
+  it('shows the count it is given in the disabled colour', () => {
+    const {getByTestId} = render(
+      <DisabledControlButton
+        testID="repostDisabledBtn"
+        label="Reposts disabled"
+        icon={Icon}
+        count="4"
+      />,
+    )
+
+    expect(getByTestId('disabledCount').props).toMatchObject({
+      children: '4',
+      style: {color: '#4a4a79'},
     })
   })
 

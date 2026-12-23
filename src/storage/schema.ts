@@ -54,6 +54,9 @@ export type Account = {
 
   lastSelectedHomeFeed?: string
 
+  /** Who the account last chose to post to in the composer. */
+  lastAudience?: 'public' | 'mutuals' | 'closeFriends'
+
   /**
    * Recently selected GIFs in the GIF picker. Most recent first, capped at 20.
    */

@@ -13,6 +13,7 @@ import {
   type AudienceAppRule,
   type AudienceAppsPage,
   type AudienceKind,
+  audienceSpaceUri,
   CLOSE_FRIENDS,
   type CloseFriendChoice,
   type CloseFriendsLeftPage,
@@ -34,8 +35,9 @@ import {
   revokeAudienceApp,
   SHARED_AUDIENCES,
 } from '#/lib/api/audience'
-import {spaceDeleteSpace} from '#/lib/api/space-write'
+import {spaceDeleteSpace, spacesSupported} from '#/lib/api/space-write'
 import {setCloseFriendsLeft} from '#/state/cache/audience-left'
+import {STALE} from '#/state/queries'
 import {useAppviewClient, usePdsClient, useSession} from '#/state/session'
 import {useAnalytics} from '#/analytics'
 import {type app} from '#/lexicons'
@@ -47,6 +49,7 @@ const APPS_ROOT = 'audience-apps'
 const APP_RULE_ROOT = 'audience-app-rule'
 const CLOSE_FRIENDS_ROOT = 'audience-close-friends'
 const CLOSE_FRIENDS_LEFT_ROOT = 'audience-close-friends-left'
+const SUPPORTED_ROOT = 'audience-supported'
 
 export const mutualsQueryKey = (did: string, q: string) => [
   MUTUALS_ROOT,
@@ -71,10 +74,27 @@ export const closeFriendsQueryKey = (did: string, q: string) => [
   did,
   q,
 ]
+export const audienceSupportedQueryKey = (did: string) => [SUPPORTED_ROOT, did]
 export const closeFriendsLeftQueryKey = (did: string) => [
   CLOSE_FRIENDS_LEFT_ROOT,
   did,
 ]
+
+/**
+ * Whether the signed-in account's PDS can hold posts for an audience.
+ * Undefined until that is known, and when it could not be asked.
+ */
+export function useAudienceSupportedQuery(enabled = true) {
+  const client = usePdsClient()
+  const {currentAccount} = useSession()
+  const did = currentAccount?.did ?? ''
+  return useQuery({
+    queryKey: audienceSupportedQueryKey(did),
+    queryFn: () => spacesSupported(client, audienceSpaceUri(did, MUTUALS)),
+    staleTime: STALE.HOURS.ONE,
+    enabled: enabled && !!did,
+  })
+}
 
 /** The signed-in account's mutuals, newest follow first. */
 export function useMutualsQuery(q = '') {

@@ -3,7 +3,11 @@ import {useEffect, useState} from 'react'
 import {useTheme} from '#/alf'
 import {type Props as SVGIconProps} from '#/components/icons/common'
 import * as Tooltip from '#/components/Tooltip'
-import {PostControlButton, PostControlButtonIcon} from './PostControlButton'
+import {
+  PostControlButton,
+  PostControlButtonIcon,
+  PostControlButtonText,
+} from './PostControlButton'
 
 /** Keeps a control's place in the row on a post where it does nothing. A press says so. */
 export function DisabledControlButton({
@@ -11,13 +15,17 @@ export function DisabledControlButton({
   label,
   icon,
   big,
+  count,
 }: {
   testID: string
   label: string
   icon: React.ComponentType<SVGIconProps>
   big?: boolean
+  /** The count the control would show, already put into words. */
+  count?: string
 }) {
   const t = useTheme()
+  const color = {color: t.palette.contrast_300}
   const [visible, setVisible] = useState(false)
 
   useEffect(() => () => setVisible(false), [])
@@ -33,10 +41,10 @@ export function DisabledControlButton({
           big={big}
           label={label}
           onPress={() => setVisible(v => !v)}>
-          <PostControlButtonIcon
-            icon={icon}
-            style={{color: t.palette.contrast_300}}
-          />
+          <PostControlButtonIcon icon={icon} style={color} />
+          {!!count && (
+            <PostControlButtonText style={color}>{count}</PostControlButtonText>
+          )}
         </PostControlButton>
       </Tooltip.Target>
       <Tooltip.BubbleText label={label}>{label}</Tooltip.BubbleText>

@@ -76,3 +76,39 @@ describe('composer self labels', () => {
     expect(post.labels).toEqual(['sexual'])
   })
 })
+
+describe('a new post', () => {
+  const INIT = {
+    initText: undefined,
+    initMention: undefined,
+    initImageUris: undefined,
+    initQuoteUri: undefined,
+    initInteractionSettings: undefined,
+  }
+
+  it.each([
+    ['public', false, false],
+    ['mutuals', true, false],
+    ['closeFriends', false, true],
+    [undefined, false, false],
+  ] as const)(
+    'starts with the audience it is given: %s',
+    (initAudience, mutuals, closeFriends) => {
+      const {thread} = createComposerState({...INIT, initAudience})
+
+      expect(thread.mutuals).toBe(mutuals)
+      expect(thread.closeFriends).toBe(closeFriends)
+    },
+  )
+
+  it('goes to the space it is bound to, whatever audience it is given', () => {
+    const {thread} = createComposerState({
+      ...INIT,
+      initAudience: 'mutuals',
+      initCommunitySpaceUri: 'at://did:plc:c/space/community.blacksky.feed/x',
+    })
+
+    expect(thread.mutuals).toBe(false)
+    expect(thread.communitySpaceUri).toBeDefined()
+  })
+})

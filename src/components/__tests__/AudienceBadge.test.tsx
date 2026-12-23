@@ -16,11 +16,20 @@ jest.mock('@lingui/react', () => ({
 }))
 jest.mock('#/alf', () => ({
   atoms: new Proxy({}, {get: () => ({})}),
+  tokens: {gradients: {primary: {}}},
   useTheme: () => ({
-    atoms: {text_contrast_high: {}},
-    palette: {primary_500: '#000', contrast_500: '#000'},
+    atoms: {
+      text: {color: '#111'},
+      text_contrast_medium: {},
+      bg_contrast_50: {},
+    },
+    palette: {white: '#fff', contrast_400: '#444', contrast_500: '#000'},
   }),
 }))
+jest.mock('#/components/GradientFill', () => {
+  const {View} = require('react-native')
+  return {GradientFill: () => <View testID="gradientFill" />}
+})
 jest.mock('#/lib/api/audience', () => ({
   audienceOwnerOf: (uri: string) =>
     uri.startsWith('at:space/') ? uri.split('/')[1] : undefined,
@@ -31,9 +40,6 @@ jest.mock('#/lib/api/audience', () => ({
 jest.mock('#/lib/strings/handles', () => ({
   sanitizeHandle: (handle: string, prefix = '') => `${prefix}${handle}`,
 }))
-jest.mock('#/components/icons/Chevron', () => ({
-  ChevronBottom_Stroke2_Corner0_Rounded: () => null,
-}))
 jest.mock('#/components/icons/Group', () => ({
   Group3_Stroke2_Corner0_Rounded: () => null,
 }))
@@ -42,6 +48,7 @@ jest.mock('#/components/icons/Handshake', () => ({
 }))
 jest.mock('#/components/icons/Heart2', () => ({
   Heart2_Filled_Stroke2_Corner0_Rounded: () => null,
+  Heart2_Stroke2_Corner0_Rounded: () => null,
 }))
 jest.mock('#/components/Typography', () => {
   const {Text} = require('react-native')
@@ -61,7 +68,12 @@ jest.mock('#/components/Tooltip', () => {
   }
 })
 
-import {AudienceBadge, AudienceIndicator, audienceOf} from '../AudienceBadge'
+import {
+  AudienceBadge,
+  AudienceIndicator,
+  audienceOf,
+  InteractionLimited,
+} from '../AudienceBadge'
 
 describe('AudienceBadge', () => {
   it.each([
@@ -80,7 +92,6 @@ describe('AudienceBadge', () => {
       accessibilityHint: note,
     })
     expect(getByText(note)).toBeTruthy()
-    fireEvent.press(getByTestId('audienceBadge'))
   })
 
   it.each([
@@ -109,31 +120,49 @@ describe('AudienceBadge', () => {
     expect(getByText(note)).toBeTruthy()
   })
 
-  it('tells a quoted author why they see the post, and that it is all they see', () => {
-    const {getByTestId, getByText} = render(
-      <AudienceBadge ownerHandle="alice.test" isLimitedView />,
-    )
-
-    expect(getByTestId('audienceBadge').props).toMatchObject({
-      accessibilityLabel: 'Limited view',
-    })
+  it('fills the pill for close friends with their gradient, and no other', () => {
     expect(
-      getByText(
-        "You can see this post because it quotes yours. Its replies are for the author's mutuals.",
+      render(<AudienceBadge isReply isCloseFriends />).queryByTestId(
+        'gradientFill',
       ),
     ).toBeTruthy()
+    expect(
+      render(<AudienceBadge isReply />).queryByTestId('gradientFill'),
+    ).toBeNull()
   })
 
-  it('names close friends to a quoted author when the post is for them', () => {
-    const {getByText} = render(
-      <AudienceBadge ownerHandle="alice.test" isLimitedView isCloseFriends />,
+  it('keeps a tap from collapsing the post it sits on', () => {
+    const {getByTestId} = render(<AudienceBadge isReply />)
+    const event = {preventDefault: jest.fn(), stopPropagation: jest.fn()}
+
+    fireEvent.press(getByTestId('audienceBadge'), event)
+
+    expect(event.preventDefault).toHaveBeenCalled()
+    expect(event.stopPropagation).toHaveBeenCalled()
+  })
+})
+
+describe('InteractionLimited', () => {
+  it.each([
+    [{ownerHandle: 'alice.test'}, 'Mutuals of @alice.test can interact'],
+    [
+      {ownerHandle: 'alice.test', isCloseFriends: true},
+      'Close Friends of @alice.test can interact',
+    ],
+    [{}, 'Mutuals of the author can interact'],
+    [{isCloseFriends: true}, 'Close Friends of the author can interact'],
+  ])('tells a quoted author who can interact: %j', (props, note) => {
+    const {getByTestId, getByText} = render(
+      <InteractionLimited {...props} isLimitedView />,
     )
 
-    expect(
-      getByText(
-        "You can see this post because it quotes yours. Its replies are for the author's close friends.",
-      ),
-    ).toBeTruthy()
+    expect(getByTestId('interactionLimited').props).toMatchObject({
+      accessibilityLabel: 'Interaction limited',
+      accessibilityHint: note,
+    })
+    expect(getByText('Interaction limited')).toBeTruthy()
+    expect(getByText(note)).toBeTruthy()
+    fireEvent.press(getByTestId('interactionLimited'))
   })
 })
 

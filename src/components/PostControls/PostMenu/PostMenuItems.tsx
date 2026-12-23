@@ -76,7 +76,6 @@ import {
   Mute_Stroke2_Corner0_Rounded as MuteIcon,
 } from '#/components/icons/Mute'
 import {PeerModerator_Stroke2_Corner0_Rounded as PeerModBadge} from '#/components/icons/PeerModerator'
-import {PeopleRemove2_Stroke1_Corner0_Rounded as PeopleRemove} from '#/components/icons/PeopleRemove2'
 import {PersonX_Stroke2_Corner0_Rounded as PersonX} from '#/components/icons/Person'
 import {Pin_Stroke2_Corner0_Rounded as PinIcon} from '#/components/icons/Pin'
 import {SettingsGear2_Stroke2_Corner0_Rounded as Gear} from '#/components/icons/SettingsGear2'
@@ -221,7 +220,13 @@ let PostMenuItems = ({
     leaveCloseFriends(
       {owner: closeFriendsOwner, left: true},
       {
-        onSuccess: () => Toast.show(l`You were removed from Close Friends`),
+        onSuccess: () =>
+          Toast.show(
+            <Toast.Outer>
+              <Toast.Icon icon={PersonX} />
+              <Toast.Text>{l`Removed from Close Friends`}</Toast.Text>
+            </Toast.Outer>,
+          ),
         onError: e => {
           logger.error('Failed to leave close friends', {message: e})
           Toast.show(l`Failed to remove you, please try again`, {
@@ -757,7 +762,7 @@ let PostMenuItems = ({
                   label={l`Remove me from Close Friends`}
                   onPress={() => leaveCloseFriendsControl.open()}>
                   <Menu.ItemText>{l`Remove me from Close Friends`}</Menu.ItemText>
-                  <Menu.ItemIcon icon={PeopleRemove} position="right" />
+                  <Menu.ItemIcon icon={PersonX} position="right" />
                 </Menu.Item>
               )}
               {!isAuthor && (
