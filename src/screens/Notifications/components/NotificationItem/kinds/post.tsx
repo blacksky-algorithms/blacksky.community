@@ -1,5 +1,6 @@
 import {View} from 'react-native'
 
+import {isCloseFriendsUri} from '#/lib/api/audience'
 import {POST_TOMBSTONE, usePostShadow} from '#/state/cache/post-shadow'
 import {type ParentPost} from '#/state/queries/notifications/grouped/types'
 import {atoms as a} from '#/alf'
@@ -95,7 +96,12 @@ function PostNotification({
       // Actions in the row need to be individually reachable
       accessible={false}
       testID={`notification-${notification.type}-${notification.id}`}>
-      <Item.Avatar profile={post.author} icon={icon} tone="conversation" />
+      <Item.Avatar
+        profile={post.author}
+        icon={icon}
+        tone="conversation"
+        closeFriends={isCloseFriendsUri(post.uri)}
+      />
       <Item.Content style={[a.gap_sm]}>
         <View style={[a.gap_xs]}>
           <Item.Author profile={post.author} />

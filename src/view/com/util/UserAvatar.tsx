@@ -657,7 +657,7 @@ let PreviewableUserAvatar = ({
       <CloseFriendsAvatarBadge
         size={props.size}
         audience={audience}
-        raised={status.isActive || live}
+        raised={status.isActive || live || !!moderation?.alert}
       />
     </View>
   )
