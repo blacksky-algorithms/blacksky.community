@@ -195,7 +195,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
   const showPostNumber = useHasThreadItemPostNumber(postNumbering)
   const moderation = item.moderation
   const authorShadow = useProfileShadow(post.author)
-  const audience = audienceOf(post)
+  const audience = useMemo(() => audienceOf(post), [post])
   const {isActive: live} = useActorStatus(post.author)
   const richText = useMemo(
     () =>
@@ -346,6 +346,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                 type={post.author.associated?.labeler ? 'labeler' : 'user'}
                 live={live}
                 onBeforePress={onOpenAuthor}
+                audience={audience}
               />
             </View>
             <Link
@@ -382,7 +383,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                         interactive
                       />
                     </View>
-                    {audience && (
+                    {audience && !audience.isCloseFriends && (
                       <View style={[a.pl_xs]}>
                         <AudienceIndicator {...audience} />
                       </View>

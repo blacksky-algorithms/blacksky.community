@@ -26,6 +26,7 @@ import {
   type CommonNavigatorParams,
   type NavigationProp,
 } from '#/lib/routes/types'
+import {sanitizeHandle} from '#/lib/strings/handles'
 import {richTextToString} from '#/lib/strings/rich-text-helpers'
 import {useTranslate} from '#/lib/translation'
 import {getPostLanguageTags} from '#/locale/helpers'
@@ -209,6 +210,10 @@ let PostMenuItems = ({
   const isAudiencePost = isAudienceRecordUri(postUri)
   // Someone chosen as a close friend can take themselves off the list.
   const closeFriendsOwner = closeFriendsToLeave(post, currentAccount?.did)
+  const closeFriendsOwnerHandle =
+    closeFriendsOwner === postAuthor.did
+      ? sanitizeHandle(postAuthor.handle, '@')
+      : undefined
   const {mutate: leaveCloseFriends} = useLeaveCloseFriendsMutation()
   const leaveCloseFriendsControl = useDialogControl()
   const onLeaveCloseFriends = () => {
@@ -931,9 +936,13 @@ let PostMenuItems = ({
       <Prompt.Basic
         control={leaveCloseFriendsControl}
         title={l`Remove yourself from Close Friends?`}
-        description={l`You will stop seeing this person's posts for close friends. They can't add you back unless you allow it in Settings.`}
+        description={
+          closeFriendsOwnerHandle
+            ? l`You will no longer see Close Friends posts from ${closeFriendsOwnerHandle}. They can't add you back unless you allow it in Settings.`
+            : l`You will no longer see Close Friends posts from the original poster. They can't add you back unless you allow it in Settings.`
+        }
         onConfirm={onLeaveCloseFriends}
-        confirmButtonCta={l`Remove me`}
+        confirmButtonCta={l`Remove`}
         confirmButtonColor="negative"
       />
       <BlockDialog

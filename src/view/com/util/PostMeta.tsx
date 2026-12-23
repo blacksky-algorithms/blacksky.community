@@ -118,7 +118,7 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
               size="sm"
               style={[a.pl_2xs, a.self_center]}
             />
-            {audience && (
+            {audience && (!audience.isCloseFriends || opts.showAvatar) && (
               <View style={[a.pl_xs, a.self_center]}>
                 <AudienceIndicator {...audience} />
               </View>

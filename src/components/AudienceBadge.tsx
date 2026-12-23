@@ -16,7 +16,7 @@ import {Heart2_Filled_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/i
 import * as Tooltip from '#/components/Tooltip'
 import {Text} from '#/components/Typography'
 
-type Audience = {
+export type Audience = {
   /** Whose audience: the owner of the space, when that is known. */
   ownerHandle?: string
   isReply?: boolean
@@ -26,7 +26,7 @@ type Audience = {
 }
 
 /** Says who can see a post or reply that is for someone's audience. */
-function useAudienceNote({
+export function useAudienceNote({
   ownerHandle,
   isReply,
   isLimitedView,
@@ -42,12 +42,12 @@ function useAudienceNote({
   if (isCloseFriends) {
     if (owner) {
       return isReply
-        ? l`Close friends of ${owner} can see this reply`
-        : l`Close friends of ${owner} can see this post`
+        ? l`Close Friends of ${owner} can see this reply`
+        : l`Close Friends of ${owner} can see this post`
     }
     return isReply
-      ? l`Close friends of the original poster can see this reply`
-      : l`Close friends of the author can see this post`
+      ? l`Close Friends of the original poster can see this reply`
+      : l`Close Friends of the author can see this post`
   }
   if (owner) {
     return isReply
@@ -60,7 +60,10 @@ function useAudienceNote({
 }
 
 /** What the mark for an audience is called. */
-function useAudienceLabel({isLimitedView, isCloseFriends}: Audience): string {
+export function useAudienceLabel({
+  isLimitedView,
+  isCloseFriends,
+}: Audience): string {
   const {t: l} = useLingui()
   if (isLimitedView) return l`Limited view`
   return isCloseFriends ? l`Close Friends` : l`Mutuals`

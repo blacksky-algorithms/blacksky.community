@@ -286,7 +286,7 @@ describe('AudienceBtn', () => {
 
     expect(
       getByText(
-        'People you follow who also follow you can see, reply to and like your post',
+        'People you follow who also follow you can see and interact with your post',
       ),
     ).toBeTruthy()
     expect(queryByText(/repost/i)).toBeNull()

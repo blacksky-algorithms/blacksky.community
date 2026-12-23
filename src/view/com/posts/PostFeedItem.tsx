@@ -39,6 +39,7 @@ import {
   useHasThreadItemPostNumber,
 } from '#/screens/PostThread/components/ThreadItemPostNumber'
 import {atoms as a, select, useTheme} from '#/alf'
+import {audienceOf} from '#/components/AudienceBadge'
 import {
   GalleryBleed,
   maybeApplyGalleryOffsetStyles,
@@ -309,6 +310,7 @@ let FeedItemInner = ({
     : undefined
 
   const {isActive: live} = useActorStatus(post.author)
+  const audience = useMemo(() => audienceOf(post), [post])
 
   const viaRepost = useMemo(() => {
     if (
@@ -400,6 +402,7 @@ let FeedItemInner = ({
               type={post.author.associated?.labeler ? 'labeler' : 'user'}
               onBeforePress={onOpenAuthor}
               live={live}
+              audience={audience}
             />
             {isThreadParent && (
               <View

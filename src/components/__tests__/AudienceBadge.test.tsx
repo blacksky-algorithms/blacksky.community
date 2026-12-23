@@ -86,16 +86,16 @@ describe('AudienceBadge', () => {
   it.each([
     [
       {ownerHandle: 'alice.test'},
-      'Close friends of @alice.test can see this post',
+      'Close Friends of @alice.test can see this post',
     ],
     [
       {ownerHandle: 'alice.test', isReply: true},
-      'Close friends of @alice.test can see this reply',
+      'Close Friends of @alice.test can see this reply',
     ],
-    [{}, 'Close friends of the author can see this post'],
+    [{}, 'Close Friends of the author can see this post'],
     [
       {isReply: true},
-      'Close friends of the original poster can see this reply',
+      'Close Friends of the original poster can see this reply',
     ],
   ])('says so when it is for close friends: %j', (props, note) => {
     const {getByTestId, getByText} = render(
@@ -158,7 +158,7 @@ describe('AudienceIndicator', () => {
 
     expect(getByTestId('audienceIndicator').props).toMatchObject({
       accessibilityLabel: 'Close Friends',
-      accessibilityHint: 'Close friends of @alice.test can see this post',
+      accessibilityHint: 'Close Friends of @alice.test can see this post',
     })
   })
 

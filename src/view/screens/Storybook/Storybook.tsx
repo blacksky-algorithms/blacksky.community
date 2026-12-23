@@ -12,6 +12,7 @@ import * as Dialog from '#/components/Dialog'
 import {GalleryStorybook} from '#/components/Gallery/Storybook'
 import {InviteFriendsDialog} from '#/features/inviteFriends'
 import {Admonitions} from './Admonitions'
+import {AudienceMarks} from './AudienceMarks'
 import {Breakpoints} from './Breakpoints'
 import {Buttons} from './Buttons'
 import {Dialogs} from './Dialogs'
@@ -118,6 +119,7 @@ export default function Storybook() {
             <Forms />
             <Typography />
             <ProfileBadges />
+            <AudienceMarks />
             <Spacing />
             <Shadows />
             <Icons />

@@ -31,6 +31,7 @@ import {
   REPLY_LINE_WIDTH,
 } from '#/screens/PostThread/const'
 import {atoms as a, useTheme} from '#/alf'
+import {audienceOf} from '#/components/AudienceBadge'
 import {DebugFieldDisplay} from '#/components/DebugFieldDisplay'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
 import {Trash_Stroke2_Corner0_Rounded as TrashIcon} from '#/components/icons/Trash'
@@ -260,6 +261,7 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
   }, [setLimitLines])
 
   const {isActive: live} = useActorStatus(post.author)
+  const audience = useMemo(() => audienceOf(post), [post])
 
   return (
     <SubtleHoverWrapper>
@@ -284,6 +286,7 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
                 moderation={moderation.ui('avatar')}
                 type={post.author.associated?.labeler ? 'labeler' : 'user'}
                 live={live}
+                audience={audience}
               />
 
               {(item.ui.showChildReplyLine ||
