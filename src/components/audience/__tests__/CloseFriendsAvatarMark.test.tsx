@@ -1,5 +1,5 @@
 import {StyleSheet} from 'react-native'
-import {fireEvent, render} from '@testing-library/react-native'
+import {fireEvent, render, within} from '@testing-library/react-native'
 
 jest.mock('react-native-svg', () => {
   const {View} = require('react-native')
@@ -137,6 +137,16 @@ describe('CloseFriendsAvatarBadge', () => {
       width: 21 * 0.65,
       fill: '#F8FAF9',
     })
+  })
+
+  it('draws the heart in a positioned layer, so the gradient cannot cover it on web', () => {
+    const {getByTestId} = render(
+      <CloseFriendsAvatarBadge size={42} audience={audience} />,
+    )
+    const layer = getByTestId('closeFriendsHeartLayer')
+
+    expect(layer.props.style).toEqual({position: 'relative'})
+    expect(within(layer).getByTestId('closeFriendsHeart')).toBeTruthy()
   })
 
   it.each([
