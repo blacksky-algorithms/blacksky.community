@@ -4,6 +4,7 @@ import {type AtUriString, toDatetimeString} from '@atproto/syntax'
 import {RichText} from '@bsky/sdk/richtext'
 import {nanoid} from 'nanoid/non-secure'
 
+import {type PostAudience} from '#/lib/api/audience'
 import {
   type CommunityFeedTarget,
   isSpaceBackedFeed,
@@ -227,8 +228,7 @@ export type ComposerAction =
   | {type: 'toggle_blacksky_only'}
   | {
       type: 'set_post_target'
-      target:
-        'public' | 'blacksky' | 'mutuals' | 'closeFriends' | CommunityFeedTarget
+      target: PostAudience | 'blacksky' | CommunityFeedTarget
     }
   | {
       type: 'update_post'
@@ -263,6 +263,7 @@ export type ComposerAction =
       type: 'clear'
       initInteractionSettings:
         app.bsky.actor.defs.PostInteractionSettingsPref | undefined
+      initAudience?: PostAudience
     }
   | {
       type: 'mark_saved'
@@ -606,6 +607,7 @@ export function composerReducer(
         initImageUris: [],
         initQuoteUri: undefined,
         initInteractionSettings: action.initInteractionSettings,
+        initAudience: action.initAudience,
       })
     }
     case 'mark_saved': {
@@ -1015,7 +1017,7 @@ export function createComposerState({
     app.bsky.actor.defs.PostInteractionSettingsPref | undefined
   initBlackskyOnly?: boolean
   initCommunitySpaceUri?: string
-  initAudience?: 'public' | 'mutuals' | 'closeFriends'
+  initAudience?: PostAudience
 }): ComposerState {
   let media: ImagesMedia | GalleryMedia | undefined
   if (initImageUris?.length) {

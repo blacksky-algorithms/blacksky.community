@@ -1,3 +1,4 @@
+import {type PostAudience} from '#/lib/api/audience'
 import {type ComputedBrandConfig} from '#/lib/community/types'
 import {type SessionRecord} from '#/analytics/identifiers/session'
 import {type Gif} from '#/features/gifPicker/types'
@@ -55,7 +56,7 @@ export type Account = {
   lastSelectedHomeFeed?: string
 
   /** Who the account last chose to post to in the composer. */
-  lastAudience?: 'public' | 'mutuals' | 'closeFriends'
+  lastAudience?: PostAudience
 
   /**
    * Recently selected GIFs in the GIF picker. Most recent first, capped at 20.

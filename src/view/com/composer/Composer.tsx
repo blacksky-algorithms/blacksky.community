@@ -118,7 +118,7 @@ import {
   useLanguagePrefs,
   useLanguagePrefsApi,
 } from '#/state/preferences/languages'
-import {useAudienceSupportedQuery} from '#/state/queries/audience'
+import {useRememberedAudience} from '#/state/queries/audience'
 import {useCommunityMembership} from '#/state/queries/community-membership'
 import {usePreferencesQuery} from '#/state/queries/preferences'
 import {useProfileQuery} from '#/state/queries/profile'
@@ -190,7 +190,6 @@ import {
 } from '#/env'
 import {type Gif} from '#/features/gifPicker/types'
 import {app, chat} from '#/lexicons'
-import {useLastAudience} from '#/storage/hooks/last-audience'
 import * as bsky from '#/types/bsky'
 import {
   draftToComposerPosts,
@@ -447,18 +446,18 @@ export const ComposePost = ({
       !replyTo &&
       isCommunityMember &&
       blackskyOnlyDefault)
-  const [lastAudience] = useLastAudience()
   const offersAudience =
     !replyTo && ax.features.enabled(ax.features.AudienceMutualsEnable)
-  const {data: audienceSupported} = useAudienceSupportedQuery(offersAudience)
+  const {remembered} = useRememberedAudience(offersAudience)
   // A post that already has somewhere to go keeps it.
-  const remembersAudience =
+  const startAudience =
     offersAudience &&
-    audienceSupported !== false &&
     !initBlackskyOnly &&
     !isForcedCommunityTarget &&
     !contextualCommunityFeedTarget &&
-    (lastAudience !== 'closeFriends' || closeFriendsOffered(ax.features))
+    (remembered !== 'closeFriends' || closeFriendsOffered(ax.features))
+      ? remembered
+      : 'public'
 
   const [composerState, composerDispatch] = useReducer(
     composerReducer,
@@ -470,7 +469,7 @@ export const ComposePost = ({
       initInteractionSettings: preferences?.postInteractionSettings,
       initCommunitySpaceUri: replyCommunitySpace ?? quoteCommunitySpace,
       initBlackskyOnly,
-      initAudience: remembersAudience ? lastAudience : 'public',
+      initAudience: startAudience,
     },
     createComposerState,
   )
@@ -1008,8 +1007,9 @@ export const ComposePost = ({
     composerDispatch({
       type: 'clear',
       initInteractionSettings: preferences?.postInteractionSettings,
+      initAudience: startAudience,
     })
-  }, [composerDispatch, preferences?.postInteractionSettings])
+  }, [composerDispatch, preferences?.postInteractionSettings, startAudience])
 
   const insets = useSafeAreaInsets()
   const viewStyles = useMemo(

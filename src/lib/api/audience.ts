@@ -24,6 +24,8 @@ export const LISTS = 'lists'
 /** Who the posts in an audience space are shared with. */
 export type AudienceKind = typeof MUTUALS | typeof CLOSE_FRIENDS
 export const SHARED_AUDIENCES: AudienceKind[] = [MUTUALS, CLOSE_FRIENDS]
+/** Who a post is for, as the composer offers it. */
+export type PostAudience = 'public' | 'mutuals' | 'closeFriends'
 
 /** Whether posts for close friends are offered: they are read and written as posts for mutuals are, so both must be on. */
 export const closeFriendsOffered = (features: {
