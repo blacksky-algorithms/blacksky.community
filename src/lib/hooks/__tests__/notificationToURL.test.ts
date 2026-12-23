@@ -28,6 +28,19 @@ describe(notificationToURL, () => {
     expect(notificationToURL(payload('reply', SPACE_POST, ''))).toBe(SPACE_PATH)
   })
 
+  it('opens notifications for someone added to Close Friends', () => {
+    const choice =
+      'at:space/did:plc:alice/community.blacksky.audience/lists/did:plc:alice/community.blacksky.audience.closeFriend/did:plc:me'
+    expect(
+      notificationToURL({
+        reason: 'close-friend-added',
+        uri: choice,
+        subject: '',
+        recipientDid: 'did:plc:me',
+      }),
+    ).toBe('/notifications')
+  })
+
   it('keeps the older address form of a space notification', () => {
     const olderSpace =
       'at://did:plc:community/space/community.blacksky.feed/self'

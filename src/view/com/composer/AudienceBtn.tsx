@@ -8,6 +8,7 @@ import {
   threadHasPoll,
 } from '#/view/com/composer/state/composer'
 import {atoms as a, useTheme, web} from '#/alf'
+import {CloseFriendsPicker} from '#/components/audience/CloseFriendsPicker'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import * as Toggle from '#/components/forms/Toggle'
@@ -18,13 +19,15 @@ import {
   Globe_Stroke2_Corner0_Rounded as GlobeIcon,
 } from '#/components/icons/Globe'
 import {Handshake_Stroke2_Corner2_Rounded as HandshakeIcon} from '#/components/icons/Handshake'
+import {Heart2_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
 import * as Toast from '#/components/Toast'
 import * as Tooltip from '#/components/Tooltip'
 import {Text} from '#/components/Typography'
+import {useAnalytics} from '#/analytics'
 import {IS_NATIVE} from '#/env'
 import {useAudienceNudged} from '#/storage/hooks/audience-nudged'
 
-type Audience = 'public' | 'mutuals'
+type Audience = 'public' | 'mutuals' | 'closeFriends'
 
 /** Lines a note up with its title, past the icon. */
 const NOTE_INDENT = 32
@@ -40,11 +43,24 @@ export function AudienceBtn({
   onPressInteraction: () => void
 }) {
   const {t: l} = useLingui()
+  const ax = useAnalytics()
   const control = Dialog.useDialogControl()
+  const reviewControl = Dialog.useDialogControl()
   const [nudged, setNudged] = useAudienceNudged()
   const [showTooltip, setShowTooltip] = useState(false)
-  const audience: Audience = thread.mutuals ? 'mutuals' : 'public'
-  const label = thread.mutuals ? l`Mutuals` : l`Public`
+  const audience: Audience = thread.closeFriends
+    ? 'closeFriends'
+    : thread.mutuals
+      ? 'mutuals'
+      : 'public'
+  const [label, icon] = {
+    public: [l`Public`, EarthIcon] as const,
+    mutuals: [l`Mutuals`, HandshakeIcon] as const,
+    closeFriends: [l`Close Friends`, HeartIcon] as const,
+  }[audience]
+  const canChooseCloseFriends = ax.features.enabled(
+    ax.features.AudienceCloseFriendsEnable,
+  )
   const anyoneCanInteract =
     thread.threadgate.length === 1 &&
     thread.threadgate[0].type === 'everybody' &&
@@ -66,7 +82,7 @@ export function AudienceBtn({
 
   const choose = (next: Audience) => {
     if (next === audience) return
-    if (next === 'mutuals' && threadHasPoll(thread)) {
+    if (next !== 'public' && threadHasPoll(thread)) {
       Toast.show(
         l`Discussions are only available on public posts, so the discussion was removed.`,
         {type: 'info'},
@@ -95,7 +111,7 @@ export function AudienceBtn({
             }}
             label={label}
             accessibilityHint={l`Opens a dialog to choose who can see this post`}>
-            <ButtonIcon icon={thread.mutuals ? HandshakeIcon : EarthIcon} />
+            <ButtonIcon icon={icon} />
             <ButtonText numberOfLines={1} maxFontSizeMultiplier={2}>
               {label}
             </ButtonText>
@@ -156,8 +172,31 @@ export function AudienceBtn({
                     />
                   )}
                 </Toggle.Item>
+                {canChooseCloseFriends && (
+                  <Toggle.Item name="closeFriends" label={l`Close Friends`}>
+                    {() => (
+                      <AudienceChoice
+                        icon={HeartIcon}
+                        title={l`Close Friends`}
+                        note={l`Only mutuals you've selected can see and interact with your post`}
+                      />
+                    )}
+                  </Toggle.Item>
+                )}
               </View>
             </Toggle.Group>
+            {audience === 'closeFriends' && (
+              <Button
+                testID="audienceReviewCloseFriendsButton"
+                label={l`Review Close Friends`}
+                size="large"
+                color="secondary"
+                onPress={() => control.close(reviewControl.open)}>
+                <ButtonText>
+                  <Trans>Review Close Friends</Trans>
+                </ButtonText>
+              </Button>
+            )}
             <Button
               testID="audienceDoneButton"
               label={l`Done`}
@@ -171,6 +210,10 @@ export function AudienceBtn({
           </View>
           <Dialog.Close />
         </Dialog.ScrollableInner>
+      </Dialog.Outer>
+      <Dialog.Outer control={reviewControl} nativeOptions={{fullHeight: true}}>
+        <Dialog.Handle />
+        <CloseFriendsPicker inDialog />
       </Dialog.Outer>
     </>
   )

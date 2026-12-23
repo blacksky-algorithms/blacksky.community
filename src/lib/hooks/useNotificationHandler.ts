@@ -47,6 +47,7 @@ export type NotificationReason =
   | 'verified'
   | 'unverified'
   | 'subscribed-post'
+  | 'close-friend-added'
 
 type ChatNotificationReason = Extract<NotificationReason, `chat-${string}`>
 
@@ -221,6 +222,13 @@ export function useNotificationsHandler() {
       'subscribed-post' satisfies NotificationReason,
       {
         name: l`Activity from others`,
+        importance: Notifications.AndroidImportance.HIGH,
+      },
+    )
+    void Notifications.setNotificationChannelAsync(
+      'close-friend-added' satisfies NotificationReason,
+      {
+        name: l`Close Friends`,
         importance: Notifications.AndroidImportance.HIGH,
       },
     )
@@ -503,6 +511,7 @@ export function notificationToURL(payload: NotificationPayload): string | null {
       return null
     case 'verified':
     case 'unverified':
+    case 'close-friend-added':
       return '/notifications'
     default:
       // do nothing if we don't know what to do with it

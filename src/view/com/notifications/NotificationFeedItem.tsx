@@ -109,6 +109,7 @@ let NotificationFeedItem = ({
       }
       case 'follow':
       case 'contact-match':
+      case 'close-friend-added':
       case 'verified':
       case 'unverified': {
         return makeProfileLink(item.notification.author)
@@ -375,6 +376,12 @@ let NotificationFeedItem = ({
     icon = (
       <ContactsIconFilled size="xl" style={{color: t.palette.primary_500}} />
     )
+  } else if (item.type === 'close-friend-added') {
+    a11yLabel = l`${firstAuthorName} added you to Close Friends`
+    notificationContent = (
+      <Trans>{firstAuthorLink} added you to Close Friends</Trans>
+    )
+    icon = <HeartIconFilled size="xl" gradient="primary" />
   } else if (item.type === 'feedgen-like') {
     a11yLabel = hasMultipleAuthors
       ? l`${firstAuthorName} and ${plural(additionalAuthorsCount, {

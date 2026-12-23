@@ -2,21 +2,30 @@ import {type Client} from '@atproto/lex'
 
 import {app} from '#/lexicons'
 import {
+  addCloseFriend,
   appsNotBlocked,
   audienceAppName,
+  audienceKindOf,
   audienceOwnerOf,
   audienceRepostOff,
   blockedApps,
+  closeFriendsToLeave,
   detachAudienceQuote,
-  ensureMutualsSpace,
+  ensureAudienceSpace,
   fetchAudienceAppRule,
   fetchAudienceApps,
   fetchAudiencePosts,
   fetchAudienceSpace,
+  fetchCloseFriends,
+  fetchCloseFriendsLeft,
   fetchMutuals,
   isAudienceRecordUri,
   isAudienceSpaceUri,
+  isCloseFriendsUri,
   isLimitedView,
+  keepAudienceAppRule,
+  leaveCloseFriends,
+  removeCloseFriend,
   revokeAudienceApp,
   ruleBlocking,
 } from '../audience'
@@ -32,6 +41,8 @@ jest.mock('@atproto/common-web', () => ({TID: {nextStr: () => '3kfresh'}}))
 
 const ALICE = 'did:plc:alice'
 const MUTUALS = `at:space/${ALICE}/community.blacksky.audience/mutuals`
+const CHOSEN = `at:space/${ALICE}/community.blacksky.audience/close-friends`
+const LISTS = `at:space/${ALICE}/community.blacksky.audience/lists`
 const MANAGING_APP = 'did:web:appview.test#blacksky_audience'
 
 type Answer = {status?: number; body?: unknown}
@@ -94,6 +105,29 @@ describe('audience spaces', () => {
     expect(audienceOwnerOf(record)).toBeUndefined()
   })
 
+  it('knows who a space, and a record in one, is shared with', () => {
+    const post = `${CHOSEN}/did:plc:bob/app.bsky.feed.post/3kpost`
+
+    expect(audienceKindOf(MUTUALS)).toBe('mutuals')
+    expect(audienceKindOf(`${MUTUALS}-3kfresh`)).toBe('mutuals')
+    expect(audienceKindOf(CHOSEN)).toBe('close-friends')
+    expect(audienceKindOf(`${CHOSEN}-3kfresh`)).toBe('close-friends')
+    expect(audienceKindOf(post)).toBe('close-friends')
+    expect(audienceKindOf(LISTS)).toBeUndefined()
+    expect(audienceKindOf(`${MUTUALS}x`)).toBeUndefined()
+    expect(
+      audienceKindOf('at:space/did:plc:c/community.blacksky.feed/mutuals'),
+    ).toBeUndefined()
+    expect(audienceKindOf('at://did:plc:bob/app.bsky.feed.post/3k')).toBe(
+      undefined,
+    )
+    expect(audienceKindOf(undefined)).toBeUndefined()
+    expect(isCloseFriendsUri(post)).toBe(true)
+    expect(
+      isCloseFriendsUri(`${MUTUALS}/did:plc:bob/app.bsky.feed.post/3k`),
+    ).toBe(false)
+  })
+
   it('reads posts for an audience from the home appview as ordinary posts', async () => {
     const uri = `${MUTUALS}/did:plc:bob/app.bsky.feed.post/3kpost`
     const call = jest.fn().mockResolvedValue({posts: [{uri}]})
@@ -130,6 +164,29 @@ describe('audience spaces', () => {
     expect(audienceOwnerOf('at://did:plc:bob/app.bsky.feed.post/3k')).toBe(
       undefined,
     )
+  })
+
+  it('lets someone leave the close friends of another, never their own', () => {
+    const forFriends = `at:space/${ALICE}/community.blacksky.audience/close-friends`
+    const post = `${forFriends}/${ALICE}/app.bsky.feed.post/3kpost`
+    const reply = `${forFriends}-3kabc2defgh2a/did:plc:bob/app.bsky.feed.post/3k`
+
+    expect(closeFriendsToLeave(post, 'did:plc:bob')).toBe(ALICE)
+    expect(closeFriendsToLeave(reply, 'did:plc:bob')).toBe(ALICE)
+    expect(closeFriendsToLeave(post, ALICE)).toBeUndefined()
+    expect(closeFriendsToLeave(post, undefined)).toBeUndefined()
+    expect(
+      closeFriendsToLeave(
+        `${MUTUALS}/${ALICE}/app.bsky.feed.post/3kpost`,
+        'did:plc:bob',
+      ),
+    ).toBeUndefined()
+    expect(
+      closeFriendsToLeave(
+        'at://did:plc:a/app.bsky.feed.post/3k',
+        'did:plc:bob',
+      ),
+    ).toBeUndefined()
   })
 
   it('lists the caller’s mutuals a page at a time', async () => {
@@ -198,17 +255,48 @@ describe('audience spaces', () => {
     await expect(fetchAudienceSpace(client, ALICE)).rejects.toThrow('HTTP 500')
   })
 
+  it('asks for the space of the audience named', async () => {
+    const {client, asked} = clientAnswering({[GET]: [{body: {space: CHOSEN}}]})
+
+    await expect(
+      fetchAudienceSpace(client, ALICE, 'close-friends'),
+    ).resolves.toBe(CHOSEN)
+    expect(asked[0].params).toBe(
+      `actor=${encodeURIComponent(ALICE)}&audience=close-friends`,
+    )
+  })
+
+  it.each([
+    ['close-friends', CHOSEN],
+    ['lists', LISTS],
+  ])('makes the space for %s under its own key', async (audience, space) => {
+    const {client, asked} = clientAnswering({[GET]: [notFound]})
+
+    await expect(ensureAudienceSpace(client, client, audience)).resolves.toBe(
+      space,
+    )
+    expect(asked[0].params).toBe(
+      `actor=${encodeURIComponent(ALICE)}&audience=${audience}`,
+    )
+    expect(asked[1].body).toMatchObject({skey: audience})
+    expect(asked[2].body).toEqual({space, managingApp: MANAGING_APP})
+  })
+
   it('uses the space an account already has', async () => {
     const {client, asked} = clientAnswering({[GET]: [{body: {space: MUTUALS}}]})
 
-    await expect(ensureMutualsSpace(client, client)).resolves.toBe(MUTUALS)
+    await expect(ensureAudienceSpace(client, client, 'mutuals')).resolves.toBe(
+      MUTUALS,
+    )
     expect(asked.map(a => a.method)).toEqual([GET])
   })
 
   it('makes the space on first use, then registers it', async () => {
     const {client, asked} = clientAnswering({[GET]: [notFound]})
 
-    await expect(ensureMutualsSpace(client, client)).resolves.toBe(MUTUALS)
+    await expect(ensureAudienceSpace(client, client, 'mutuals')).resolves.toBe(
+      MUTUALS,
+    )
     expect(asked.slice(1)).toEqual([
       {
         method: CREATE,
@@ -235,7 +323,9 @@ describe('audience spaces', () => {
         [CREATE]: [{status: 400, body: {error}}],
       })
 
-      await expect(ensureMutualsSpace(client, client)).resolves.toBe(MUTUALS)
+      await expect(
+        ensureAudienceSpace(client, client, 'mutuals'),
+      ).resolves.toBe(MUTUALS)
       expect(asked.map(a => a.method)).toEqual([GET, CREATE, ENSURE])
     },
   )
@@ -246,7 +336,7 @@ describe('audience spaces', () => {
       [ENSURE]: [{status: 400, body: {error: 'RetiredSpace'}}],
     })
 
-    await expect(ensureMutualsSpace(client, client)).resolves.toBe(
+    await expect(ensureAudienceSpace(client, client, 'mutuals')).resolves.toBe(
       `${MUTUALS}-3kfresh`,
     )
     expect(asked.map(a => a.method)).toEqual([
@@ -284,7 +374,9 @@ describe('audience spaces', () => {
   ])('posts nothing when %s', async (_name, answers, message) => {
     const {client} = clientAnswering({[GET]: [notFound], ...answers})
 
-    await expect(ensureMutualsSpace(client, client)).rejects.toThrow(message)
+    await expect(
+      ensureAudienceSpace(client, client, 'mutuals'),
+    ).rejects.toThrow(message)
   })
 })
 
@@ -371,7 +463,7 @@ describe('the apps that may read an audience', () => {
       onlyAllowed: true,
       allow: [MU],
       block: [STREAM, TWINKL],
-      createdAt: THEN,
+      createdAt: NOW,
       note: 'kept',
     })
     expect(rule.allow).toEqual([TWINKL, MU])
@@ -381,7 +473,7 @@ describe('the apps that may read an audience', () => {
   it('are blocked once however often they are revoked', () => {
     const once = ruleBlocking({block: [TWINKL], createdAt: THEN}, TWINKL, NOW)
 
-    expect(once).toEqual({$type: RULES, block: [TWINKL], createdAt: THEN})
+    expect(once).toEqual({$type: RULES, block: [TWINKL], createdAt: NOW})
     expect(ruleBlocking(once, TWINKL, NOW)).toEqual(once)
   })
 
@@ -400,7 +492,7 @@ describe('the apps that may read an audience', () => {
     const {client, asked} = clientAnswering({
       [READ]: [{body: {cid: 'b1', value: rule}}],
     })
-    await expect(revokeAudienceApp(client, MUTUALS, TWINKL)).rejects.toThrow(
+    await expect(revokeAudienceApp(client, [MUTUALS], TWINKL)).rejects.toThrow(
       'No more than 100 apps can be blocked',
     )
     expect(asked.map(a => a.method)).toEqual([READ])
@@ -446,9 +538,9 @@ describe('the apps that may read an audience', () => {
       [READ]: [{body: {cid: 'b1', value: rule}}, absent, {body: {cid: 'b1'}}],
     })
 
-    await expect(fetchAudienceAppRule(client, MUTUALS)).resolves.toEqual(rule)
-    await expect(fetchAudienceAppRule(client, MUTUALS)).resolves.toBeNull()
-    await expect(fetchAudienceAppRule(client, MUTUALS)).resolves.toBeNull()
+    await expect(fetchAudienceAppRule(client, [MUTUALS])).resolves.toEqual(rule)
+    await expect(fetchAudienceAppRule(client, [MUTUALS])).resolves.toBeNull()
+    await expect(fetchAudienceAppRule(client, [MUTUALS])).resolves.toBeNull()
     expect(asked[0]).toEqual({
       method: READ,
       params: `${new URLSearchParams({
@@ -467,11 +559,13 @@ describe('the apps that may read an audience', () => {
       [WRITE]: [written],
     })
 
-    await expect(revokeAudienceApp(client, MUTUALS, TWINKL)).resolves.toEqual({
-      $type: RULES,
-      block: [TWINKL],
-      createdAt: NOW,
-    })
+    await expect(revokeAudienceApp(client, [MUTUALS], TWINKL)).resolves.toEqual(
+      {
+        $type: RULES,
+        block: [TWINKL],
+        createdAt: NOW,
+      },
+    )
     expect(asked.map(a => a.method)).toEqual([READ, WRITE])
     expect(asked[1].body).toEqual({
       space: MUTUALS,
@@ -494,7 +588,7 @@ describe('the apps that may read an audience', () => {
       [WRITE]: [written],
     })
 
-    await revokeAudienceApp(client, MUTUALS, TWINKL)
+    await revokeAudienceApp(client, [MUTUALS], TWINKL)
 
     expect(asked[1].body).toMatchObject({
       swapRecord: 'b1',
@@ -503,7 +597,7 @@ describe('the apps that may read an audience', () => {
         onlyAllowed: true,
         allow: [],
         block: [TWINKL],
-        createdAt: THEN,
+        createdAt: NOW,
       },
     })
   })
@@ -523,11 +617,13 @@ describe('the apps that may read an audience', () => {
       [WRITE]: [changed, written],
     })
 
-    await expect(revokeAudienceApp(client, MUTUALS, TWINKL)).resolves.toEqual({
-      $type: RULES,
-      block: [MU, STREAM, TWINKL],
-      createdAt: THEN,
-    })
+    await expect(revokeAudienceApp(client, [MUTUALS], TWINKL)).resolves.toEqual(
+      {
+        $type: RULES,
+        block: [MU, STREAM, TWINKL],
+        createdAt: NOW,
+      },
+    )
     expect(asked.map(a => a.method)).toEqual([READ, WRITE, READ, WRITE])
     expect(asked[3].body).toMatchObject({swapRecord: 'b2'})
   })
@@ -542,7 +638,7 @@ describe('the apps that may read an audience', () => {
       [WRITE]: [changed, changed],
     })
     await expect(
-      revokeAudienceApp(twice.client, MUTUALS, TWINKL),
+      revokeAudienceApp(twice.client, [MUTUALS], TWINKL),
     ).rejects.toThrow('moved')
     expect(twice.asked).toHaveLength(4)
 
@@ -551,7 +647,7 @@ describe('the apps that may read an audience', () => {
       [WRITE]: [{status: 500, body: {message: 'the host is away'}}],
     })
     await expect(
-      revokeAudienceApp(refused.client, MUTUALS, TWINKL),
+      revokeAudienceApp(refused.client, [MUTUALS], TWINKL),
     ).rejects.toThrow('the host is away')
     expect(refused.asked).toHaveLength(2)
 
@@ -559,9 +655,351 @@ describe('the apps that may read an audience', () => {
       [READ]: [{status: 500, body: {message: 'cannot read'}}],
     })
     await expect(
-      revokeAudienceApp(unread.client, MUTUALS, TWINKL),
+      revokeAudienceApp(unread.client, [MUTUALS], TWINKL),
     ).rejects.toThrow('cannot read')
     expect(unread.asked.map(a => a.method)).toEqual([READ])
+  })
+})
+
+describe('the rule for apps of an account with two audiences', () => {
+  const READ = 'com.atproto.space.getRecord'
+  const WRITE = 'com.atproto.space.putRecord'
+  const absent = {status: 400, body: {error: 'RecordNotFound'}}
+  const written = {body: {uri: `${MUTUALS}/${ALICE}/${RULES}/self`, cid: 'b9'}}
+  const held = (rule: unknown, cid = 'b1') => ({body: {cid, value: rule}})
+
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date(NOW))
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  it.each([
+    [
+      'the later one, however its time is written',
+      '2027-01-02T03:04:05Z',
+      '2027-01-02T03:04:05.500Z',
+      'second',
+    ],
+    [
+      'the later one across time zones',
+      '2027-01-02T05:00:00+02:00',
+      '2027-01-02T03:00:01Z',
+      'second',
+    ],
+    [
+      'the one whose date can be read',
+      '2027-01-02T03:04:05Z',
+      'never',
+      'first',
+    ],
+    [
+      'of two dated alike, the one in the space that sorts last',
+      THEN,
+      THEN,
+      'second',
+    ],
+  ])('is %s', async (_name, first, second, wins) => {
+    const rules = {
+      first: {block: [MU], createdAt: first},
+      second: {block: [STREAM], createdAt: second},
+    }
+    const {client} = clientAnswering({
+      [READ]: [held(rules.first), held(rules.second)],
+    })
+
+    await expect(
+      fetchAudienceAppRule(client, [CHOSEN, MUTUALS]),
+    ).resolves.toEqual(rules[wins as 'first' | 'second'])
+  })
+
+  it('is the only one there is, and none when no space has one', async () => {
+    const rule = {block: [MU], createdAt: 'never'}
+    const {client} = clientAnswering({
+      [READ]: [absent, held(rule), absent, absent],
+    })
+
+    await expect(
+      fetchAudienceAppRule(client, [MUTUALS, CHOSEN]),
+    ).resolves.toEqual(rule)
+    await expect(
+      fetchAudienceAppRule(client, [MUTUALS, CHOSEN]),
+    ).resolves.toBeNull()
+    await expect(fetchAudienceAppRule(client, [])).resolves.toBeNull()
+  })
+
+  it('is written to each space when an app is revoked, from the one in force', async () => {
+    const older = {$type: RULES, block: [MU], createdAt: THEN}
+    const {client, asked} = clientAnswering({
+      [READ]: [held(older, 'b1'), absent],
+      [WRITE]: [written, written],
+    })
+    const rule = {$type: RULES, block: [MU, TWINKL], createdAt: NOW}
+
+    await expect(
+      revokeAudienceApp(client, [MUTUALS, CHOSEN], TWINKL),
+    ).resolves.toEqual(rule)
+    expect(asked.map(a => a.method)).toEqual([READ, READ, WRITE, WRITE])
+    expect(asked.slice(2).map(a => a.body)).toEqual([
+      {
+        space: MUTUALS,
+        repo: ALICE,
+        collection: RULES,
+        rkey: 'self',
+        record: rule,
+        swapRecord: 'b1',
+      },
+      {
+        space: CHOSEN,
+        repo: ALICE,
+        collection: RULES,
+        rkey: 'self',
+        record: rule,
+      },
+    ])
+  })
+
+  it('outlives the space it was kept in', async () => {
+    const rule = {$type: RULES, block: [MU], createdAt: THEN}
+    const {client, asked} = clientAnswering({
+      [READ]: [held(rule), absent],
+      [WRITE]: [written],
+    })
+
+    await keepAudienceAppRule(client, MUTUALS, [CHOSEN])
+
+    expect(asked.map(a => a.method)).toEqual([READ, READ, WRITE])
+    expect(asked[2].body).toEqual({
+      space: CHOSEN,
+      repo: ALICE,
+      collection: RULES,
+      rkey: 'self',
+      record: rule,
+    })
+  })
+
+  it('replaces an older rule in the space that stays', async () => {
+    const newer = {block: [MU], createdAt: NOW}
+    const older = {block: [STREAM], createdAt: THEN}
+    const {client, asked} = clientAnswering({
+      [READ]: [held(newer, 'b1'), held(older, 'b2')],
+      [WRITE]: [written],
+    })
+
+    await keepAudienceAppRule(client, MUTUALS, [CHOSEN])
+
+    expect(asked[2].body).toMatchObject({
+      space: CHOSEN,
+      swapRecord: 'b2',
+      record: {$type: RULES, block: [MU], createdAt: NOW},
+    })
+  })
+
+  it.each<[string, Answer[], string[]]>([
+    [
+      'the space that stays already has it',
+      [
+        {body: {cid: 'b1', value: {block: [MU], createdAt: THEN}}},
+        {body: {cid: 'b2', value: {block: [MU], createdAt: THEN}}},
+      ],
+      [CHOSEN],
+    ],
+    [
+      'the space that stays has the newer one',
+      [
+        {body: {cid: 'b1', value: {block: [MU], createdAt: THEN}}},
+        {body: {cid: 'b2', value: {block: [], createdAt: NOW}}},
+      ],
+      [CHOSEN],
+    ],
+    ['there is no rule', [absent, absent], [CHOSEN]],
+    ['no space stays', [], []],
+  ])('writes nothing when %s', async (_name, reads, staying) => {
+    const expected = reads.map(() => READ)
+    const {client, asked} = clientAnswering({[READ]: reads})
+
+    await keepAudienceAppRule(client, MUTUALS, staying)
+
+    expect(asked.map(a => a.method)).toEqual(expected)
+  })
+
+  it('does not let the space go when the rule cannot be kept', async () => {
+    const {client} = clientAnswering({
+      [READ]: [held({block: [MU], createdAt: THEN}), absent],
+      [WRITE]: [{status: 500, body: {message: 'the host is away'}}],
+    })
+
+    await expect(
+      keepAudienceAppRule(client, MUTUALS, [CHOSEN]),
+    ).rejects.toThrow('the host is away')
+  })
+})
+
+describe('close friends', () => {
+  const GET_CHOSEN = 'community.blacksky.audience.getCloseFriends'
+  const LEAVE = 'community.blacksky.audience.leaveCloseFriends'
+  const LEFT = 'community.blacksky.audience.listCloseFriendsLeft'
+  const WRITE = 'com.atproto.space.putRecord'
+  const DELETE = 'com.atproto.space.deleteRecord'
+  const ENTRY = 'community.blacksky.audience.closeFriend'
+  const BOB = 'did:plc:bob'
+  const follow = `at://${ALICE}/app.bsky.graph.follow/3kfollow`
+  const followedBy = `at://${BOB}/app.bsky.graph.follow/3kback`
+  const bob = {did: BOB, handle: 'bob.test'}
+
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date(NOW))
+  })
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  it('are listed among the caller’s mutuals a page at a time', async () => {
+    const choice = {actor: bob, closeFriend: true, record: `${LISTS}/x`}
+    const {client, asked} = clientAnswering({
+      [GET_CHOSEN]: [
+        {body: {count: 1, cursor: 'next', mutuals: [choice]}},
+        {body: {mutuals: []}},
+        {status: 400, body: {error: 'InvalidRequest', message: 'no'}},
+        {status: 502},
+      ],
+    })
+
+    await expect(fetchCloseFriends(client, {limit: 50})).resolves.toEqual({
+      count: 1,
+      cursor: 'next',
+      mutuals: [choice],
+    })
+    await expect(
+      fetchCloseFriends(client, {q: 'bo', limit: 50, cursor: 'next'}),
+    ).resolves.toEqual({mutuals: []})
+    expect(asked.map(a => a.params)).toEqual([
+      'limit=50',
+      'q=bo&limit=50&cursor=next',
+    ])
+    await expect(fetchCloseFriends(client, {limit: 50})).rejects.toThrow('no')
+    await expect(fetchCloseFriends(client, {limit: 50})).rejects.toThrow(
+      'HTTP 502',
+    )
+  })
+
+  it('are chosen by a record that names the follow each way', async () => {
+    const uri = `${LISTS}/${ALICE}/${ENTRY}/${BOB}`
+    const {client, asked} = clientAnswering({
+      [WRITE]: [{body: {uri, cid: 'b1'}}],
+    })
+
+    await expect(
+      addCloseFriend(client, LISTS, {
+        did: BOB,
+        viewer: {following: follow, followedBy},
+      }),
+    ).resolves.toBe(uri)
+    expect(asked).toEqual([
+      {
+        method: WRITE,
+        params: '',
+        body: {
+          space: LISTS,
+          repo: ALICE,
+          collection: ENTRY,
+          rkey: BOB,
+          record: {
+            $type: ENTRY,
+            subject: BOB,
+            follow,
+            followedBy,
+            createdAt: NOW,
+          },
+        },
+      },
+    ])
+  })
+
+  it.each([[{following: follow}], [{followedBy}], [undefined]])(
+    'are only ever mutuals: %j',
+    async viewer => {
+      const {client, asked} = clientAnswering({})
+
+      await expect(
+        addCloseFriend(client, LISTS, {did: BOB, viewer}),
+      ).rejects.toThrow('Only a mutual can be a close friend')
+      expect(asked).toEqual([])
+    },
+  )
+
+  it('stop being chosen when their record is deleted', async () => {
+    const {client, asked} = clientAnswering({
+      [DELETE]: [{}, {status: 500, body: {message: 'the host is away'}}],
+    })
+
+    await removeCloseFriend(client, LISTS, BOB)
+
+    expect(asked).toEqual([
+      {
+        method: DELETE,
+        params: '',
+        body: {space: LISTS, repo: ALICE, collection: ENTRY, rkey: BOB},
+      },
+    ])
+    await expect(removeCloseFriend(client, LISTS, BOB)).rejects.toThrow(
+      'the host is away',
+    )
+  })
+
+  it('can take themselves off, and undo that', async () => {
+    const {client, asked} = clientAnswering({
+      [LEAVE]: [
+        {},
+        {},
+        {status: 400, body: {error: 'InvalidRequest'}},
+        {status: 500},
+      ],
+    })
+
+    await leaveCloseFriends(client, ALICE, true)
+    await leaveCloseFriends(client, ALICE, false)
+
+    expect(asked.map(a => a.body)).toEqual([
+      {actor: ALICE, left: true},
+      {actor: ALICE, left: false},
+    ])
+    await expect(leaveCloseFriends(client, ALICE, true)).rejects.toThrow(
+      'InvalidRequest',
+    )
+    await expect(leaveCloseFriends(client, ALICE, true)).rejects.toThrow(
+      'HTTP 500',
+    )
+  })
+
+  it('see whose close friends they left a page at a time', async () => {
+    const {client, asked} = clientAnswering({
+      [LEFT]: [
+        {body: {cursor: 'next', actors: [bob]}},
+        {body: {actors: []}},
+        {status: 400, body: {message: 'no'}},
+        {status: 502},
+      ],
+    })
+
+    await expect(fetchCloseFriendsLeft(client, {limit: 50})).resolves.toEqual({
+      cursor: 'next',
+      actors: [bob],
+    })
+    await expect(
+      fetchCloseFriendsLeft(client, {limit: 50, cursor: 'next'}),
+    ).resolves.toEqual({actors: []})
+    expect(asked.map(a => a.params)).toEqual([
+      'limit=50',
+      'limit=50&cursor=next',
+    ])
+    await expect(fetchCloseFriendsLeft(client, {limit: 50})).rejects.toThrow(
+      'no',
+    )
+    await expect(fetchCloseFriendsLeft(client, {limit: 50})).rejects.toThrow(
+      'HTTP 502',
+    )
   })
 })
 

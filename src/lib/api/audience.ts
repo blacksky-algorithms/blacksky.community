@@ -9,6 +9,7 @@ import {communityXrpc} from './community'
 import {parseSpaceRecordUri, parseSpaceUri} from './space-uri'
 import {
   spaceCreateSpace,
+  spaceDeleteRecord,
   spaceGetRecord,
   spacePutRecord,
   SpaceSwapError,
@@ -16,11 +17,24 @@ import {
 
 export const AUDIENCE_SPACE_TYPE = 'community.blacksky.audience'
 export const MUTUALS = 'mutuals'
+export const CLOSE_FRIENDS = 'close-friends'
+/** The space where an account keeps who its close friends are. Only they read it. */
+export const LISTS = 'lists'
+/** Who the posts in an audience space are shared with. */
+export type AudienceKind = typeof MUTUALS | typeof CLOSE_FRIENDS
+export const SHARED_AUDIENCES: AudienceKind[] = [MUTUALS, CLOSE_FRIENDS]
+/** The most close friends one account's list keeps. */
+export const MAX_CLOSE_FRIENDS = 1000
 const GET_SPACE = 'community.blacksky.audience.getSpace'
 const ENSURE = 'community.blacksky.audience.ensure'
 const DETACH_QUOTE = 'community.blacksky.audience.detachQuote'
 const GET_MUTUALS = 'community.blacksky.audience.getMutuals'
 const LIST_APPS = 'community.blacksky.audience.listApps'
+const GET_CLOSE_FRIENDS = 'community.blacksky.audience.getCloseFriends'
+const LEAVE_CLOSE_FRIENDS = 'community.blacksky.audience.leaveCloseFriends'
+const LIST_CLOSE_FRIENDS_LEFT =
+  'community.blacksky.audience.listCloseFriendsLeft'
+const CLOSE_FRIEND_COLLECTION = 'community.blacksky.audience.closeFriend'
 export const APPS_COLLECTION = 'community.blacksky.audience.apps'
 const APPS_RKEY = 'self'
 // The most apps the record may name in either list.
@@ -41,9 +55,31 @@ export const isAudienceRecordUri = (uri: unknown): boolean =>
   inSpaceForm(uri) &&
   parseSpaceRecordUri(uri)?.spaceType === AUDIENCE_SPACE_TYPE
 
-/** Whose mutuals a record in an audience space is for. */
+/** Whose audience a record in an audience space is for. */
 export const audienceOwnerOf = (uri: unknown): string | undefined =>
   isAudienceRecordUri(uri) ? parseSpaceRecordUri(uri)?.spaceDid : undefined
+
+/** Who a space, or a record in one, is shared with. A space made after one was deleted has the audience, then a key of its own. */
+export const audienceKindOf = (uri: unknown): AudienceKind | undefined => {
+  if (!inSpaceForm(uri)) return undefined
+  const ref = parseSpaceRecordUri(uri) ?? parseSpaceUri(uri)
+  if (ref?.spaceType !== AUDIENCE_SPACE_TYPE) return undefined
+  return SHARED_AUDIENCES.find(
+    kind => ref.skey === kind || ref.skey.startsWith(`${kind}-`),
+  )
+}
+
+export const isCloseFriendsUri = (uri: unknown): boolean =>
+  audienceKindOf(uri) === CLOSE_FRIENDS
+
+/** Whose close friends `viewer` can take themselves out of, seeing the record at `uri`: its owner, when that is someone else. */
+export const closeFriendsToLeave = (
+  uri: unknown,
+  viewer: string | undefined,
+): string | undefined => {
+  const owner = isCloseFriendsUri(uri) ? audienceOwnerOf(uri) : undefined
+  return viewer && owner !== viewer ? owner : undefined
+}
 
 /** A post for an audience is never reposted; a repost made before that rule can still be undone. */
 export const audienceRepostOff = (post: {
@@ -81,13 +117,14 @@ async function refusal(response: Response): Promise<XrpcError> {
   return (await response.json().catch(() => ({}))) as XrpcError
 }
 
-/** The Mutuals space `actor` now posts to, if the caller may read it. */
+/** The space `actor` now uses for `audience`, if the caller may read it. */
 export async function fetchAudienceSpace(
   client: Client,
   actor: string,
+  audience: string = MUTUALS,
 ): Promise<string | undefined> {
   const response = await communityXrpc(client, GET_SPACE, {
-    params: {actor, audience: MUTUALS},
+    params: {actor, audience},
   })
   if (response.ok) {
     const {space} = (await response.json()) as {space?: unknown}
@@ -99,15 +136,16 @@ export async function fetchAudienceSpace(
 }
 
 /**
- * The caller's Mutuals space, made on first use. A space that was deleted is
- * never used again, so the one after it gets a key of its own.
+ * The caller's space for `audience`, made on first use. A space that was
+ * deleted is never used again, so the one after it gets a key of its own.
  */
-export async function ensureMutualsSpace(
+export async function ensureAudienceSpace(
   appviewClient: Client,
   pdsClient: Client,
+  audience: string,
 ): Promise<string> {
   const spaceDid = pdsClient.assertDid
-  const current = await fetchAudienceSpace(appviewClient, spaceDid)
+  const current = await fetchAudienceSpace(appviewClient, spaceDid, audience)
   if (current) return current
   const managingApp = audienceManagingApp()
   const register = async (skey: string) => {
@@ -121,9 +159,9 @@ export async function ensureMutualsSpace(
     })
     return response.ok ? {space} : {...(await refusal(response)), response}
   }
-  let registered = await register(MUTUALS)
+  let registered = await register(audience)
   if ('error' in registered && registered.error === 'RetiredSpace') {
-    registered = await register(`${MUTUALS}-${TID.nextStr()}`)
+    registered = await register(`${audience}-${TID.nextStr()}`)
   }
   if ('space' in registered && registered.space) return registered.space
   const {error, message, response} = registered as XrpcError & {
@@ -176,6 +214,110 @@ export async function fetchMutuals(
   return jsonToLex(await response.json()) as MutualsPage
 }
 
+export type CloseFriendChoice = {
+  actor: app.bsky.actor.defs.ProfileView
+  closeFriend: boolean
+  /** The caller's record that chose them, which may no longer stand. */
+  record?: string
+}
+
+export type CloseFriendsPage = {
+  cursor?: string
+  /** How many the caller has chosen, given with the first page only. */
+  count?: number
+  mutuals: CloseFriendChoice[]
+}
+
+/** The caller's mutuals, newest follow first, and which of them are close friends. */
+export async function fetchCloseFriends(
+  client: Client,
+  params: {q?: string; limit: number; cursor?: string},
+): Promise<CloseFriendsPage> {
+  const response = await communityXrpc(client, GET_CLOSE_FRIENDS, {
+    params: {
+      q: params.q || undefined,
+      limit: params.limit,
+      cursor: params.cursor,
+    },
+  })
+  if (!response.ok) {
+    const {error, message} = await refusal(response)
+    throw new Error(message || error || `HTTP ${response.status}`)
+  }
+  return jsonToLex(await response.json()) as CloseFriendsPage
+}
+
+/**
+ * Chooses a mutual as a close friend. The record names the follow each way,
+ * so the choice ends when either follow does.
+ */
+export async function addCloseFriend(
+  pdsClient: Client,
+  lists: string,
+  actor: {did: string; viewer?: {following?: string; followedBy?: string}},
+): Promise<string> {
+  const {following, followedBy} = actor.viewer ?? {}
+  if (!following || !followedBy) {
+    throw new Error('Only a mutual can be a close friend')
+  }
+  const {uri} = await spacePutRecord(
+    pdsClient,
+    lists,
+    CLOSE_FRIEND_COLLECTION,
+    actor.did,
+    {
+      $type: CLOSE_FRIEND_COLLECTION,
+      subject: actor.did,
+      follow: following,
+      followedBy,
+      createdAt: new Date().toISOString(),
+    },
+  )
+  return uri
+}
+
+export async function removeCloseFriend(
+  pdsClient: Client,
+  lists: string,
+  did: string,
+): Promise<void> {
+  await spaceDeleteRecord(pdsClient, lists, CLOSE_FRIEND_COLLECTION, did)
+}
+
+/** Takes the caller off `actor`'s close friends until they undo it, whatever `actor` chooses. */
+export async function leaveCloseFriends(
+  client: Client,
+  actor: string,
+  left: boolean,
+): Promise<void> {
+  const response = await communityXrpc(client, LEAVE_CLOSE_FRIENDS, {
+    body: {actor, left},
+  })
+  if (response.ok) return
+  const {error, message} = await refusal(response)
+  throw new Error(message || error || `HTTP ${response.status}`)
+}
+
+export type CloseFriendsLeftPage = {
+  cursor?: string
+  actors: app.bsky.actor.defs.ProfileView[]
+}
+
+/** Whose close friends the caller left, most recent first. */
+export async function fetchCloseFriendsLeft(
+  client: Client,
+  params: {limit: number; cursor?: string},
+): Promise<CloseFriendsLeftPage> {
+  const response = await communityXrpc(client, LIST_CLOSE_FRIENDS_LEFT, {
+    params: {limit: params.limit, cursor: params.cursor},
+  })
+  if (!response.ok) {
+    const {error, message} = await refusal(response)
+    throw new Error(message || error || `HTTP ${response.status}`)
+  }
+  return jsonToLex(await response.json()) as CloseFriendsLeftPage
+}
+
 export type AudienceApp = {
   /** The app's OAuth client ID. */
   clientId: string
@@ -208,7 +350,7 @@ export const audienceAppName = (clientId: string): string => {
   }
 }
 
-/** Which apps the owner of an audience space lets read it. */
+/** Which apps the owner of audience spaces lets read them. One rule covers every space they own. */
 export type AudienceAppRule = {
   onlyAllowed?: boolean
   allow?: string[]
@@ -226,7 +368,10 @@ export const blockedApps = (
   rule: AudienceAppRule | null | undefined,
 ): string[] => strings(rule?.block)
 
-/** The rule with one more app blocked, and everything else as it was. */
+/**
+ * The rule with one more app blocked, and everything else as it was. The newest
+ * rule is the one that counts, so it is dated now.
+ */
 export function ruleBlocking(
   rule: AudienceAppRule | null | undefined,
   clientId: string,
@@ -243,56 +388,83 @@ export function ruleBlocking(
       ? {allow: strings(rule.allow).filter(app => app !== clientId)}
       : {}),
     block,
-    createdAt:
-      typeof rule?.createdAt === 'string' && rule.createdAt
-        ? rule.createdAt
-        : now,
+    createdAt: now,
   }
 }
 
 const asRule = (value: unknown): AudienceAppRule | null =>
   value && typeof value === 'object' ? (value as AudienceAppRule) : null
 
-/** The owner's own rule for `space`, if they have written one. */
-export async function fetchAudienceAppRule(
+type StoredRule = {space: string; cid?: string; rule: AudienceAppRule | null}
+
+const storedRules = (
   pdsClient: Client,
-  space: string,
-): Promise<AudienceAppRule | null> {
-  const record = await spaceGetRecord(
-    pdsClient,
-    space,
-    APPS_COLLECTION,
-    APPS_RKEY,
+  spaces: string[],
+): Promise<StoredRule[]> =>
+  Promise.all(
+    spaces.map(async space => {
+      const record = await spaceGetRecord(
+        pdsClient,
+        space,
+        APPS_COLLECTION,
+        APPS_RKEY,
+      )
+      return {space, cid: record?.cid, rule: asRule(record?.value)}
+    }),
   )
-  return asRule(record?.value)
+
+// A date that cannot be read counts as the oldest.
+const writtenAt = ({rule}: StoredRule): number => {
+  const at = Date.parse(String(rule?.createdAt))
+  return Number.isNaN(at) ? -Infinity : at
 }
 
-/** Stops an app reading `space`, and gives the rule as it now stands. */
+/** The rule in force: the one dated latest, and of two dated alike the one in the space that sorts last. */
+const newestRule = (stored: StoredRule[]): AudienceAppRule | null =>
+  stored
+    .filter(({rule}) => rule)
+    .reduce<StoredRule | null>((newest, one) => {
+      if (!newest) return one
+      const [a, b] = [writtenAt(one), writtenAt(newest)]
+      return a > b || (a === b && `${one.space}/` > `${newest.space}/`)
+        ? one
+        : newest
+    }, null)?.rule ?? null
+
+/** The owner's own rule, if they have written one: the newest in the spaces they own. */
+export async function fetchAudienceAppRule(
+  pdsClient: Client,
+  spaces: string[],
+): Promise<AudienceAppRule | null> {
+  return newestRule(await storedRules(pdsClient, spaces))
+}
+
+/**
+ * Stops an app reading the owner's spaces, and gives the rule as it now
+ * stands. It is written to each space, so deleting one leaves the rule in force.
+ */
 export async function revokeAudienceApp(
   pdsClient: Client,
-  space: string,
+  spaces: string[],
   clientId: string,
 ): Promise<AudienceAppRule> {
   const write = async () => {
-    const record = await spaceGetRecord(
-      pdsClient,
-      space,
-      APPS_COLLECTION,
-      APPS_RKEY,
-    )
+    const stored = await storedRules(pdsClient, spaces)
     const rule = ruleBlocking(
-      asRule(record?.value),
+      newestRule(stored),
       clientId,
       new Date().toISOString(),
     )
-    await spacePutRecord(
-      pdsClient,
-      space,
-      APPS_COLLECTION,
-      APPS_RKEY,
-      rule,
-      record?.cid,
-    )
+    for (const {space, cid} of stored) {
+      await spacePutRecord(
+        pdsClient,
+        space,
+        APPS_COLLECTION,
+        APPS_RKEY,
+        rule,
+        cid,
+      )
+    }
     return rule
   }
   try {
@@ -301,6 +473,32 @@ export async function revokeAudienceApp(
     // The rule was changed elsewhere in between; the change is made to that one.
     if (error instanceof SpaceSwapError) return write()
     throw error
+  }
+}
+
+/**
+ * Gives the spaces that stay the rule in force before `leaving` is deleted, so
+ * the rule outlives the space it was kept in.
+ */
+export async function keepAudienceAppRule(
+  pdsClient: Client,
+  leaving: string,
+  staying: string[],
+): Promise<void> {
+  if (!staying.length) return
+  const stored = await storedRules(pdsClient, [leaving, ...staying])
+  const rule = newestRule(stored)
+  if (!rule) return
+  for (const {space, cid, rule: held} of stored) {
+    if (space === leaving || held?.createdAt === rule.createdAt) continue
+    await spacePutRecord(
+      pdsClient,
+      space,
+      APPS_COLLECTION,
+      APPS_RKEY,
+      {...rule, $type: APPS_COLLECTION},
+      cid,
+    )
   }
 }
 

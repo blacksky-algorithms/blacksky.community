@@ -11,7 +11,7 @@ import {plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
-import {isAudienceRecordUri} from '#/lib/api/audience'
+import {closeFriendsToLeave, isAudienceRecordUri} from '#/lib/api/audience'
 import {
   getCommunitySpaceUri,
   isPeerModLabelableUri,
@@ -34,6 +34,7 @@ import {type Shadow} from '#/state/cache/post-shadow'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
 import {useFeedFeedbackContext} from '#/state/feed-feedback'
 import {useHiddenPosts, useLanguagePrefs} from '#/state/preferences'
+import {useLeaveCloseFriendsMutation} from '#/state/queries/audience'
 import {useMyPeerModPermissions} from '#/state/queries/peer-mod-permissions'
 import {usePinnedPostMutation} from '#/state/queries/pinned-post'
 import {
@@ -74,6 +75,7 @@ import {
   Mute_Stroke2_Corner0_Rounded as MuteIcon,
 } from '#/components/icons/Mute'
 import {PeerModerator_Stroke2_Corner0_Rounded as PeerModBadge} from '#/components/icons/PeerModerator'
+import {PeopleRemove2_Stroke1_Corner0_Rounded as PeopleRemove} from '#/components/icons/PeopleRemove2'
 import {PersonX_Stroke2_Corner0_Rounded as PersonX} from '#/components/icons/Person'
 import {Pin_Stroke2_Corner0_Rounded as PinIcon} from '#/components/icons/Pin'
 import {SettingsGear2_Stroke2_Corner0_Rounded as Gear} from '#/components/icons/SettingsGear2'
@@ -205,6 +207,25 @@ let PostMenuItems = ({
   // A gate is a public record, and one that named a post for an audience
   // would announce it.
   const isAudiencePost = isAudienceRecordUri(postUri)
+  // Someone chosen as a close friend can take themselves off the list.
+  const closeFriendsOwner = closeFriendsToLeave(postUri, currentAccount?.did)
+  const {mutate: leaveCloseFriends} = useLeaveCloseFriendsMutation()
+  const leaveCloseFriendsControl = useDialogControl()
+  const onLeaveCloseFriends = () => {
+    if (!closeFriendsOwner) return
+    leaveCloseFriends(
+      {owner: closeFriendsOwner, left: true},
+      {
+        onSuccess: () => Toast.show(l`You were removed from Close Friends`),
+        onError: e => {
+          logger.error('Failed to leave close friends', {message: e})
+          Toast.show(l`Failed to remove you, please try again`, {
+            type: 'error',
+          })
+        },
+      },
+    )
+  }
 
   const {mutateAsync: toggleQuoteDetachment, isPending: isDetachPending} =
     useToggleQuoteDetachmentMutation()
@@ -725,6 +746,15 @@ let PostMenuItems = ({
           <>
             <Menu.Divider />
             <Menu.Group>
+              {closeFriendsOwner && (
+                <Menu.Item
+                  testID="postDropdownLeaveCloseFriendsBtn"
+                  label={l`Remove me from Close Friends`}
+                  onPress={() => leaveCloseFriendsControl.open()}>
+                  <Menu.ItemText>{l`Remove me from Close Friends`}</Menu.ItemText>
+                  <Menu.ItemIcon icon={PeopleRemove} position="right" />
+                </Menu.Item>
+              )}
               {!isAuthor && (
                 <>
                   <Menu.Item
@@ -897,6 +927,14 @@ let PostMenuItems = ({
         description={l`This reply will be sorted into a hidden section at the bottom of your thread and will mute notifications for subsequent replies - both for yourself and others.`}
         onConfirm={() => void onToggleReplyVisibility()}
         confirmButtonCta={l`Yes, hide`}
+      />
+      <Prompt.Basic
+        control={leaveCloseFriendsControl}
+        title={l`Remove yourself from Close Friends?`}
+        description={l`You will stop seeing this person's posts for close friends. They can't add you back unless you allow it in Settings.`}
+        onConfirm={onLeaveCloseFriends}
+        confirmButtonCta={l`Remove me`}
+        confirmButtonColor="negative"
       />
       <BlockDialog
         control={blockPromptControl}

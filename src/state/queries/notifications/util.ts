@@ -366,7 +366,8 @@ function toKnownType(notif: Notification): NotificationType {
     notif.reason === 'like-via-repost' ||
     notif.reason === 'repost-via-repost' ||
     notif.reason === 'subscribed-post' ||
-    notif.reason === 'contact-match'
+    notif.reason === 'contact-match' ||
+    notif.reason === 'close-friend-added'
   ) {
     return notif.reason as NotificationType
   }

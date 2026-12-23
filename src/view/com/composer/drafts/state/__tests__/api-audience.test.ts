@@ -51,7 +51,22 @@ describe('draft audience', () => {
     expect(draft).toHaveProperty('communityBlackskyAudience', {
       type: 'mutuals',
     })
-    expect(readDraftAudience(draft)).toEqual({mutuals: true})
+    expect(readDraftAudience(draft)).toEqual({
+      mutuals: true,
+      closeFriends: false,
+    })
+  })
+
+  it('keeps close friends', async () => {
+    const draft = await savedDraft({closeFriends: true})
+
+    expect(draft).toHaveProperty('communityBlackskyAudience', {
+      type: 'close-friends',
+    })
+    expect(readDraftAudience(draft)).toEqual({
+      mutuals: false,
+      closeFriends: true,
+    })
   })
 
   it.each<[string, Partial<ThreadDraft>]>([
@@ -65,7 +80,10 @@ describe('draft audience', () => {
     const draft = await savedDraft(audience)
 
     expect(draft).not.toHaveProperty('communityBlackskyAudience')
-    expect(readDraftAudience(draft)).toEqual({mutuals: false})
+    expect(readDraftAudience(draft)).toEqual({
+      mutuals: false,
+      closeFriends: false,
+    })
   })
 
   it.each([

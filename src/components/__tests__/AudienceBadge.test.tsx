@@ -26,6 +26,7 @@ jest.mock('#/lib/api/audience', () => ({
     uri.startsWith('at:space/') ? uri.split('/')[1] : undefined,
   isLimitedView: (post: {viewer?: {limitedView?: boolean}}) =>
     !!post.viewer?.limitedView,
+  isCloseFriendsUri: (uri: string) => uri.includes('/close-friends/'),
 }))
 jest.mock('#/lib/strings/handles', () => ({
   sanitizeHandle: (handle: string, prefix = '') => `${prefix}${handle}`,
@@ -38,6 +39,9 @@ jest.mock('#/components/icons/Group', () => ({
 }))
 jest.mock('#/components/icons/Handshake', () => ({
   Handshake_Stroke2_Corner2_Rounded: () => null,
+}))
+jest.mock('#/components/icons/Heart2', () => ({
+  Heart2_Filled_Stroke2_Corner0_Rounded: () => null,
 }))
 jest.mock('#/components/Typography', () => {
   const {Text} = require('react-native')
@@ -79,6 +83,32 @@ describe('AudienceBadge', () => {
     fireEvent.press(getByTestId('audienceBadge'))
   })
 
+  it.each([
+    [
+      {ownerHandle: 'alice.test'},
+      'Close friends of @alice.test can see this post',
+    ],
+    [
+      {ownerHandle: 'alice.test', isReply: true},
+      'Close friends of @alice.test can see this reply',
+    ],
+    [{}, 'Close friends of the author can see this post'],
+    [
+      {isReply: true},
+      'Close friends of the original poster can see this reply',
+    ],
+  ])('says so when it is for close friends: %j', (props, note) => {
+    const {getByTestId, getByText} = render(
+      <AudienceBadge {...props} isCloseFriends />,
+    )
+
+    expect(getByTestId('audienceBadge').props).toMatchObject({
+      accessibilityLabel: 'Close Friends',
+      accessibilityHint: note,
+    })
+    expect(getByText(note)).toBeTruthy()
+  })
+
   it('tells a quoted author why they see the post, and that it is all they see', () => {
     const {getByTestId, getByText} = render(
       <AudienceBadge ownerHandle="alice.test" isLimitedView />,
@@ -107,6 +137,17 @@ describe('AudienceIndicator', () => {
       accessibilityHint: note,
     })
     expect(getByText(note)).toBeTruthy()
+  })
+
+  it('names close friends when the post is for them', () => {
+    const {getByTestId} = render(
+      <AudienceIndicator ownerHandle="alice.test" isCloseFriends />,
+    )
+
+    expect(getByTestId('audienceIndicator').props).toMatchObject({
+      accessibilityLabel: 'Close Friends',
+      accessibilityHint: 'Close friends of @alice.test can see this post',
+    })
   })
 
   it('keeps a tap from opening the post or the profile around it', () => {
@@ -140,7 +181,12 @@ describe('audienceOf', () => {
         uri: `${space}/did:plc:alice/app.bsky.feed.post/1`,
         author: alice,
       }),
-    ).toEqual({ownerHandle: 'alice.test', isReply: false, isLimitedView: false})
+    ).toEqual({
+      ownerHandle: 'alice.test',
+      isReply: false,
+      isLimitedView: false,
+      isCloseFriends: false,
+    })
   })
 
   it("treats another writer's record in the space as a reply", () => {
@@ -149,7 +195,21 @@ describe('audienceOf', () => {
         uri: `${space}/did:plc:bob/app.bsky.feed.post/1`,
         author: bob,
       }),
-    ).toEqual({ownerHandle: undefined, isReply: true, isLimitedView: false})
+    ).toEqual({
+      ownerHandle: undefined,
+      isReply: true,
+      isLimitedView: false,
+      isCloseFriends: false,
+    })
+  })
+
+  it('knows a post for close friends by its space', () => {
+    expect(
+      audienceOf({
+        uri: 'at:space/did:plc:alice/community.blacksky.audience/close-friends/did:plc:alice/app.bsky.feed.post/1',
+        author: alice,
+      })?.isCloseFriends,
+    ).toBe(true)
   })
 
   it('carries the limited view of a quoted author', () => {

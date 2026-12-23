@@ -52,9 +52,11 @@ export function readDraftAudience(
   draft: app.bsky.draft.defs.Draft,
 ): DraftAudience | null {
   const saved = (draft as {[DRAFT_AUDIENCE_KEY]?: unknown})[DRAFT_AUDIENCE_KEY]
-  if (saved === undefined) return {mutuals: false}
+  if (saved === undefined) return {mutuals: false, closeFriends: false}
   const {type} = (saved ?? {}) as {type?: unknown}
-  return type === 'mutuals' ? {mutuals: true} : null
+  if (type === 'mutuals') return {mutuals: true, closeFriends: false}
+  if (type === 'close-friends') return {mutuals: false, closeFriends: true}
+  return null
 }
 
 function readDraftPoll(post: DraftPostWithPoll) {
@@ -128,7 +130,9 @@ export async function composerStateToDraft(
         : undefined,
   }
 
-  if (state.thread.mutuals) {
+  if (state.thread.closeFriends) {
+    Object.assign(draft, {[DRAFT_AUDIENCE_KEY]: {type: 'close-friends'}})
+  } else if (state.thread.mutuals) {
     Object.assign(draft, {[DRAFT_AUDIENCE_KEY]: {type: 'mutuals'}})
   }
 
