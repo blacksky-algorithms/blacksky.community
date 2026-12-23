@@ -117,7 +117,12 @@ export function CloseFriendsAvatarBadge({
               {width: badge, height: badge},
             ]}>
             <GradientFill gradient={tokens.gradients.primary} />
-            <HeartIcon width={badge * 0.65} fill={t.palette.white} />
+            {/* On web the positioned gradient paints over an unpositioned sibling, whatever their order. */}
+            <View
+              testID="closeFriendsHeartLayer"
+              style={{position: 'relative'}}>
+              <HeartIcon width={badge * 0.65} fill={t.palette.white} />
+            </View>
           </Pressable>
         </Tooltip.Target>
         <Tooltip.BubbleText label={note}>{note}</Tooltip.BubbleText>
