@@ -27,12 +27,6 @@ jest.mock('#/lib/api/audience', () => ({
   isLimitedView: (post: {viewer?: {limitedView?: boolean}}) =>
     !!post.viewer?.limitedView,
 }))
-const mockLeave: {screen: () => void} = {screen: () => {}}
-jest.mock('#/components/hooks/useOnScreenBlur', () => ({
-  useOnScreenBlur: (onBlur: () => void) => {
-    mockLeave.screen = onBlur
-  },
-}))
 jest.mock('#/lib/strings/handles', () => ({
   sanitizeHandle: (handle: string, prefix = '') => `${prefix}${handle}`,
 }))

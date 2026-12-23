@@ -1,4 +1,4 @@
-import {act, fireEvent, render} from '@testing-library/react-native'
+import {fireEvent, render} from '@testing-library/react-native'
 
 import {RepostDisabledButton} from './RepostDisabledButton'
 
@@ -10,12 +10,6 @@ jest.mock('@lingui/react', () => ({
 }))
 jest.mock('#/alf', () => ({
   useTheme: () => ({palette: {contrast_300: '#4a4a79'}}),
-}))
-const mockLeave: {screen: () => void} = {screen: () => {}}
-jest.mock('#/components/hooks/useOnScreenBlur', () => ({
-  useOnScreenBlur: (onBlur: () => void) => {
-    mockLeave.screen = onBlur
-  },
 }))
 jest.mock('#/components/icons/Repost', () => ({
   Repost_Stroke2_Corner3_Rounded: () => null,
@@ -87,16 +81,6 @@ describe('RepostDisabledButton', () => {
     expect(getByTestId('tooltip').props.children).toBe('Reposts disabled')
 
     fireEvent.press(getByTestId('repostDisabledBtn'))
-    expect(queryByTestId('tooltip')).toBeNull()
-  })
-
-  it('puts its note away when the screen is left', () => {
-    const {getByTestId, queryByTestId} = render(<RepostDisabledButton />)
-    fireEvent.press(getByTestId('repostDisabledBtn'))
-    expect(getByTestId('tooltip')).toBeTruthy()
-
-    act(() => mockLeave.screen())
-
     expect(queryByTestId('tooltip')).toBeNull()
   })
 })

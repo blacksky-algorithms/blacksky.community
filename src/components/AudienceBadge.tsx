@@ -5,7 +5,6 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {audienceOwnerOf, isLimitedView} from '#/lib/api/audience'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {atoms as a, useTheme} from '#/alf'
-import {useOnScreenBlur} from '#/components/hooks/useOnScreenBlur'
 import {ChevronBottom_Stroke2_Corner0_Rounded as ChevronDown} from '#/components/icons/Chevron'
 import {Group3_Stroke2_Corner0_Rounded as GroupIcon} from '#/components/icons/Group'
 import {Handshake_Stroke2_Corner2_Rounded as HandshakeIcon} from '#/components/icons/Handshake'
@@ -65,7 +64,6 @@ export function AudienceIndicator(props: Audience) {
   const note = useAudienceNote(props)
 
   useEffect(() => () => setVisible(false), [])
-  useOnScreenBlur(() => setVisible(false))
 
   const onPress = (e: GestureResponderEvent) => {
     e.preventDefault()
@@ -103,7 +101,6 @@ export function AudienceBadge(props: Audience) {
   const note = useAudienceNote(props)
 
   useEffect(() => () => setVisible(false), [])
-  useOnScreenBlur(() => setVisible(false))
 
   return (
     <Tooltip.Outer
