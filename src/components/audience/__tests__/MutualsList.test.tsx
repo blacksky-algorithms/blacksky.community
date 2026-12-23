@@ -37,11 +37,23 @@ jest.mock('#/view/com/profile/ProfileCard', () => {
   }
 })
 jest.mock('#/components/ProfileCard', () => {
-  const {Text} = require('react-native')
+  const {Text, View} = require('react-native')
+  const shown = ({children}: {children: React.ReactNode}) => (
+    <View>{children}</View>
+  )
   return {
-    Card: ({profile}: {profile: {handle: string}}) => (
-      <Text testID="mutualCard">{profile.handle}</Text>
+    Outer: shown,
+    Header: shown,
+    Avatar: ({disabledPreview}: {disabledPreview?: boolean}) => (
+      <View testID="mutualAvatar" linked={!disabledPreview} />
     ),
+    NameAndHandle: ({profile}: {profile: {handle: string}}) => (
+      <Text testID="mutualName">{profile.handle}</Text>
+    ),
+    FollowButton: ({profile}: {profile: {handle: string}}) => (
+      <View testID={`follow-${profile.handle}`} />
+    ),
+    Labels: () => null,
   }
 })
 type ListProps = {
@@ -231,9 +243,16 @@ describe('MutualsList', () => {
     expect(view.queryByTestId('linkedMutual')).toBeNull()
     expect(
       view
-        .getAllByTestId('mutualCard')
+        .getAllByTestId('mutualName')
         .map(row => row.props.children as string),
     ).toEqual(['bob.test', 'carol.test'])
+    expect(
+      view
+        .getAllByTestId('mutualAvatar')
+        .map(row => row.props.linked as boolean),
+    ).toEqual([false, false])
+    // Unfollowing is still one press away.
+    expect(view.getByTestId('follow-bob.test')).toBeTruthy()
     expect(view.getByTestId('mutualRow-bob.test')).toBeTruthy()
   })
 
@@ -251,6 +270,6 @@ describe('MutualsList', () => {
     mockUseMutualsQuery.mockReturnValue(answer(TWO_PAGES))
     const view = render(<MutualsList inDialog />)
 
-    expect(view.queryByTestId('mutualCard')).toBeNull()
+    expect(view.queryByTestId('mutualName')).toBeNull()
   })
 })
