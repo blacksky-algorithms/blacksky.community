@@ -39,6 +39,7 @@ import {
   REPLY_LINE_WIDTH,
 } from '#/screens/PostThread/const'
 import {atoms as a, useTheme} from '#/alf'
+import {isMarkedBesideName} from '#/components/audience/CloseFriendsAvatarMark'
 import {AudienceIndicator, audienceOf} from '#/components/AudienceBadge'
 import {Button} from '#/components/Button'
 import {DebugFieldDisplay} from '#/components/DebugFieldDisplay'
@@ -383,7 +384,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                         interactive
                       />
                     </View>
-                    {audience && !audience.isCloseFriends && (
+                    {isMarkedBesideName(audience, 42) && (
                       <View style={[a.pl_xs]}>
                         <AudienceIndicator {...audience} />
                       </View>

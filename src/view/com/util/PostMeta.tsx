@@ -14,6 +14,7 @@ import {niceDate} from '#/lib/strings/time'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
 import {unstableCacheProfileView} from '#/state/queries/profile'
 import {atoms as a, useTheme, web} from '#/alf'
+import {isMarkedBesideName} from '#/components/audience/CloseFriendsAvatarMark'
 import {AudienceIndicator, audienceOf} from '#/components/AudienceBadge'
 import {WebOnlyInlineLinkText} from '#/components/Link'
 import {ProfileBadges} from '#/components/ProfileBadges'
@@ -35,8 +36,10 @@ interface PostMetaOpts {
   avatarSize?: number
   onOpenAuthor?: () => void
   style?: StyleProp<ViewStyle>
-  /** The post, so that one for someone's mutuals is marked. */
+  /** The post, so that one for someone's audience is marked. */
   post?: {uri: string; viewer?: unknown}
+  /** The size of the author's avatar drawn beside this, which carries the mark for close friends when it is large enough. */
+  authorAvatarSize?: number
 }
 
 let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
@@ -118,7 +121,10 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
               size="sm"
               style={[a.pl_2xs, a.self_center]}
             />
-            {audience && (!audience.isCloseFriends || opts.showAvatar) && (
+            {isMarkedBesideName(
+              audience,
+              opts.showAvatar ? 0 : opts.authorAvatarSize,
+            ) && (
               <View style={[a.pl_xs, a.self_center]}>
                 <AudienceIndicator {...audience} />
               </View>

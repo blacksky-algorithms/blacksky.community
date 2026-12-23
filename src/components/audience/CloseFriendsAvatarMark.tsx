@@ -24,6 +24,14 @@ export function isMarkedForCloseFriends(
   return !!audience?.isCloseFriends && size >= 32
 }
 
+/** Whether the mark for this audience goes beside the author's name, as it does when no avatar of `avatarSize` carries it. */
+export function isMarkedBesideName(
+  audience: Audience | undefined,
+  avatarSize = 0,
+): audience is Audience {
+  return !!audience && !isMarkedForCloseFriends(audience, avatarSize)
+}
+
 /** The gradient border around the avatar on a post for close friends. */
 export function CloseFriendsRing({size}: {size: number}) {
   const [id] = useState(() => 'closeFriendsRing_' + nanoid())
@@ -57,15 +65,19 @@ export function CloseFriendsRing({size}: {size: number}) {
 export function CloseFriendsAvatarBadge({
   size,
   audience,
+  raised,
 }: {
   size: number
   audience: Audience
+  /** Sits at the top of the avatar, clear of a badge at the bottom. */
+  raised?: boolean
 }) {
   const t = useTheme()
   const [visible, setVisible] = useState(false)
   const label = useAudienceLabel(audience)
   const note = useAudienceNote(audience)
   const badge = size / 2
+  const overhang = (4 * size) / DRAWN_FOR
 
   useEffect(() => () => setVisible(false), [])
 
@@ -77,11 +89,13 @@ export function CloseFriendsAvatarBadge({
 
   return (
     <View
+      testID="closeFriendsAvatarBadgeFrame"
       style={[
         a.absolute,
         a.rounded_full,
         t.atoms.shadow_sm,
-        {right: 0, bottom: -(4 * size) / DRAWN_FOR},
+        {right: 0},
+        raised ? {top: -overhang} : {bottom: -overhang},
       ]}>
       <Tooltip.Outer
         visible={visible}

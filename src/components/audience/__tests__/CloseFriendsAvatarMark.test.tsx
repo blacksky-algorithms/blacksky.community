@@ -70,6 +70,7 @@ jest.mock('#/components/Tooltip', () => {
 import {
   CloseFriendsAvatarBadge,
   CloseFriendsRing,
+  isMarkedBesideName,
   isMarkedForCloseFriends,
 } from '../CloseFriendsAvatarMark'
 
@@ -83,6 +84,19 @@ describe('isMarkedForCloseFriends', () => {
     [undefined, 42, false],
   ])('%j at %i: %s', (audience, size, marked) => {
     expect(isMarkedForCloseFriends(audience, size)).toBe(marked)
+  })
+})
+
+describe('isMarkedBesideName', () => {
+  it.each([
+    [{isCloseFriends: true}, 42, false],
+    [{isCloseFriends: true}, 24, true],
+    [{isCloseFriends: true}, undefined, true],
+    [{isCloseFriends: false}, 42, true],
+    [{}, undefined, true],
+    [undefined, 42, false],
+  ])('%j beside a %s avatar: %s', (audience, size, beside) => {
+    expect(isMarkedBesideName(audience, size)).toBe(beside)
   })
 })
 
@@ -123,6 +137,21 @@ describe('CloseFriendsAvatarBadge', () => {
       width: 21 * 0.65,
       fill: '#F8FAF9',
     })
+  })
+
+  it.each([
+    [false, {bottom: -4}],
+    [true, {top: -4}],
+  ])('hangs off the avatar, at the top when raised: %s', (raised, edge) => {
+    const {getByTestId} = render(
+      <CloseFriendsAvatarBadge size={42} audience={audience} raised={raised} />,
+    )
+
+    expect(
+      StyleSheet.flatten(
+        getByTestId('closeFriendsAvatarBadgeFrame').props.style,
+      ),
+    ).toEqual({right: 0, ...edge})
   })
 
   it('says who can see the post when tapped, and stops saying so on the next tap', () => {

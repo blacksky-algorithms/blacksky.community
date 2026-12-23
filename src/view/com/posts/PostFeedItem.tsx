@@ -432,6 +432,7 @@ let FeedItemInner = ({
             <PostMeta
               author={post.author}
               post={post}
+              authorAvatarSize={42}
               moderation={moderation}
               timestamp={post.indexedAt}
               postHref={href}

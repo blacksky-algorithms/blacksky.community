@@ -309,6 +309,7 @@ const ThreadItemPostInner = memo(function ThreadItemPostInner({
               <PostMeta
                 author={post.author}
                 post={post}
+                authorAvatarSize={LINEAR_AVI_WIDTH}
                 moderation={moderation}
                 timestamp={post.indexedAt}
                 postHref={postHref}

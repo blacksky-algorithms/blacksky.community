@@ -654,7 +654,11 @@ let PreviewableUserAvatar = ({
   return (
     <View style={{width: props.size, height: props.size}}>
       {card}
-      <CloseFriendsAvatarBadge size={props.size} audience={audience} />
+      <CloseFriendsAvatarBadge
+        size={props.size}
+        audience={audience}
+        raised={status.isActive || live}
+      />
     </View>
   )
 }
