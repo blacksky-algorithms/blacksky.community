@@ -196,10 +196,16 @@ export type ThreadDraft = {
    * post is published.
    */
   mutuals?: boolean
+  /** For the mutuals the author chose as close friends. Never set with `mutuals`. */
+  closeFriends?: boolean
 }
 
 /** The part of a thread's audience that a saved draft keeps. */
-export type DraftAudience = Pick<ThreadDraft, 'mutuals'>
+export type DraftAudience = Pick<ThreadDraft, 'mutuals' | 'closeFriends'>
+
+/** Whether the author chose to share a thread with an audience of theirs. */
+export const hasAudience = (thread: DraftAudience): boolean =>
+  !!thread.mutuals || !!thread.closeFriends
 
 export type ComposerState = {
   thread: ThreadDraft
@@ -221,7 +227,8 @@ export type ComposerAction =
   | {type: 'toggle_blacksky_only'}
   | {
       type: 'set_post_target'
-      target: 'public' | 'blacksky' | 'mutuals' | CommunityFeedTarget
+      target:
+        'public' | 'blacksky' | 'mutuals' | 'closeFriends' | CommunityFeedTarget
     }
   | {
       type: 'update_post'
@@ -266,7 +273,7 @@ function hasSpaceVideoTarget(thread: ThreadDraft): boolean {
   return (
     !!thread.communitySpaceUri ||
     isSpaceBackedFeed(thread.communityFeed?.config) ||
-    !!thread.mutuals
+    hasAudience(thread)
   )
 }
 
@@ -290,7 +297,7 @@ function isCommunityQuote(uri: string | undefined): boolean {
 export function isPublicTarget(thread: ThreadDraft): boolean {
   return (
     !thread.blackskyOnly &&
-    !thread.mutuals &&
+    !hasAudience(thread) &&
     !thread.communitySpaceUri &&
     isPublicFeedTarget(thread)
   )
@@ -420,6 +427,7 @@ export function composerReducer(
         ...state.thread,
         blackskyOnly: !state.thread.blackskyOnly,
         mutuals: false,
+        closeFriends: false,
         communityFeed: undefined,
         communityFeedUri: undefined,
         communitySpaceUri: undefined,
@@ -433,14 +441,17 @@ export function composerReducer(
     }
     case 'set_post_target': {
       // A thread bound to a space goes there whatever else is chosen, so it
-      // must never be shown as going to mutuals.
-      if (action.target === 'mutuals' && state.thread.communitySpaceUri) {
+      // must never be shown as going to an audience.
+      const toAudience =
+        action.target === 'mutuals' || action.target === 'closeFriends'
+      if (toAudience && state.thread.communitySpaceUri) {
         return state
       }
       const nextThread = {
         ...state.thread,
         blackskyOnly: action.target === 'blacksky',
         mutuals: action.target === 'mutuals',
+        closeFriends: action.target === 'closeFriends',
         communityFeed:
           typeof action.target === 'string' ? undefined : action.target,
         communityFeedUri:
@@ -584,6 +595,7 @@ export function composerReducer(
           }),
           blackskyOnly: false,
           mutuals: !!audience.mutuals,
+          closeFriends: !!audience.closeFriends,
         },
       }
     }

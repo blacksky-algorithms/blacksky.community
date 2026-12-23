@@ -53,7 +53,11 @@ import {useNavigation} from '@react-navigation/native'
 import {useQueries, useQueryClient} from '@tanstack/react-query'
 
 import {AssemblyError, type AssemblyErrorCode} from '#/lib/api/assembly'
-import {isAudienceSpaceUri} from '#/lib/api/audience'
+import {
+  closeFriendsOffered,
+  isAudienceSpaceUri,
+  isCloseFriendsUri,
+} from '#/lib/api/audience'
 import {
   type CommunityFeedTarget,
   isSpaceBackedFeed,
@@ -209,6 +213,7 @@ import {
   composerReducer,
   createComposerState,
   type EmbedDraft,
+  hasAudience,
   isEventAllowed,
   isEventPostable,
   isPollAllowed,
@@ -458,7 +463,7 @@ export const ComposePost = ({
     (isSpaceBackedFeed(thread.communityFeed?.config)
       ? thread.communityFeed.config.space
       : undefined)
-  const isPrivateVideoTarget = !!spaceTarget || !!thread.mutuals
+  const isPrivateVideoTarget = !!spaceTarget || hasAudience(thread)
 
   // Clear error when composer content changes, but only if all posts are
   // back within the character limit.
@@ -765,7 +770,8 @@ export const ComposePost = ({
       if (
         !audience ||
         (audience.mutuals &&
-          !ax.features.enabled(ax.features.AudienceMutualsEnable))
+          !ax.features.enabled(ax.features.AudienceMutualsEnable)) ||
+        (audience.closeFriends && !closeFriendsOffered(ax.features))
       ) {
         Toast.show(
           l`This draft is for an audience this version of the app doesn’t support. Update the app to open it.`,
@@ -823,7 +829,7 @@ export const ComposePost = ({
       // This is async but we don't await - videos process in the background
       for (const [postIndex, videoInfo] of restoredVideos) {
         const postId = posts[postIndex].id
-        void restoreVideo(postId, videoInfo, !!audience.mutuals)
+        void restoreVideo(postId, videoInfo, hasAudience(audience))
       }
     },
     [composerDispatch, restoreVideo, ax],
@@ -1318,12 +1324,16 @@ export const ComposePost = ({
         err = getAssemblyErrorMessage(e.code)
         ax.metric('assembly:create:error', {stage: e.stage, code: e.code})
       } else if (e instanceof SpaceUnsupportedError) {
-        err = thread.mutuals
-          ? l`Your account's host does not support posts for mutuals yet.`
-          : l`Your account is hosted elsewhere, so it cannot post to a private community feed. You can read it, but posting needs an account hosted here.`
+        err = thread.closeFriends
+          ? l`Your account's host does not support posts for close friends yet.`
+          : thread.mutuals
+            ? l`Your account's host does not support posts for mutuals yet.`
+            : l`Your account is hosted elsewhere, so it cannot post to a private community feed. You can read it, but posting needs an account hosted here.`
         setNeedsMigration(true)
-      } else if (e instanceof SpacePermissionError && thread.mutuals) {
-        err = l`Posts for mutuals need a permission this sign-in doesn't have yet. Sign out and sign in again to allow it.`
+      } else if (e instanceof SpacePermissionError && hasAudience(thread)) {
+        err = thread.closeFriends
+          ? l`Posts for close friends need a permission this sign-in doesn't have yet. Sign out and sign in again to allow it.`
+          : l`Posts for mutuals need a permission this sign-in doesn't have yet. Sign out and sign in again to allow it.`
       }
       setError(err)
       setIsPublishing(false)
@@ -1348,11 +1358,13 @@ export const ComposePost = ({
               filteredThread.communitySpaceUri ||
               filteredThread.communityFeedUri
                 ? 'communityFeed'
-                : filteredThread.mutuals
-                  ? 'mutuals'
-                  : filteredThread.blackskyOnly
-                    ? 'blackskyOnly'
-                    : 'public',
+                : filteredThread.closeFriends
+                  ? 'closeFriends'
+                  : filteredThread.mutuals
+                    ? 'mutuals'
+                    : filteredThread.blackskyOnly
+                      ? 'blackskyOnly'
+                      : 'public',
             langs: fromPostLanguages(currentLanguages),
             logContext: 'Composer',
           })
@@ -2354,7 +2366,7 @@ function ComposerPills({
           />
         )}
         {isReply ||
-        thread.mutuals ||
+        hasAudience(thread) ||
         isSpaceBackedFeed(thread.communityFeed?.config) ? null : (
           <ThreadgateBtn
             control={interactionControl}
@@ -2373,7 +2385,7 @@ function ComposerPills({
             style={bottomBarAnimatedStyle}
           />
         )}
-        {!thread.mutuals && (
+        {!hasAudience(thread) && (
           <PostTargetControls
             thread={thread}
             dispatch={dispatch}
@@ -2405,7 +2417,10 @@ function ComposerPills({
         thread.communitySpaceUri) && (
         <View style={[a.justify_end, a.pl_sm, a.align_end]}>
           {isAudienceSpaceUri(thread.communitySpaceUri) ? (
-            <AudienceBadge isReply={isReply} />
+            <AudienceBadge
+              isReply={isReply}
+              isCloseFriends={isCloseFriendsUri(thread.communitySpaceUri)}
+            />
           ) : (
             <CommunityOnlyBadge
               communitySpace={

@@ -1,3 +1,4 @@
+import {useMemo} from 'react'
 import {
   type InfiniteData,
   type QueryClient,
@@ -8,17 +9,35 @@ import {
 } from '@tanstack/react-query'
 
 import {
+  addCloseFriend,
   type AudienceAppRule,
   type AudienceAppsPage,
+  type AudienceKind,
+  CLOSE_FRIENDS,
+  type CloseFriendChoice,
+  type CloseFriendsLeftPage,
+  closeFriendsOffered,
+  type CloseFriendsPage,
+  ensureAudienceSpace,
   fetchAudienceAppRule,
   fetchAudienceApps,
   fetchAudienceSpace,
+  fetchCloseFriends,
+  fetchCloseFriendsLeft,
   fetchMutuals,
+  keepAudienceAppRule,
+  leaveCloseFriends,
+  LISTS,
+  MUTUALS,
   type MutualsPage,
+  removeCloseFriend,
   revokeAudienceApp,
+  SHARED_AUDIENCES,
 } from '#/lib/api/audience'
 import {spaceDeleteSpace} from '#/lib/api/space-write'
+import {setCloseFriendsLeft} from '#/state/cache/audience-left'
 import {useAppviewClient, usePdsClient, useSession} from '#/state/session'
+import {useAnalytics} from '#/analytics'
 import {type app} from '#/lexicons'
 
 const PAGE_SIZE = 50
@@ -26,18 +45,35 @@ const MUTUALS_ROOT = 'audience-mutuals'
 const SPACE_ROOT = 'audience-space'
 const APPS_ROOT = 'audience-apps'
 const APP_RULE_ROOT = 'audience-app-rule'
+const CLOSE_FRIENDS_ROOT = 'audience-close-friends'
+const CLOSE_FRIENDS_LEFT_ROOT = 'audience-close-friends-left'
 
 export const mutualsQueryKey = (did: string, q: string) => [
   MUTUALS_ROOT,
   did,
   q,
 ]
-export const mutualsSpaceQueryKey = (did: string) => [SPACE_ROOT, did]
+export const audienceSpaceQueryKey = (did: string, audience: string) => [
+  SPACE_ROOT,
+  did,
+  audience,
+]
+export const mutualsSpaceQueryKey = (did: string) =>
+  audienceSpaceQueryKey(did, MUTUALS)
 export const audienceAppsQueryKey = (did: string) => [APPS_ROOT, did]
-export const audienceAppRuleQueryKey = (did: string, space: string) => [
+export const audienceAppRuleQueryKey = (did: string, spaces: string[]) => [
   APP_RULE_ROOT,
   did,
-  space,
+  ...spaces,
+]
+export const closeFriendsQueryKey = (did: string, q: string) => [
+  CLOSE_FRIENDS_ROOT,
+  did,
+  q,
+]
+export const closeFriendsLeftQueryKey = (did: string) => [
+  CLOSE_FRIENDS_LEFT_ROOT,
+  did,
 ]
 
 /** The signed-in account's mutuals, newest follow first. */
@@ -55,37 +91,75 @@ export function useMutualsQuery(q = '') {
   })
 }
 
-/** Where the signed-in account posts for its mutuals, if it has yet. */
-export function useMutualsSpaceQuery() {
+/** The signed-in account's space for `audience`, if it has one yet. */
+export function useAudienceSpaceQuery(audience: string, enabled = true) {
   const client = useAppviewClient()
   const {currentAccount} = useSession()
   const did = currentAccount?.did ?? ''
   return useQuery({
-    queryKey: mutualsSpaceQueryKey(did),
-    queryFn: async () => (await fetchAudienceSpace(client, did)) ?? null,
-    enabled: !!did,
+    queryKey: audienceSpaceQueryKey(did, audience),
+    queryFn: async () =>
+      (await fetchAudienceSpace(client, did, audience)) ?? null,
+    enabled: enabled && !!did,
   })
 }
 
-/** Deletes the space, and with it every post the account made for mutuals. */
-export function useDeleteMutualsSpaceMutation() {
+/** Where the signed-in account posts for its mutuals, if it has yet. */
+export const useMutualsSpaceQuery = () => useAudienceSpaceQuery(MUTUALS)
+
+/** Whether this account is offered posts for close friends. */
+export function useCloseFriendsEnabled(): boolean {
+  return closeFriendsOffered(useAnalytics().features)
+}
+
+/**
+ * The spaces the signed-in account shares posts in. Undefined until each is known.
+ * A space made while Close Friends was offered still counts once it no longer is.
+ */
+function useSharedSpaces(): string[] | undefined {
+  const {data: mutuals} = useAudienceSpaceQuery(MUTUALS)
+  const {data: closeFriends} = useAudienceSpaceQuery(CLOSE_FRIENDS)
+  return useMemo(
+    () =>
+      mutuals === undefined || closeFriends === undefined
+        ? undefined
+        : [mutuals, closeFriends].filter(space => space !== null),
+    [mutuals, closeFriends],
+  )
+}
+
+/** Deletes the space, and with it every post the account made for `audience`. */
+export function useDeleteAudienceSpaceMutation(audience: AudienceKind) {
+  const appviewClient = useAppviewClient()
   const pdsClient = usePdsClient()
   const queryClient = useQueryClient()
   const {currentAccount} = useSession()
+  const did = currentAccount?.did ?? ''
   return useMutation({
-    mutationFn: (space: string) => spaceDeleteSpace(pdsClient, space),
-    onSuccess: () => {
-      queryClient.setQueryData(
-        mutualsSpaceQueryKey(currentAccount?.did ?? ''),
-        null,
+    mutationFn: async (space: string) => {
+      const kinds = SHARED_AUDIENCES.filter(kind => kind !== audience)
+      const others = await Promise.all(
+        kinds.map(kind => fetchAudienceSpace(appviewClient, did, kind)),
       )
+      await keepAudienceAppRule(
+        pdsClient,
+        space,
+        others.filter(other => other !== undefined),
+      )
+      await spaceDeleteSpace(pdsClient, space)
+    },
+    onSuccess: () => {
+      queryClient.setQueryData(audienceSpaceQueryKey(did, audience), null)
       // Their posts may be in any list that is on screen.
       return queryClient.invalidateQueries()
     },
   })
 }
 
-/** The apps that were let read the signed-in account's Mutuals posts. */
+export const useDeleteMutualsSpaceMutation = () =>
+  useDeleteAudienceSpaceMutation(MUTUALS)
+
+/** The apps that were let read what the signed-in account shares. */
 export function useAudienceAppsQuery() {
   const client = useAppviewClient()
   const {currentAccount} = useSession()
@@ -105,28 +179,143 @@ export function useAudienceAppRuleQuery() {
   const pdsClient = usePdsClient()
   const {currentAccount} = useSession()
   const did = currentAccount?.did ?? ''
-  const {data: space} = useMutualsSpaceQuery()
+  const spaces = useSharedSpaces()
   return useQuery({
-    queryKey: audienceAppRuleQueryKey(did, space ?? ''),
-    queryFn: () => (space ? fetchAudienceAppRule(pdsClient, space) : null),
-    enabled: !!did && !!space,
+    queryKey: audienceAppRuleQueryKey(did, spaces ?? []),
+    queryFn: () =>
+      spaces?.length ? fetchAudienceAppRule(pdsClient, spaces) : null,
+    enabled: !!did && !!spaces?.length,
   })
 }
 
-/** Stops an app reading the signed-in account's Mutuals posts. */
+/** Stops an app reading what the signed-in account shares. */
 export function useRevokeAudienceAppMutation() {
   const pdsClient = usePdsClient()
   const queryClient = useQueryClient()
   const {currentAccount} = useSession()
   const did = currentAccount?.did ?? ''
-  const {data: space} = useMutualsSpaceQuery()
+  const spaces = useSharedSpaces()
   return useMutation({
     mutationFn: (clientId: string): Promise<AudienceAppRule> => {
-      if (!space) throw new Error('There are no Mutuals posts to protect yet')
-      return revokeAudienceApp(pdsClient, space, clientId)
+      if (!spaces?.length) throw new Error('There are no posts to protect yet')
+      return revokeAudienceApp(pdsClient, spaces, clientId)
     },
     onSuccess: rule => {
-      queryClient.setQueryData(audienceAppRuleQueryKey(did, space ?? ''), rule)
+      queryClient.setQueryData(audienceAppRuleQueryKey(did, spaces ?? []), rule)
+    },
+  })
+}
+
+/** The signed-in account's mutuals, and which of them are its close friends. */
+export function useCloseFriendsQuery(q = '') {
+  const client = useAppviewClient()
+  const {currentAccount} = useSession()
+  const did = currentAccount?.did ?? ''
+  return useInfiniteQuery({
+    queryKey: closeFriendsQueryKey(did, q),
+    queryFn: ({pageParam}: {pageParam: string | undefined}) =>
+      fetchCloseFriends(client, {q, limit: PAGE_SIZE, cursor: pageParam}),
+    initialPageParam: undefined,
+    getNextPageParam: (lastPage: CloseFriendsPage) => lastPage.cursor,
+    enabled: !!did,
+  })
+}
+
+/** How many more records the account keeps once `choice` is made, or unmade. */
+const recordsAdded = (choice: CloseFriendChoice, closeFriend: boolean) => {
+  const kept = choice.closeFriend || !!choice.record
+  if (closeFriend) return kept ? 0 : 1
+  return kept ? -1 : 0
+}
+
+const withChoice = (
+  data: InfiniteData<CloseFriendsPage> | undefined,
+  choice: CloseFriendChoice,
+  closeFriend: boolean,
+): InfiniteData<CloseFriendsPage> | undefined =>
+  data && {
+    ...data,
+    pages: data.pages.map(page => ({
+      ...page,
+      count:
+        page.count === undefined
+          ? undefined
+          : page.count + recordsAdded(choice, closeFriend),
+      mutuals: page.mutuals.map(one =>
+        one.actor.did === choice.actor.did
+          ? {...one, closeFriend, record: closeFriend ? one.record : undefined}
+          : one,
+      ),
+    })),
+  }
+
+/** Chooses mutuals as close friends, or stops choosing them. The lists are made on first use. */
+export function useChooseCloseFriendsMutation() {
+  const appviewClient = useAppviewClient()
+  const pdsClient = usePdsClient()
+  const queryClient = useQueryClient()
+  const {currentAccount} = useSession()
+  const did = currentAccount?.did ?? ''
+  const show = (choices: CloseFriendChoice[], closeFriend: boolean) => {
+    for (const choice of choices) {
+      queryClient.setQueriesData<InfiniteData<CloseFriendsPage>>(
+        {queryKey: [CLOSE_FRIENDS_ROOT, did]},
+        data => withChoice(data, choice, closeFriend),
+      )
+    }
+  }
+  return useMutation({
+    // Saves run one after another, so a quick change of mind is stored in the order it was made.
+    scope: {id: `${CLOSE_FRIENDS_ROOT}:${did}`},
+    mutationFn: async ({
+      choices,
+      closeFriend,
+    }: {
+      choices: CloseFriendChoice[]
+      closeFriend: boolean
+    }) => {
+      const lists = await ensureAudienceSpace(appviewClient, pdsClient, LISTS)
+      for (const {actor} of choices) {
+        if (closeFriend) await addCloseFriend(pdsClient, lists, actor)
+        else await removeCloseFriend(pdsClient, lists, actor.did)
+      }
+    },
+    // What is stored takes a moment to be read back, so a success is shown as chosen and not fetched again.
+    onMutate: ({choices, closeFriend}) => show(choices, closeFriend),
+    onError: () =>
+      queryClient.invalidateQueries({queryKey: [CLOSE_FRIENDS_ROOT, did]}),
+  })
+}
+
+/** Whose close friends the signed-in account left. */
+export function useCloseFriendsLeftQuery(enabled = true) {
+  const client = useAppviewClient()
+  const {currentAccount} = useSession()
+  const did = currentAccount?.did ?? ''
+  return useInfiniteQuery({
+    queryKey: closeFriendsLeftQueryKey(did),
+    queryFn: ({pageParam}: {pageParam: string | undefined}) =>
+      fetchCloseFriendsLeft(client, {limit: PAGE_SIZE, cursor: pageParam}),
+    initialPageParam: undefined,
+    getNextPageParam: (lastPage: CloseFriendsLeftPage) => lastPage.cursor,
+    enabled: enabled && !!did,
+  })
+}
+
+/** Takes the signed-in account off someone's close friends, or lets them choose it again. */
+export function useLeaveCloseFriendsMutation() {
+  const client = useAppviewClient()
+  const queryClient = useQueryClient()
+  const {currentAccount} = useSession()
+  const did = currentAccount?.did ?? ''
+  return useMutation({
+    mutationFn: ({owner, left}: {owner: string; left: boolean}) =>
+      leaveCloseFriends(client, owner, left),
+    onSuccess: (_data, {owner, left}) => {
+      setCloseFriendsLeft(did, owner, left)
+      return queryClient.invalidateQueries({
+        queryKey: closeFriendsLeftQueryKey(did),
+      })
     },
   })
 }
@@ -142,6 +331,26 @@ export function* findAllProfilesInQueryData(
     for (const page of data?.pages ?? []) {
       for (const mutual of page.mutuals) {
         if (mutual.did === did) yield mutual
+      }
+    }
+  }
+  const choices = queryClient.getQueriesData<InfiniteData<CloseFriendsPage>>({
+    queryKey: [CLOSE_FRIENDS_ROOT],
+  })
+  for (const [, data] of choices) {
+    for (const page of data?.pages ?? []) {
+      for (const {actor} of page.mutuals) {
+        if (actor.did === did) yield actor
+      }
+    }
+  }
+  const left = queryClient.getQueriesData<InfiniteData<CloseFriendsLeftPage>>({
+    queryKey: [CLOSE_FRIENDS_LEFT_ROOT],
+  })
+  for (const [, data] of left) {
+    for (const page of data?.pages ?? []) {
+      for (const actor of page.actors) {
+        if (actor.did === did) yield actor
       }
     }
   }

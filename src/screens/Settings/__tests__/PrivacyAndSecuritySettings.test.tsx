@@ -11,6 +11,9 @@ jest.mock('#/alf', () => ({
   useTheme: () => ({palette: {}}),
 }))
 let mockEnabled = true
+let mockCloseFriends = false
+let mockLeft: {did: string}[] | undefined
+const mockAskedLeft = jest.fn<void, [boolean]>()
 jest.mock('#/analytics', () => ({
   useAnalytics: () => ({
     features: {
@@ -18,6 +21,13 @@ jest.mock('#/analytics', () => ({
       enabled: () => mockEnabled,
     },
   }),
+}))
+jest.mock('#/state/queries/audience', () => ({
+  useCloseFriendsEnabled: () => mockCloseFriends,
+  useCloseFriendsLeftQuery: (enabled: boolean) => {
+    mockAskedLeft(enabled)
+    return {data: mockLeft ? {pages: [{actors: mockLeft}]} : undefined}
+  },
 }))
 jest.mock('#/lib/community/BrandContext', () => ({
   useBrand: () => ({metadata: {displayName: 'Blacksky'}}),
@@ -37,7 +47,10 @@ jest.mock('#/state/session', () => ({
 jest.mock('#/state/session/auth-kind', () => ({isOAuthAccount: () => true}))
 jest.mock('#/lexicons', () => ({}))
 jest.mock('../AppAccessSettings', () => ({
-  APP_ACCESS_TITLE: {id: 'appAccess', message: 'Apps with Mutuals access'},
+  useAppAccessTitle: () =>
+    mockCloseFriends
+      ? 'Apps with Mutuals and Close Friends Access'
+      : 'Apps with Mutuals access',
 }))
 jest.mock('../components/AlgoVisibilityOptOut', () => ({
   AlgoVisibilityOptOut: () => null,
@@ -55,6 +68,7 @@ jest.mock('#/components/Link', () => ({InlineLinkText: () => null}))
 jest.mock('#/components/icons/BellRinging', () => ({}))
 jest.mock('#/components/icons/EyeSlash', () => ({}))
 jest.mock('#/components/icons/Group', () => ({}))
+jest.mock('#/components/icons/Heart2', () => ({}))
 jest.mock('#/components/icons/Key', () => ({}))
 jest.mock('#/components/icons/MagnifyingGlass', () => ({}))
 jest.mock('#/components/icons/Shield', () => ({}))
@@ -121,6 +135,13 @@ const PROPS = {} as React.ComponentProps<
 >
 
 describe('PrivacyAndSecuritySettingsScreen', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockEnabled = true
+    mockCloseFriends = false
+    mockLeft = undefined
+  })
+
   it('leads to the apps with Mutuals access, after the Mutuals settings', () => {
     mockEnabled = true
     const view = render(<PrivacyAndSecuritySettingsScreen {...PROPS} />)
@@ -138,10 +159,57 @@ describe('PrivacyAndSecuritySettingsScreen', () => {
 
   it('has neither row for someone without the feature', () => {
     mockEnabled = false
+    mockLeft = [{did: 'did:plc:alice'}]
     const view = render(<PrivacyAndSecuritySettingsScreen {...PROPS} />)
 
-    expect(view.queryByTestId('appAccessSettingsLink')).toBeNull()
-    expect(view.queryByTestId('mutualsSettingsLink')).toBeNull()
+    expect(view.queryAllByTestId(/SettingsLink$/)).toEqual([])
     expect(JSON.stringify(view.toJSON())).not.toContain('Mutuals')
+    expect(JSON.stringify(view.toJSON())).not.toContain('Close Friends')
+    expect(mockAskedLeft).toHaveBeenLastCalledWith(false)
   })
+
+  it('leads to the Close Friends settings, between Mutuals and the apps, for someone who has them', () => {
+    mockCloseFriends = true
+    mockLeft = [{did: 'did:plc:alice'}]
+    const view = render(<PrivacyAndSecuritySettingsScreen {...PROPS} />)
+
+    const row = view.getByTestId('closeFriendsSettingsLink')
+    expect(row.props.accessibilityHint).toBe('CloseFriendsSettings')
+    expect(row.props.accessibilityLabel).toBe('Close Friends')
+    expect(
+      view.getByTestId('appAccessSettingsLink').props.accessibilityLabel,
+    ).toBe('Apps with Mutuals and Close Friends Access')
+    expect(
+      view
+        .getAllByTestId(/SettingsLink$/)
+        .map(link => link.props.testID as string),
+    ).toEqual([
+      'mutualsSettingsLink',
+      'closeFriendsSettingsLink',
+      'appAccessSettingsLink',
+    ])
+    // Their own settings lead to the lists they left.
+    expect(mockAskedLeft).toHaveBeenLastCalledWith(false)
+  })
+
+  it('leads someone without Close Friends to the lists they left, so that they can undo it', () => {
+    mockLeft = [{did: 'did:plc:alice'}]
+    const view = render(<PrivacyAndSecuritySettingsScreen {...PROPS} />)
+
+    const row = view.getByTestId('closeFriendsLeftSettingsLink')
+    expect(row.props.accessibilityHint).toBe('CloseFriendsLeft')
+    expect(row.props.accessibilityLabel).toBe('Close Friends lists you left')
+    expect(view.queryByTestId('closeFriendsSettingsLink')).toBeNull()
+    expect(mockAskedLeft).toHaveBeenLastCalledWith(true)
+  })
+
+  it.each([[undefined], [[]]])(
+    'shows no such row to someone who left none: %j',
+    left => {
+      mockLeft = left
+      const view = render(<PrivacyAndSecuritySettingsScreen {...PROPS} />)
+
+      expect(view.queryByTestId('closeFriendsLeftSettingsLink')).toBeNull()
+    },
+  )
 })

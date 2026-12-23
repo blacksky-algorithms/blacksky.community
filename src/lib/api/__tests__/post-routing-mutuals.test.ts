@@ -3,13 +3,16 @@ import {type QueryClient} from '@tanstack/react-query'
 
 import {HOME_APPVIEW_PINNED_OPTS} from '#/lib/constants'
 import {app} from '#/lexicons'
-import {ensureMutualsSpace} from '../audience'
+import {ensureAudienceSpace} from '../audience'
 import {post, ReplyDeletedError, resolveReply} from '../index'
 import {postToSpace} from '../space-post'
 
 const mockIsOn = jest.fn((_feature: string) => true)
 jest.mock('#/analytics/features', () => ({
-  Features: {AudienceMutualsEnable: 'audience:mutuals:enable'},
+  Features: {
+    AudienceMutualsEnable: 'audience:mutuals:enable',
+    AudienceCloseFriendsEnable: 'audience:closeFriends:enable',
+  },
   features: {isOn: (feature: string) => mockIsOn(feature)},
 }))
 
@@ -42,11 +45,12 @@ jest.mock('../space-post', () => ({
 }))
 jest.mock('../audience', () => ({
   ...jest.requireActual<typeof import('../audience')>('../audience'),
-  ensureMutualsSpace: jest.fn(),
+  ensureAudienceSpace: jest.fn(),
 }))
 
 const ALICE = 'did:plc:alice'
 const MUTUALS = `at:space/${ALICE}/community.blacksky.audience/mutuals`
+const CHOSEN = `at:space/${ALICE}/community.blacksky.audience/close-friends`
 const THEIRS = 'at:space/did:plc:bob/community.blacksky.audience/mutuals'
 const THEIR_POST = `${THEIRS}/did:plc:bob/app.bsky.feed.post/3kparent`
 const COMMUNITY = 'at://did:plc:community/space/community.blacksky.feed/private'
@@ -92,7 +96,7 @@ describe('a post for mutuals', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockIsOn.mockReturnValue(true)
-    jest.mocked(ensureMutualsSpace).mockResolvedValue(MUTUALS)
+    jest.mocked(ensureAudienceSpace).mockResolvedValue(MUTUALS)
   })
 
   it('is written into the author’s audience space and nowhere else', async () => {
@@ -103,8 +107,8 @@ describe('a post for mutuals', () => {
       uris: ['at:space/post'],
     })
 
-    expect(ensureMutualsSpace).toHaveBeenCalledTimes(1)
-    expect(ensureMutualsSpace).toHaveBeenCalledWith(client, client)
+    expect(ensureAudienceSpace).toHaveBeenCalledTimes(1)
+    expect(ensureAudienceSpace).toHaveBeenCalledWith(client, client, 'mutuals')
     expect(postToSpace).toHaveBeenCalledTimes(1)
     expect(postToSpace).toHaveBeenCalledWith(queryClient, MUTUALS, {
       ...clients,
@@ -122,7 +126,7 @@ describe('a post for mutuals', () => {
       post(queryClient, {...clients, thread: threadFor({mutuals: true})}),
     ).rejects.toThrow('not available yet')
 
-    expect(ensureMutualsSpace).not.toHaveBeenCalled()
+    expect(ensureAudienceSpace).not.toHaveBeenCalled()
     expect(postToSpace).not.toHaveBeenCalled()
     expect(call).not.toHaveBeenCalled()
     expect(fetchHandler).not.toHaveBeenCalled()
@@ -142,7 +146,7 @@ describe('a post for mutuals', () => {
       }),
     ).rejects.toThrow('two audiences')
 
-    expect(ensureMutualsSpace).not.toHaveBeenCalled()
+    expect(ensureAudienceSpace).not.toHaveBeenCalled()
     expect(postToSpace).not.toHaveBeenCalled()
     expect(call).not.toHaveBeenCalled()
   })
@@ -160,13 +164,15 @@ describe('a post for mutuals', () => {
       }),
     ).rejects.toThrow(message)
 
-    expect(ensureMutualsSpace).not.toHaveBeenCalled()
+    expect(ensureAudienceSpace).not.toHaveBeenCalled()
     expect(postToSpace).not.toHaveBeenCalled()
     expect(call).not.toHaveBeenCalled()
   })
 
   it('writes nothing when its space cannot be made', async () => {
-    jest.mocked(ensureMutualsSpace).mockRejectedValue(new Error('RetiredSpace'))
+    jest
+      .mocked(ensureAudienceSpace)
+      .mockRejectedValue(new Error('RetiredSpace'))
     const {clients, call} = mockClient()
 
     await expect(
@@ -175,6 +181,94 @@ describe('a post for mutuals', () => {
 
     expect(postToSpace).not.toHaveBeenCalled()
     expect(call).not.toHaveBeenCalled()
+  })
+})
+
+describe('a post for close friends', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockIsOn.mockReturnValue(true)
+    jest.mocked(ensureAudienceSpace).mockResolvedValue(CHOSEN)
+  })
+
+  it('is written into the author’s space for close friends and nowhere else', async () => {
+    const {clients, client, fetchHandler, call} = mockClient()
+    const thread = threadFor({closeFriends: true})
+
+    await expect(post(queryClient, {...clients, thread})).resolves.toEqual({
+      uris: ['at:space/post'],
+    })
+
+    expect(mockIsOn.mock.calls).toEqual([
+      ['audience:mutuals:enable'],
+      ['audience:closeFriends:enable'],
+    ])
+    expect(ensureAudienceSpace).toHaveBeenCalledTimes(1)
+    expect(ensureAudienceSpace).toHaveBeenCalledWith(
+      client,
+      client,
+      'close-friends',
+    )
+    expect(postToSpace).toHaveBeenCalledWith(queryClient, CHOSEN, {
+      ...clients,
+      thread,
+    })
+    expect(call).not.toHaveBeenCalled()
+    expect(fetchHandler).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['close friends are switched off, though mutuals are on', 'mutuals'],
+    ['mutuals are switched off, though close friends are on', 'closeFriends'],
+  ])('is refused while posts for %s', async (_when, on) => {
+    mockIsOn.mockImplementation(feature => feature === `audience:${on}:enable`)
+    const {clients, call, fetchHandler} = mockClient()
+
+    await expect(
+      post(queryClient, {...clients, thread: threadFor({closeFriends: true})}),
+    ).rejects.toThrow('Posts for close friends are not available yet')
+
+    expect(ensureAudienceSpace).not.toHaveBeenCalled()
+    expect(postToSpace).not.toHaveBeenCalled()
+    expect(call).not.toHaveBeenCalled()
+    expect(fetchHandler).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['is for mutuals too', {mutuals: true}, undefined],
+    ['has a space of its own', {communitySpaceUri: COMMUNITY}, undefined],
+    ['is a reply in another space', {}, THEIR_POST],
+  ])('is refused when it also %s', async (_name, audience, replyTo) => {
+    const {clients, call} = mockClient()
+
+    await expect(
+      post(queryClient, {
+        ...clients,
+        thread: threadFor({closeFriends: true, ...audience}),
+        replyTo,
+      }),
+    ).rejects.toThrow('two audiences')
+
+    expect(ensureAudienceSpace).not.toHaveBeenCalled()
+    expect(postToSpace).not.toHaveBeenCalled()
+    expect(call).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a discussion', {poll: {statements: []}}, 'Discussions are only'],
+    ['an event', {event: {}}, 'Events are only'],
+  ])('cannot carry %s', async (_name, embed, message) => {
+    const {clients} = mockClient()
+
+    await expect(
+      post(queryClient, {
+        ...clients,
+        thread: threadFor({closeFriends: true}, [text(embed)]),
+      }),
+    ).rejects.toThrow(message)
+
+    expect(ensureAudienceSpace).not.toHaveBeenCalled()
+    expect(postToSpace).not.toHaveBeenCalled()
   })
 })
 
@@ -190,7 +284,7 @@ describe('a reply to a post for mutuals', () => {
 
     await post(queryClient, {...clients, thread, replyTo: THEIR_POST})
 
-    expect(ensureMutualsSpace).not.toHaveBeenCalled()
+    expect(ensureAudienceSpace).not.toHaveBeenCalled()
     expect(postToSpace).toHaveBeenCalledTimes(1)
     expect(postToSpace).toHaveBeenCalledWith(queryClient, THEIRS, {
       ...clients,
@@ -247,7 +341,7 @@ describe('quoting a post for mutuals', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockIsOn.mockReturnValue(true)
-    jest.mocked(ensureMutualsSpace).mockResolvedValue(MUTUALS)
+    jest.mocked(ensureAudienceSpace).mockResolvedValue(MUTUALS)
   })
 
   it.each([
@@ -269,9 +363,34 @@ describe('quoting a post for mutuals', () => {
       }),
     ).rejects.toThrow('A post for mutuals cannot be quoted.')
 
-    expect(ensureMutualsSpace).not.toHaveBeenCalled()
+    expect(ensureAudienceSpace).not.toHaveBeenCalled()
     expect(postToSpace).not.toHaveBeenCalled()
     expect(call).not.toHaveBeenCalled()
     expect(fetchHandler).not.toHaveBeenCalled()
   })
+
+  it.each([
+    ['a public post', {}],
+    ['a post for mutuals', {mutuals: true}],
+    ['a post for close friends', {closeFriends: true}],
+  ])(
+    'is refused for a post for close friends too, in %s',
+    async (_name, audience) => {
+      const uri =
+        'at:space/did:plc:bob/community.blacksky.audience/close-friends/did:plc:bob/app.bsky.feed.post/3kparent'
+      const {clients, call, fetchHandler} = mockClient()
+
+      await expect(
+        post(queryClient, {
+          ...clients,
+          thread: threadFor(audience, [text({quote: {type: 'link', uri}})]),
+        }),
+      ).rejects.toThrow('A post for close friends cannot be quoted.')
+
+      expect(ensureAudienceSpace).not.toHaveBeenCalled()
+      expect(postToSpace).not.toHaveBeenCalled()
+      expect(call).not.toHaveBeenCalled()
+      expect(fetchHandler).not.toHaveBeenCalled()
+    },
+  )
 })

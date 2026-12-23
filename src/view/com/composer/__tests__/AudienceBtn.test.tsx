@@ -138,6 +138,28 @@ jest.mock('#/components/icons/Globe', () => ({
 jest.mock('#/components/icons/Handshake', () => ({
   Handshake_Stroke2_Corner2_Rounded: () => null,
 }))
+jest.mock('#/components/icons/Heart2', () => ({
+  Heart2_Stroke2_Corner0_Rounded: () => null,
+}))
+jest.mock('#/components/audience/CloseFriendsPicker', () => {
+  const {Text} = require('react-native')
+  return {
+    CloseFriendsPicker: ({inDialog}: {inDialog?: boolean}) => (
+      <Text testID="closeFriendsPicker">{inDialog ? 'in dialog' : 'page'}</Text>
+    ),
+  }
+})
+let mockCloseFriendsEnabled = false
+jest.mock('#/analytics', () => ({
+  useAnalytics: () => ({
+    features: {
+      AudienceCloseFriendsEnable: 'audience:closeFriends:enable',
+      enabled: (flag: string) =>
+        flag === 'audience:mutuals:enable' ||
+        (flag === 'audience:closeFriends:enable' && mockCloseFriendsEnabled),
+    },
+  }),
+}))
 
 const mockToast = jest.fn()
 jest.mock('#/components/Toast', () => ({
@@ -193,6 +215,7 @@ describe('AudienceBtn', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockNudged = true
+    mockCloseFriendsEnabled = false
   })
 
   it('names the audience and opens the sheet', () => {
@@ -267,6 +290,81 @@ describe('AudienceBtn', () => {
       ),
     ).toBeTruthy()
     expect(queryByText(/repost/i)).toBeNull()
+  })
+
+  it('offers close friends only where they are turned on', () => {
+    const {queryByTestId, queryByText} = renderButton()
+
+    expect(queryByTestId('closeFriends')).toBeNull()
+    expect(queryByText(/selected/)).toBeNull()
+    expect(queryByTestId('audienceReviewCloseFriendsButton')).toBeNull()
+  })
+
+  it('posts to close friends when that is chosen', () => {
+    mockCloseFriendsEnabled = true
+    const {dispatch, getByTestId, getByText} = renderButton()
+
+    expect(
+      getByText(
+        "Only mutuals you've selected can see and interact with your post",
+      ),
+    ).toBeTruthy()
+    fireEvent.press(getByTestId('closeFriends'))
+
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'set_post_target',
+      target: 'closeFriends',
+    })
+    expect(mockToast).not.toHaveBeenCalled()
+  })
+
+  it('says so when choosing close friends removes a discussion', () => {
+    mockCloseFriendsEnabled = true
+    const {dispatch, getByTestId} = renderButton(draft({posts: [POLL_POST]}))
+
+    fireEvent.press(getByTestId('closeFriends'))
+
+    expect(mockToast).toHaveBeenCalledWith(
+      'Discussions are only available on public posts, so the discussion was removed.',
+      {type: 'info'},
+    )
+    expect(dispatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('names close friends and lets them be reviewed', () => {
+    mockCloseFriendsEnabled = true
+    const {getByTestId, getByText, queryByTestId} = renderButton(
+      draft({closeFriends: true}),
+    )
+
+    expect(getByTestId('openAudienceButton').props.accessibilityLabel).toBe(
+      'Close Friends',
+    )
+    expect(getByTestId('closeFriends').props).toMatchObject({
+      accessibilityState: {checked: true},
+    })
+    expect(queryByTestId('audienceInteractionButton')).toBeNull()
+    expect(getByText('in dialog')).toBeTruthy()
+    fireEvent.press(getByTestId('audienceReviewCloseFriendsButton'))
+
+    // The sheet closes first, then the list opens.
+    expect(mockControl.close).toHaveBeenCalledWith(mockControl.open)
+    expect(mockControl.open).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes from close friends to mutuals', () => {
+    mockCloseFriendsEnabled = true
+    const {dispatch, getByTestId} = renderButton(draft({closeFriends: true}))
+
+    fireEvent.press(getByTestId('closeFriends'))
+    expect(dispatch).not.toHaveBeenCalled()
+    fireEvent.press(getByTestId('mutuals'))
+
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'set_post_target',
+      target: 'mutuals',
+    })
   })
 
   it.each([

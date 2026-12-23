@@ -7,6 +7,7 @@ import {
   appsNotBlocked,
   type AudienceApp,
   audienceAppName,
+  CLOSE_FRIENDS,
 } from '#/lib/api/audience'
 import {useInitialNumToRender} from '#/lib/hooks/useInitialNumToRender'
 import {
@@ -17,6 +18,8 @@ import {cleanError} from '#/lib/strings/errors'
 import {
   useAudienceAppRuleQuery,
   useAudienceAppsQuery,
+  useAudienceSpaceQuery,
+  useCloseFriendsEnabled,
   useMutualsSpaceQuery,
   useRevokeAudienceAppMutation,
 } from '#/state/queries/audience'
@@ -34,6 +37,17 @@ import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 
 export const APP_ACCESS_TITLE = msg`Apps with Mutuals access`
+const APP_ACCESS_TITLE_WITH_CLOSE_FRIENDS = msg`Apps with Mutuals and Close Friends Access`
+
+/** What the list of apps is called, which names Close Friends once this account can use it. */
+export function useAppAccessTitle(): string {
+  const {i18n} = useLingui()
+  return i18n._(
+    useCloseFriendsEnabled()
+      ? APP_ACCESS_TITLE_WITH_CLOSE_FRIENDS
+      : APP_ACCESS_TITLE,
+  )
+}
 
 const keyExtractor = (app: AudienceApp) => app.clientId
 
@@ -48,9 +62,12 @@ export function AppAccessSettingsScreen(_props: Props) {
 }
 
 function AppAccessSettings() {
-  const {t: l, i18n} = useLingui()
+  const {t: l} = useLingui()
+  const title = useAppAccessTitle()
+  const withCloseFriends = useCloseFriendsEnabled()
   const initialNumToRender = useInitialNumToRender()
   const space = useMutualsSpaceQuery()
+  const closeFriendsSpace = useAudienceSpaceQuery(CLOSE_FRIENDS)
   const rule = useAudienceAppRuleQuery()
   const {
     data,
@@ -70,8 +87,12 @@ function AppAccessSettings() {
   const [chosen, setChosen] = useState<AudienceApp>()
   const [isPTRing, setIsPTRing] = useState(false)
 
-  const loading = isLoading || space.isLoading || rule.isLoading
-  const ruleError = space.error ?? rule.error
+  const loading =
+    isLoading ||
+    space.isLoading ||
+    closeFriendsSpace.isLoading ||
+    rule.isLoading
+  const ruleError = space.error ?? closeFriendsSpace.error ?? rule.error
   const error = listError ?? ruleError
   // An app is shown only once it is known not to be blocked.
   const checked = !loading && !ruleError
@@ -94,7 +115,12 @@ function AppAccessSettings() {
   ])
 
   const refetch = () =>
-    Promise.all([space.refetch(), rule.refetch(), refetchApps()])
+    Promise.all([
+      space.refetch(),
+      closeFriendsSpace.refetch(),
+      rule.refetch(),
+      refetchApps(),
+    ])
   const onRefresh = async () => {
     setIsPTRing(true)
     await refetch().catch(() => {})
@@ -132,8 +158,12 @@ function AppAccessSettings() {
           isLoading={loading || (!error && !!hasNextPage)}
           isError={!!error}
           emptyType="results"
-          emptyTitle={i18n._(APP_ACCESS_TITLE)}
-          emptyMessage={l`No apps have access to your Mutuals posts`}
+          emptyTitle={title}
+          emptyMessage={
+            withCloseFriends
+              ? l`No apps have access to your Mutuals or Close Friends posts`
+              : l`No apps have access to your Mutuals posts`
+          }
           errorMessage={cleanError(error)}
           onRetry={error ? refetch : undefined}
           sideBorders={false}
@@ -173,7 +203,11 @@ function AppAccessSettings() {
       <Prompt.Basic
         control={revokeControl}
         title={l`Revoke App Access`}
-        description={l`Remove ${chosenName}'s access to your Mutuals posts`}
+        description={
+          withCloseFriends
+            ? l`Remove ${chosenName}'s access to your Mutuals and Close Friends`
+            : l`Remove ${chosenName}'s access to your Mutuals posts`
+        }
         confirmButtonCta={l`Revoke Access`}
         confirmButtonColor="negative"
         onConfirm={onRevoke}
@@ -183,7 +217,7 @@ function AppAccessSettings() {
 }
 
 function SectionTitle() {
-  const {i18n} = useLingui()
+  const title = useAppAccessTitle()
   const t = useTheme()
   return (
     <Text
@@ -195,7 +229,7 @@ function SectionTitle() {
         a.font_semi_bold,
         t.atoms.text_contrast_medium,
       ]}>
-      {i18n._(APP_ACCESS_TITLE)}
+      {title}
     </Text>
   )
 }

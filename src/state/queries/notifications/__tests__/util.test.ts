@@ -86,6 +86,26 @@ describe('groupNotifications', () => {
   })
 })
 
+describe('a notification of being added to Close Friends', () => {
+  it('is known for what it is, and each stands alone', () => {
+    const grouped = groupNotifications([
+      makeNotification({
+        reason: 'close-friend-added',
+        indexedAt: '2026-12-23T11:50:00Z',
+      }),
+      makeNotification({
+        reason: 'close-friend-added',
+        indexedAt: '2026-12-23T11:40:00Z',
+      }),
+    ])
+
+    expect(grouped.map(item => [item.type, item.additional])).toEqual([
+      ['close-friend-added', undefined],
+      ['close-friend-added', undefined],
+    ])
+  })
+})
+
 function makeNotification({
   reason,
   indexedAt,

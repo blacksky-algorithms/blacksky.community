@@ -7,6 +7,8 @@ jest.mock('#/lib/api/audience', () => ({
     uri.startsWith('at:space/') && uri.includes('/community.blacksky.audience/')
       ? uri.split('/')[1]
       : undefined,
+  isCloseFriendsUri: (uri: string) =>
+    uri.includes('/community.blacksky.audience/close-friends/'),
 }))
 jest.mock('#/state/session', () => ({useAgent: jest.fn()}))
 jest.mock('#/state/queries/notifications/feed', () => ({
@@ -26,6 +28,7 @@ import {
   isAudienceLeft,
   listenAudiencesLeft,
   setAudienceLeft,
+  setCloseFriendsLeft,
 } from '#/state/cache/audience-left'
 import {POST_TOMBSTONE, usePostShadow} from '#/state/cache/post-shadow'
 
@@ -74,6 +77,31 @@ describe('an audience the viewer left', () => {
         record(CAROL, `at:space/${CAROL}/community.blacksky.audience/mutuals`),
       ),
     ).toBe(false)
+  })
+
+  it("hides only what is for close friends once the viewer leaves an owner's close friends", () => {
+    const chosen = `at:space/${ALICE}/community.blacksky.audience/close-friends`
+    setCloseFriendsLeft(BOB, ALICE, true)
+
+    expect(isAudienceLeft(record(ALICE, chosen))).toBe(true)
+    expect(isAudienceLeft(record(CAROL, chosen))).toBe(true)
+    expect(isAudienceLeft(record(BOB, chosen))).toBe(false)
+    expect(isAudienceLeft(record(ALICE))).toBe(false)
+
+    setCloseFriendsLeft(BOB, ALICE, false)
+    expect(isAudienceLeft(record(ALICE, chosen))).toBe(false)
+  })
+
+  it('forgets who left close friends for the next account', () => {
+    const chosen = `at:space/${ALICE}/community.blacksky.audience/close-friends`
+    const onChange = jest.fn()
+    const stop = listenAudiencesLeft(onChange)
+    setCloseFriendsLeft(BOB, ALICE, true)
+    forgetAudiencesLeft()
+    stop()
+
+    expect(onChange).toHaveBeenCalledTimes(2)
+    expect(isAudienceLeft(record(ALICE, chosen))).toBe(false)
   })
 
   it('shows the posts again once the viewer is back', () => {

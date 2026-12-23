@@ -15,6 +15,12 @@ const STANDARD_GROUP_PREFIX = `${app.bsky.notification.getGroupedNotifications.$
 const COMMUNITY_GROUP_PREFIX = `${GET_GROUPED_NOTIFICATIONS_METHOD}#`
 const SPACE_POST_VIEW = 'community.blacksky.feed.defs#spacePostView'
 
+/**
+ * The kind for being added to someone's Close Friends. The standard lexicon
+ * has no such kind, so this one keeps its name.
+ */
+export const CLOSE_FRIEND_ADDED_KIND = `${COMMUNITY_GROUP_PREFIX}closeFriendAddedNotification`
+
 /*
  * An appview that predates these methods answers 501 MethodNotImplemented. The
  * standard methods then return the public notifications, which is everything
@@ -81,7 +87,9 @@ export async function getUnreadCount(
 }
 
 function toStandardGroupType(type: string): string {
-  return type.replace(COMMUNITY_GROUP_PREFIX, STANDARD_GROUP_PREFIX)
+  return type === CLOSE_FRIEND_ADDED_KIND
+    ? type
+    : type.replace(COMMUNITY_GROUP_PREFIX, STANDARD_GROUP_PREFIX)
 }
 
 /*

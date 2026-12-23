@@ -100,7 +100,8 @@ export function moderateNotification(
     case 'verified':
     case 'unverified':
     case 'starterPackJoined':
-    case 'contactMatch': {
+    case 'contactMatch':
+    case 'closeFriendAdded': {
       return isActorHidden(notification.actor, moderationOpts)
         ? undefined
         : notification

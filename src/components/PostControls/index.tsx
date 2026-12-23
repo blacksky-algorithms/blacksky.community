@@ -7,6 +7,7 @@ import {useLingui} from '@lingui/react/macro'
 import {
   audienceOwnerOf,
   audienceRepostOff,
+  isCloseFriendsUri,
   isLimitedView,
 } from '#/lib/api/audience'
 import {
@@ -124,9 +125,12 @@ let PostControls = ({
 
     const existingLike = post.viewer?.like
     if (limitedView && !existingLike) {
-      Toast.show(l`Only the author's mutuals can interact with this post`, {
-        type: 'warning',
-      })
+      Toast.show(
+        isCloseFriendsUri(post.uri)
+          ? l`Only the author's close friends can interact with this post`
+          : l`Only the author's mutuals can interact with this post`,
+        {type: 'warning'},
+      )
       return
     }
     try {

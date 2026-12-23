@@ -23,10 +23,14 @@ import {
   ensureAssembly,
 } from '#/lib/api/assembly'
 import {
-  ensureMutualsSpace,
+  CLOSE_FRIENDS,
+  closeFriendsOffered,
+  ensureAudienceSpace,
   fetchAudiencePosts,
   isAudienceRecordUri,
   isAudienceSpaceUri,
+  isCloseFriendsUri,
+  MUTUALS,
 } from '#/lib/api/audience'
 import {communityXrpc} from '#/lib/api/community'
 import {
@@ -62,6 +66,7 @@ import {
 } from '#/state/queries/threadgate'
 import {
   type EmbedDraft,
+  hasAudience,
   type PostDraft,
   type ThreadDraft,
 } from '#/view/com/composer/state/composer'
@@ -179,16 +184,21 @@ export async function post(
   opts: PostOpts,
 ): Promise<PostResult> {
   let thread = opts.thread
-  if (
-    thread.posts.some(p => isAudienceSpaceUri(quotedSpace(p.embed.quote?.uri)))
-  ) {
-    throw new Error(t`A post for mutuals cannot be quoted.`)
+  const quoted = thread.posts
+    .map(p => quotedSpace(p.embed.quote?.uri))
+    .find(space => isAudienceSpaceUri(space))
+  if (quoted) {
+    throw new Error(
+      isCloseFriendsUri(quoted)
+        ? t`A post for close friends cannot be quoted.`
+        : t`A post for mutuals cannot be quoted.`,
+    )
   }
   const replySpace = spaceOfRecordUri(opts.replyTo)
   // Replying to or quoting a space post: the parent's space is the target, and
   // no feed needs resolving — a feed is only a view over the space.
   if (thread.communitySpaceUri || replySpace) {
-    if (thread.mutuals) {
+    if (hasAudience(thread)) {
       throw new Error(t`This post has two audiences. Choose one and try again.`)
     }
     const space = thread.communitySpaceUri ?? replySpace!
@@ -206,14 +216,29 @@ export async function post(
     return postToSpace(queryClient, space, opts)
   }
 
-  if (thread.mutuals) {
-    if (!features.isOn(Features.AudienceMutualsEnable)) {
-      throw new Error(t`Posts for mutuals are not available yet.`)
+  if (thread.mutuals && thread.closeFriends) {
+    throw new Error(t`This post has two audiences. Choose one and try again.`)
+  }
+  if (hasAudience(thread)) {
+    if (
+      !(thread.closeFriends
+        ? closeFriendsOffered({enabled: feature => features.isOn(feature)})
+        : features.isOn(Features.AudienceMutualsEnable))
+    ) {
+      throw new Error(
+        thread.closeFriends
+          ? t`Posts for close friends are not available yet.`
+          : t`Posts for mutuals are not available yet.`,
+      )
     }
     refusePoll(thread)
     refuseEvent(thread)
     opts.onStateChange?.(t`Processing...`)
-    const space = await ensureMutualsSpace(opts.appviewClient, opts.pdsClient)
+    const space = await ensureAudienceSpace(
+      opts.appviewClient,
+      opts.pdsClient,
+      thread.closeFriends ? CLOSE_FRIENDS : MUTUALS,
+    )
     return postToSpace(queryClient, space, opts)
   }
 

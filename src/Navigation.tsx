@@ -147,6 +147,8 @@ import {AppIconSettingsScreen} from '#/screens/Settings/AppIconSettings'
 import {AppPasswordsScreen} from '#/screens/Settings/AppPasswords'
 import {AutomationLabelSettingsScreen} from '#/screens/Settings/AutomationLabelSettings'
 import {BetaFeaturesSettingsScreen} from '#/screens/Settings/BetaFeaturesSettings'
+import {CloseFriendsLeftScreen} from '#/screens/Settings/CloseFriendsLeft'
+import {CloseFriendsSettingsScreen} from '#/screens/Settings/CloseFriendsSettings'
 import {ContentAndMediaSettingsScreen} from '#/screens/Settings/ContentAndMediaSettings'
 import {ExternalMediaPreferencesScreen} from '#/screens/Settings/ExternalMediaPreferences'
 import {FindContactsSettingsScreen} from '#/screens/Settings/FindContactsSettings'
@@ -154,6 +156,7 @@ import {FollowingFeedPreferencesScreen} from '#/screens/Settings/FollowingFeedPr
 import {InterestsSettingsScreen} from '#/screens/Settings/InterestsSettings'
 import {LanguageSettingsScreen} from '#/screens/Settings/LanguageSettings'
 import {LegacyNotificationSettingsScreen} from '#/screens/Settings/LegacyNotificationSettings'
+import {ManageCloseFriendsScreen} from '#/screens/Settings/ManageCloseFriends'
 import {ManageMutualsScreen} from '#/screens/Settings/ManageMutuals'
 import {MutualsSettingsScreen} from '#/screens/Settings/MutualsSettings'
 import {NotificationSettingsScreen} from '#/screens/Settings/NotificationSettings'
@@ -548,6 +551,30 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         getComponent={() => ManageMutualsScreen}
         options={{
           title: title(msg`Manage Mutuals`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="CloseFriendsSettings"
+        getComponent={() => CloseFriendsSettingsScreen}
+        options={{
+          title: title(msg`Close Friends`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="ManageCloseFriends"
+        getComponent={() => ManageCloseFriendsScreen}
+        options={{
+          title: title(msg`Close friends`),
+          requireAuth: true,
+        }}
+      />
+      <Stack.Screen
+        name="CloseFriendsLeft"
+        getComponent={() => CloseFriendsLeftScreen}
+        options={{
+          title: title(msg`Close Friends lists you left`),
           requireAuth: true,
         }}
       />

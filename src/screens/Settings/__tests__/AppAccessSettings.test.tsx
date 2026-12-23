@@ -209,6 +209,10 @@ const mockState: {
   listError: Error | null
   space?: string | null
   spaceLoading: boolean
+  closeFriends: boolean
+  chosen?: string | null
+  chosenLoading: boolean
+  chosenError: Error | null
   rule?: Rule
   ruleLoading: boolean
   ruleError: Error | null
@@ -220,10 +224,14 @@ const mockState: {
   listLoading: false,
   listError: null,
   spaceLoading: false,
+  closeFriends: false,
+  chosenLoading: false,
+  chosenError: null,
   ruleLoading: false,
   ruleError: null,
   isPending: false,
 }
+const mockAskedFor = jest.fn<void, [string, boolean | undefined]>()
 jest.mock('#/state/queries/audience', () => ({
   useAudienceAppsQuery: () => ({
     data: mockState.pages ? {pages: mockState.pages} : undefined,
@@ -240,6 +248,16 @@ jest.mock('#/state/queries/audience', () => ({
     error: null,
     refetch: mockRefetch,
   }),
+  useCloseFriendsEnabled: () => mockState.closeFriends,
+  useAudienceSpaceQuery: (audience: string, enabled?: boolean) => {
+    mockAskedFor(audience, enabled)
+    return {
+      data: mockState.chosen,
+      isLoading: mockState.chosenLoading,
+      error: mockState.chosenError,
+      refetch: mockRefetch,
+    }
+  },
   useAudienceAppRuleQuery: () => ({
     data: mockState.rule,
     isLoading: mockState.ruleLoading,
@@ -275,6 +293,10 @@ describe('AppAccessSettingsScreen', () => {
       listError: null,
       space: SPACE,
       spaceLoading: false,
+      closeFriends: false,
+      chosen: undefined,
+      chosenLoading: false,
+      chosenError: null,
       rule: null,
       ruleLoading: false,
       ruleError: null,
@@ -467,9 +489,67 @@ describe('AppAccessSettingsScreen', () => {
     })
   })
 
+  it('looks for a space for close friends even for someone no longer offered them', () => {
+    screen()
+
+    expect(mockAskedFor.mock.calls.length).toBeGreaterThan(0)
+    for (const call of mockAskedFor.mock.calls) {
+      expect(call).toEqual(['close-friends', undefined])
+    }
+  })
+
+  it('names close friends too for someone who has them', () => {
+    Object.assign(mockState, {closeFriends: true, chosen: null})
+    const view = screen()
+
+    expect(said(view)).toContain('Apps with Mutuals and Close Friends Access')
+    fireEvent.press(view.getByTestId(`revokeAppButton-${TWINKL}`))
+    expect(view.getByTestId('sheetBody').props.children).toBe(
+      "Remove twinkl.social's access to your Mutuals and Close Friends",
+    )
+  })
+
+  it('is empty in the words for both audiences for someone with close friends', () => {
+    Object.assign(mockState, {
+      closeFriends: true,
+      chosen: null,
+      pages: [{apps: []}],
+      space: null,
+      rule: undefined,
+    })
+    const view = screen()
+
+    expect(view.getByTestId('placeholder').props.children).toBe(
+      'No apps have access to your Mutuals or Close Friends posts',
+    )
+    expect(mockPlaceholder.mock.calls[0][0]).toMatchObject({
+      emptyTitle: 'Apps with Mutuals and Close Friends Access',
+    })
+  })
+
+  it('shows no app when the space for close friends cannot be read, and reads it again on a retry', () => {
+    Object.assign(mockState, {
+      closeFriends: true,
+      chosenError: new Error('cannot read the space'),
+    })
+    const view = screen()
+
+    expect(rows(view)).toEqual([])
+    expect(view.getByTestId('placeholder').props.children).toBe(
+      'cannot read the space',
+    )
+    const onRetry = mockPlaceholder.mock.calls[0][0].onRetry as () => unknown
+    void onRetry()
+    expect(mockRefetch).toHaveBeenCalledTimes(4)
+  })
+
   it.each([
     ['the list', {listLoading: true, pages: undefined}],
     ['the space', {spaceLoading: true, space: undefined}],
+    [
+      'the space for close friends',
+      {closeFriends: true, chosenLoading: true, chosen: undefined},
+    ],
     ['the rule', {ruleLoading: true, rule: undefined}],
   ])('waits for %s before showing any app', (_name, state) => {
     Object.assign(mockState, state)
@@ -490,7 +570,7 @@ describe('AppAccessSettingsScreen', () => {
     )
     const onRetry = mockPlaceholder.mock.calls[0][0].onRetry as () => unknown
     void onRetry()
-    expect(mockRefetch).toHaveBeenCalledTimes(3)
+    expect(mockRefetch).toHaveBeenCalledTimes(4)
   })
 
   it('says so when the list cannot be read', () => {
