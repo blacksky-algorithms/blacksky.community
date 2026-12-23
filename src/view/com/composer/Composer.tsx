@@ -118,6 +118,7 @@ import {
   useLanguagePrefs,
   useLanguagePrefsApi,
 } from '#/state/preferences/languages'
+import {useAudienceSupportedQuery} from '#/state/queries/audience'
 import {useCommunityMembership} from '#/state/queries/community-membership'
 import {usePreferencesQuery} from '#/state/queries/preferences'
 import {useProfileQuery} from '#/state/queries/profile'
@@ -149,6 +150,7 @@ import {SelectGifBtn} from '#/view/com/composer/photos/SelectGifBtn'
 import {PollEditor} from '#/view/com/composer/poll/PollEditor'
 import {SelectPollBtn} from '#/view/com/composer/poll/SelectPollBtn'
 import {PostTargetControls} from '#/view/com/composer/PostTargetControls'
+import {QuoteAudienceNote} from '#/view/com/composer/QuoteAudienceNote'
 import {SuggestedLanguage} from '#/view/com/composer/select-language/SuggestedLanguage'
 // TODO: Prevent naming components that coincide with RN primitives
 // due to linting false positives
@@ -188,6 +190,7 @@ import {
 } from '#/env'
 import {type Gif} from '#/features/gifPicker/types'
 import {app, chat} from '#/lexicons'
+import {useLastAudience} from '#/storage/hooks/last-audience'
 import * as bsky from '#/types/bsky'
 import {
   draftToComposerPosts,
@@ -433,6 +436,30 @@ export const ComposePost = ({
   const hasEligibleContextualTarget =
     !!contextualCommunityFeedTarget && !replyTo && !isForcedCommunityTarget
 
+  // Replies inherit their parent's audience: forced on for community
+  // parents, forced off for public parents. The sticky default only
+  // applies to top-level posts for community members. A selected writable
+  // private feed starts public and supersedes that default for this
+  // composer instance without changing the persisted preference.
+  const initBlackskyOnly =
+    isForcedBlackskyOnly ||
+    (!hasEligibleContextualTarget &&
+      !replyTo &&
+      isCommunityMember &&
+      blackskyOnlyDefault)
+  const [lastAudience] = useLastAudience()
+  const offersAudience =
+    !replyTo && ax.features.enabled(ax.features.AudienceMutualsEnable)
+  const {data: audienceSupported} = useAudienceSupportedQuery(offersAudience)
+  // A post that already has somewhere to go keeps it.
+  const remembersAudience =
+    offersAudience &&
+    audienceSupported !== false &&
+    !initBlackskyOnly &&
+    !isForcedCommunityTarget &&
+    !contextualCommunityFeedTarget &&
+    (lastAudience !== 'closeFriends' || closeFriendsOffered(ax.features))
+
   const [composerState, composerDispatch] = useReducer(
     composerReducer,
     {
@@ -442,17 +469,8 @@ export const ComposePost = ({
       initMention,
       initInteractionSettings: preferences?.postInteractionSettings,
       initCommunitySpaceUri: replyCommunitySpace ?? quoteCommunitySpace,
-      // Replies inherit their parent's audience: forced on for community
-      // parents, forced off for public parents. The sticky default only
-      // applies to top-level posts for community members. A selected writable
-      // private feed starts public and supersedes that default for this
-      // composer instance without changing the persisted preference.
-      initBlackskyOnly:
-        isForcedBlackskyOnly ||
-        (!hasEligibleContextualTarget &&
-          !replyTo &&
-          isCommunityMember &&
-          blackskyOnlyDefault),
+      initBlackskyOnly,
+      initAudience: remembersAudience ? lastAudience : 'public',
     },
     createComposerState,
   )
@@ -2347,6 +2365,7 @@ function ComposerPills({
     !thread.communityFeedUri &&
     !thread.communitySpaceUri &&
     ax.features.enabled(ax.features.AudienceMutualsEnable)
+  const quoteUri = thread.posts.find(p => p.embed.quote)?.embed.quote?.uri
 
   return (
     <Animated.View
@@ -2412,9 +2431,19 @@ function ComposerPills({
           }}
         />
       </ScrollView>
+      {quoteUri && hasAudience(thread) && (
+        <View style={[a.justify_center, a.pl_sm, a.pr_xs]}>
+          <QuoteAudienceNote
+            quoteUri={quoteUri}
+            isCloseFriends={!!thread.closeFriends}
+          />
+        </View>
+      )}
+      {/* The header of a reply names its audience. */}
       {(thread.blackskyOnly ||
         thread.communityFeedUri ||
-        thread.communitySpaceUri) && (
+        (thread.communitySpaceUri &&
+          !(isReply && isAudienceSpaceUri(thread.communitySpaceUri)))) && (
         <View style={[a.justify_end, a.pl_sm, a.align_end]}>
           {isAudienceSpaceUri(thread.communitySpaceUri) ? (
             <AudienceBadge

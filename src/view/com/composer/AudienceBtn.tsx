@@ -3,6 +3,7 @@ import {Keyboard, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {closeFriendsOffered} from '#/lib/api/audience'
+import {useAudienceSupportedQuery} from '#/state/queries/audience'
 import {
   type ComposerAction,
   type ThreadDraft,
@@ -10,6 +11,7 @@ import {
 } from '#/view/com/composer/state/composer'
 import {atoms as a, useTheme, web} from '#/alf'
 import {CloseFriendsPicker} from '#/components/audience/CloseFriendsPicker'
+import {MutualsList} from '#/components/audience/MutualsList'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import * as Toggle from '#/components/forms/Toggle'
@@ -27,8 +29,10 @@ import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE} from '#/env'
 import {useAudienceNudged} from '#/storage/hooks/audience-nudged'
-
-type Audience = 'public' | 'mutuals' | 'closeFriends'
+import {
+  type LastAudience as Audience,
+  useLastAudience,
+} from '#/storage/hooks/last-audience'
 
 /** Lines a note up with its title, past the icon. */
 const NOTE_INDENT = 32
@@ -48,6 +52,9 @@ export function AudienceBtn({
   const control = Dialog.useDialogControl()
   const reviewControl = Dialog.useDialogControl()
   const [nudged, setNudged] = useAudienceNudged()
+  const [, setLastAudience] = useLastAudience()
+  // Until the PDS has answered, nothing is held back.
+  const unsupported = useAudienceSupportedQuery().data === false
   const [showTooltip, setShowTooltip] = useState(false)
   const audience: Audience = thread.closeFriends
     ? 'closeFriends'
@@ -67,6 +74,9 @@ export function AudienceBtn({
   const interactionLabel = anyoneCanInteract
     ? l`Anyone can interact`
     : l`Interaction limited`
+  const reviewLabel =
+    audience === 'mutuals' ? l`Review Mutuals` : l`Review Close Friends`
+  const unavailable = l`Feature unavailable on your PDS`
 
   useEffect(() => {
     if (nudged) return
@@ -81,6 +91,7 @@ export function AudienceBtn({
 
   const choose = (next: Audience) => {
     if (next === audience) return
+    setLastAudience(next)
     if (next !== 'public' && threadHasPoll(thread)) {
       Toast.show(
         l`Discussions are only available on public posts, so the discussion was removed.`,
@@ -162,38 +173,56 @@ export function AudienceBtn({
                     </View>
                   )}
                 </View>
-                <Toggle.Item name="mutuals" label={l`Mutuals`}>
+                <Toggle.Item
+                  name="mutuals"
+                  label={l`Mutuals`}
+                  disabled={unsupported}>
                   {() => (
                     <AudienceChoice
                       icon={HandshakeIcon}
                       title={l`Mutuals`}
-                      note={l`People you follow who also follow you can see and interact with your post`}
+                      note={
+                        unsupported
+                          ? unavailable
+                          : l`People you follow who also follow you can see and interact with your post`
+                      }
+                      disabled={unsupported}
                     />
                   )}
                 </Toggle.Item>
                 {canChooseCloseFriends && (
-                  <Toggle.Item name="closeFriends" label={l`Close Friends`}>
+                  <Toggle.Item
+                    name="closeFriends"
+                    label={l`Close Friends`}
+                    disabled={unsupported}>
                     {() => (
                       <AudienceChoice
                         icon={HeartIcon}
                         title={l`Close Friends`}
-                        note={l`Only mutuals you've selected can see and interact with your post`}
+                        note={
+                          unsupported
+                            ? unavailable
+                            : l`Only mutuals you've selected can see and interact with your post`
+                        }
+                        disabled={unsupported}
                       />
                     )}
                   </Toggle.Item>
                 )}
               </View>
             </Toggle.Group>
-            {audience === 'closeFriends' && (
+            {audience !== 'public' && (
               <Button
-                testID="audienceReviewCloseFriendsButton"
-                label={l`Review Close Friends`}
+                testID={
+                  audience === 'mutuals'
+                    ? 'audienceReviewMutualsButton'
+                    : 'audienceReviewCloseFriendsButton'
+                }
+                label={reviewLabel}
                 size="large"
                 color="secondary"
                 onPress={() => control.close(reviewControl.open)}>
-                <ButtonText>
-                  <Trans>Review Close Friends</Trans>
-                </ButtonText>
+                <ButtonText>{reviewLabel}</ButtonText>
               </Button>
             )}
             <Button
@@ -212,7 +241,11 @@ export function AudienceBtn({
       </Dialog.Outer>
       <Dialog.Outer control={reviewControl} nativeOptions={{fullHeight: true}}>
         <Dialog.Handle />
-        <CloseFriendsPicker inDialog />
+        {audience === 'mutuals' ? (
+          <MutualsList inDialog />
+        ) : (
+          <CloseFriendsPicker inDialog />
+        )}
       </Dialog.Outer>
     </>
   )
@@ -222,14 +255,16 @@ function AudienceChoice({
   icon: Icon,
   title,
   note,
+  disabled,
 }: {
   icon: React.ComponentType<SVGIconProps>
   title: string
   note: string
+  disabled?: boolean
 }) {
   const t = useTheme()
   return (
-    <View style={[a.flex_1, a.gap_2xs]}>
+    <View style={[a.flex_1, a.gap_2xs, disabled && {opacity: 0.5}]}>
       <View style={[a.flex_row, a.align_center, a.gap_sm]}>
         <Icon size="lg" style={[t.atoms.text_contrast_medium]} />
         <Text style={[a.flex_1, a.text_md, a.font_medium]}>{title}</Text>

@@ -19,6 +19,7 @@ import {
   SpacePermissionError,
   spacePutRecord,
   spaceRepostIfSpace,
+  spacesSupported,
   SpaceSwapError,
   spaceUnlike,
   spaceUnlikeIfSpace,
@@ -592,5 +593,75 @@ describe('a repost of a space post', () => {
 
     expect(spaceRepostIfSpace(client, PUBLIC_POST, 'bafy')).toBeNull()
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe('whether a pds serves spaces', () => {
+  const MUTUALS = 'at:space/did:plc:me/community.blacksky.audience/mutuals'
+  const methods = (...values: string[]) => ({
+    methods: values.map(value => ({value})),
+  })
+
+  it('takes a pds that describes itself at its word, and asks nothing more', async () => {
+    const {client, calls} = clientWith({
+      body: methods(
+        'com.atproto.simplespace.createSpace',
+        'com.atproto.space.createRecord',
+      ),
+    })
+
+    await expect(spacesSupported(client, MUTUALS)).resolves.toBe(true)
+    expect(calls.map(call => call.path)).toEqual([
+      '/xrpc/community.lexicon.service.describe?',
+    ])
+    expect(calls[0].method).toBe('GET')
+  })
+
+  it('is no for a pds that describes itself without the space methods', async () => {
+    const {client, calls} = clientWith({
+      body: methods('com.atproto.repo.createRecord'),
+    })
+
+    await expect(spacesSupported(client, MUTUALS)).resolves.toBe(false)
+    expect(calls).toHaveLength(1)
+  })
+
+  it.each([
+    [{status: 200, body: {uri: 'at:space/record', cid: 'bafy'}}, true],
+    [{status: 400, body: {error: 'RecordNotFound'}}, true],
+    [{status: 403, body: {error: 'InsufficientScope'}}, true],
+    [{status: 404, body: {error: 'SpaceNotFound'}}, true],
+    [{status: 404, body: {}}, false],
+    [{status: 501, body: {error: 'MethodNotImplemented'}}, false],
+    [{status: 400, body: {error: 'MethodNotImplemented'}}, false],
+  ])(
+    'asks a pds that does not describe itself for a record: %j is %s',
+    async (answer, supported) => {
+      const {client, calls} = clientWith([
+        {status: 501, body: {error: 'MethodNotImplemented'}},
+        answer,
+      ])
+
+      await expect(spacesSupported(client, MUTUALS)).resolves.toBe(supported)
+      expect(calls[1].path).toBe(
+        `/xrpc/com.atproto.space.getRecord?${new URLSearchParams({
+          space: MUTUALS,
+          repo: 'did:plc:me',
+          collection: POST_COLLECTION,
+          rkey: 'self',
+        })}`,
+      )
+      expect(calls[1].headers).toEqual({})
+    },
+  )
+
+  it('asks for a record when the description lists no methods', async () => {
+    const {client, calls} = clientWith([
+      {body: {roles: ['pds']}},
+      {status: 400, body: {error: 'RecordNotFound'}},
+    ])
+
+    await expect(spacesSupported(client, MUTUALS)).resolves.toBe(true)
+    expect(calls).toHaveLength(2)
   })
 })

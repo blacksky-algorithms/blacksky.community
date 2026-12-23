@@ -25,6 +25,7 @@ export const SPACE_GET_RECORD = 'com.atproto.space.getRecord'
 export const SPACE_PUT_RECORD = 'com.atproto.space.putRecord'
 export const SPACE_CREATE_SPACE = 'com.atproto.simplespace.createSpace'
 export const SPACE_DELETE_SPACE = 'com.atproto.simplespace.deleteSpace'
+export const SERVICE_DESCRIBE = 'community.lexicon.service.describe'
 
 export const POST_COLLECTION = 'app.bsky.feed.post'
 export const LIKE_COLLECTION = 'app.bsky.feed.like'
@@ -120,6 +121,39 @@ function failure(response: Response, body: XrpcErrorBody): never {
     throw new SpacePermissionError(message)
   }
   throw new Error(message)
+}
+
+const unimplemented = (response: Response, body: XrpcErrorBody): boolean =>
+  response.status === 501 ||
+  body.error === 'MethodNotImplemented' ||
+  (response.status === 404 && !body.error)
+
+/**
+ * Whether the account's PDS serves the space methods. A PDS that describes
+ * itself is taken at its word. Any other is asked for a record: one that
+ * refuses for a reason other than not knowing the method serves them.
+ */
+export async function spacesSupported(
+  client: Client,
+  space: string,
+): Promise<boolean> {
+  const described = await spaceQuery(client, SERVICE_DESCRIBE, {})
+  if (described.ok) {
+    const {methods} = (await described.json().catch(() => ({}))) as {
+      methods?: {value?: string}[]
+    }
+    if (Array.isArray(methods)) {
+      const served = new Set(methods.map(method => method.value))
+      return served.has(SPACE_CREATE_SPACE) && served.has(SPACE_CREATE_RECORD)
+    }
+  }
+  const response = await spaceQuery(client, SPACE_GET_RECORD, {
+    space,
+    repo: authenticatedRepo(client),
+    collection: POST_COLLECTION,
+    rkey: 'self',
+  })
+  return response.ok || !unimplemented(response, await errorBody(response))
 }
 
 async function existingRecord(

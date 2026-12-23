@@ -17,13 +17,6 @@ jest.mock('@lingui/react', () => ({
   }),
   Trans: ({message, id}: {message?: string; id: string}) => message ?? id,
 }))
-jest.mock('#/alf', () => ({atoms: new Proxy({}, {get: () => ({})})}))
-jest.mock('#/lib/hooks/useInitialNumToRender', () => ({
-  useInitialNumToRender: () => 10,
-}))
-jest.mock('#/lib/strings/errors', () => ({
-  cleanError: (error?: Error | null) => error?.message ?? '',
-}))
 jest.mock('#/view/screens/NotFound', () => {
   const {View} = require('react-native')
   return {NotFoundScreen: () => <View testID="notFoundView" />}
@@ -31,59 +24,9 @@ jest.mock('#/view/screens/NotFound', () => {
 jest.mock('#/state/queries/audience', () => ({
   useMutualsQuery: (q?: string) => mockUseMutualsQuery(q),
 }))
-jest.mock('#/view/com/profile/ProfileCard', () => {
-  const {Text} = require('react-native')
-  return {
-    ProfileCardWithFollowBtn: ({profile}: {profile: {handle: string}}) => (
-      <Text testID="mutual">{profile.handle}</Text>
-    ),
-  }
-})
-jest.mock('#/view/com/util/List', () => {
+jest.mock('#/components/audience/MutualsList', () => {
   const {View} = require('react-native')
-  return {
-    List: ({
-      data,
-      renderItem,
-    }: {
-      data: unknown[]
-      renderItem: (row: {item: unknown; index: number}) => React.ReactNode
-    }) => <View>{data.map((item, index) => renderItem({item, index}))}</View>,
-  }
-})
-jest.mock('#/components/forms/SearchInput', () => {
-  const {TextInput} = require('react-native')
-  return {
-    SearchInput: ({
-      testID,
-      label,
-      value,
-      onChangeText,
-    }: {
-      testID: string
-      label: string
-      value: string
-      onChangeText: (text: string) => void
-    }) => (
-      <TextInput
-        accessibilityHint="Filters the list"
-        accessibilityLabel={label}
-        onChangeText={onChangeText}
-        testID={testID}
-        value={value}
-      />
-    ),
-  }
-})
-jest.mock('#/components/icons/PeopleRemove2', () => ({}))
-jest.mock('#/components/Lists', () => {
-  const {Text} = require('react-native')
-  return {
-    ListFooter: () => null,
-    ListMaybePlaceholder: ({emptyMessage}: {emptyMessage: string}) => (
-      <Text testID="placeholder">{emptyMessage}</Text>
-    ),
-  }
+  return {MutualsList: () => <View testID="mutualsList" />}
 })
 jest.mock('#/components/Layout', () => {
   const {Text, View} = require('react-native')
@@ -112,15 +55,6 @@ jest.mock('#/components/Layout', () => {
 import {ManageMutualsScreen} from '../ManageMutuals'
 
 const PROPS = {} as React.ComponentProps<typeof ManageMutualsScreen>
-const answer = (pages?: unknown[]) => ({
-  data: pages ? {pages} : undefined,
-  isLoading: false,
-  isFetchingNextPage: false,
-  hasNextPage: false,
-  fetchNextPage: jest.fn(),
-  error: null,
-  refetch: jest.fn(),
-})
 
 describe('ManageMutualsScreen', () => {
   beforeEach(() => {
@@ -136,27 +70,23 @@ describe('ManageMutualsScreen', () => {
     expect(mockUseMutualsQuery).not.toHaveBeenCalled()
   })
 
-  it('lists the mutuals in the order they come, with how many there are', () => {
-    mockUseMutualsQuery.mockReturnValue(
-      answer([
-        {count: 2, mutuals: [{did: 'did:plc:bob', handle: 'bob.test'}]},
-        {mutuals: [{did: 'did:plc:carol', handle: 'carol.test'}]},
-      ]),
-    )
+  it('shows the mutuals with how many there are', () => {
+    mockUseMutualsQuery.mockReturnValue({
+      data: {pages: [{count: 2, mutuals: []}]},
+    })
     const view = render(<ManageMutualsScreen {...PROPS} />)
 
-    expect(
-      view.getAllByTestId('mutual').map(row => row.props.children as string),
-    ).toEqual(['bob.test', 'carol.test'])
+    expect(view.getByTestId('mutualsList')).toBeTruthy()
     expect(view.getByTestId('mutualsCount')).toBeTruthy()
+    // The count is of everyone, not of a search.
+    expect(mockUseMutualsQuery).toHaveBeenCalledWith(undefined)
   })
 
-  it('says so when there are none', () => {
-    mockUseMutualsQuery.mockReturnValue(answer([{count: 0, mutuals: []}]))
+  it('shows no count until it is known', () => {
+    mockUseMutualsQuery.mockReturnValue({data: undefined})
     const view = render(<ManageMutualsScreen {...PROPS} />)
 
-    expect(view.getByTestId('placeholder').props.children).toContain(
-      'You have no mutuals yet',
-    )
+    expect(view.getByTestId('mutualsList')).toBeTruthy()
+    expect(view.queryByTestId('mutualsCount')).toBeNull()
   })
 })

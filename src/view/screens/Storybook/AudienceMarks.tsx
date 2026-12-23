@@ -2,7 +2,12 @@ import {View} from 'react-native'
 
 import {PreviewableUserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a} from '#/alf'
-import {type Audience, AudienceIndicator} from '#/components/AudienceBadge'
+import {
+  type Audience,
+  AudienceBadge,
+  AudienceIndicator,
+  InteractionLimited,
+} from '#/components/AudienceBadge'
 import {ArrowShareRight_Stroke2_Corner2_Rounded as ArrowShareRightIcon} from '#/components/icons/ArrowShareRight'
 import {Bookmark_Stroke2_Corner0_Rounded as BookmarkIcon} from '#/components/icons/Bookmark'
 import {DisabledControlButton} from '#/components/PostControls/DisabledControlButton'
@@ -61,6 +66,11 @@ export function AudienceMarks() {
           label="Sharing disabled"
           icon={ArrowShareRightIcon}
         />
+      </View>
+      <View style={[a.flex_row, a.align_center, a.gap_md]}>
+        <AudienceBadge isReply {...MUTUALS} />
+        <AudienceBadge isReply {...CLOSE_FRIENDS} />
+        <InteractionLimited isLimitedView {...MUTUALS} />
       </View>
     </View>
   )

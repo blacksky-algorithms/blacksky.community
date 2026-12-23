@@ -40,6 +40,8 @@ interface PostMetaOpts {
   post?: {uri: string; viewer?: unknown}
   /** The size of the author's avatar drawn beside this, which carries the mark for close friends when it is large enough. */
   authorAvatarSize?: number
+  /** Leaves the handle out, as a feed row does. */
+  hideHandle?: boolean
 }
 
 let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
@@ -105,8 +107,9 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 a.font_semi_bold,
                 t.atoms.text,
                 a.leading_tight,
-                a.flex_shrink_0,
-                {maxWidth: '70%'},
+                opts.hideHandle
+                  ? a.flex_shrink
+                  : [a.flex_shrink_0, {maxWidth: '70%'}],
                 web({direction: 'ltr', unicodeBidi: 'isolate'}),
               ]}>
               {forceLTR(
@@ -129,22 +132,24 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 <AudienceIndicator {...audience} />
               </View>
             )}
-            <MaybeLinkText
-              emoji
-              numberOfLines={1}
-              to={profileLink}
-              label={_(msg`View profile`)}
-              disableMismatchWarning
-              disableUnderline
-              onPress={opts.linkDisabled ? undefined : onBeforePressAuthor}
-              style={[
-                a.text_md,
-                t.atoms.text_contrast_medium,
-                a.leading_tight,
-                {flexShrink: 10},
-              ]}>
-              {NON_BREAKING_SPACE + sanitizeHandle(handle, '@')}
-            </MaybeLinkText>
+            {!opts.hideHandle && (
+              <MaybeLinkText
+                emoji
+                numberOfLines={1}
+                to={profileLink}
+                label={_(msg`View profile`)}
+                disableMismatchWarning
+                disableUnderline
+                onPress={opts.linkDisabled ? undefined : onBeforePressAuthor}
+                style={[
+                  a.text_md,
+                  t.atoms.text_contrast_medium,
+                  a.leading_tight,
+                  {flexShrink: 10},
+                ]}>
+                {NON_BREAKING_SPACE + sanitizeHandle(handle, '@')}
+              </MaybeLinkText>
+            )}
           </View>
         </ProfileHoverCard>
 

@@ -40,7 +40,11 @@ import {
 } from '#/screens/PostThread/const'
 import {atoms as a, useTheme} from '#/alf'
 import {isMarkedBesideName} from '#/components/audience/CloseFriendsAvatarMark'
-import {AudienceIndicator, audienceOf} from '#/components/AudienceBadge'
+import {
+  AudienceIndicator,
+  audienceOf,
+  InteractionLimited,
+} from '#/components/AudienceBadge'
 import {Button} from '#/components/Button'
 import {DebugFieldDisplay} from '#/components/DebugFieldDisplay'
 import {CalendarClock_Stroke2_Corner0_Rounded as CalendarClockIcon} from '#/components/icons/CalendarClock'
@@ -384,11 +388,13 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                         interactive
                       />
                     </View>
-                    {isMarkedBesideName(audience, 42) && (
-                      <View style={[a.pl_xs]}>
-                        <AudienceIndicator {...audience} />
-                      </View>
-                    )}
+                    {/* A quoted author is told beside the date instead. */}
+                    {!audience?.isLimitedView &&
+                      isMarkedBesideName(audience, 42) && (
+                        <View style={[a.pl_xs]}>
+                          <AudienceIndicator {...audience} />
+                        </View>
+                      )}
                   </View>
                   <Text
                     style={[
@@ -581,6 +587,7 @@ function ExpandedPostDetails({
   const t = useTheme()
   const {i18n} = useLingui()
   const isRootPost = !('reply' in post.record)
+  const audience = audienceOf(post)
 
   return (
     <View style={[a.gap_md, a.pt_md, a.align_start]}>
@@ -592,6 +599,7 @@ function ExpandedPostDetails({
         {isRootPost && !isAudienceRecordUri(post.uri) && (
           <WhoCanReply post={post} isThreadAuthor={isThreadAuthor} />
         )}
+        {audience?.isLimitedView && <InteractionLimited {...audience} />}
       </View>
     </View>
   )

@@ -54,7 +54,7 @@ export function PostControlButton({
       a.align_center,
       a.gap_xs,
       a.bg_transparent,
-      {padding: 5},
+      {padding: 4},
     ],
     [],
   )

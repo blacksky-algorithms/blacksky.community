@@ -8,11 +8,14 @@ import {
   isLimitedView,
 } from '#/lib/api/audience'
 import {sanitizeHandle} from '#/lib/strings/handles'
-import {atoms as a, useTheme} from '#/alf'
-import {ChevronBottom_Stroke2_Corner0_Rounded as ChevronDown} from '#/components/icons/Chevron'
+import {atoms as a, tokens, useTheme} from '#/alf'
+import {GradientFill} from '#/components/GradientFill'
 import {Group3_Stroke2_Corner0_Rounded as GroupIcon} from '#/components/icons/Group'
 import {Handshake_Stroke2_Corner2_Rounded as HandshakeIcon} from '#/components/icons/Handshake'
-import {Heart2_Filled_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
+import {
+  Heart2_Filled_Stroke2_Corner0_Rounded as HeartIcon,
+  Heart2_Stroke2_Corner0_Rounded as HeartOutlineIcon,
+} from '#/components/icons/Heart2'
 import * as Tooltip from '#/components/Tooltip'
 import {Text} from '#/components/Typography'
 
@@ -33,12 +36,17 @@ export function useAudienceNote({
   isCloseFriends,
 }: Audience): string {
   const {t: l} = useLingui()
-  if (isLimitedView) {
-    return isCloseFriends
-      ? l`You can see this post because it quotes yours. Its replies are for the author's close friends.`
-      : l`You can see this post because it quotes yours. Its replies are for the author's mutuals.`
-  }
   const owner = ownerHandle && sanitizeHandle(ownerHandle, '@')
+  if (isLimitedView) {
+    if (owner) {
+      return isCloseFriends
+        ? l`Close Friends of ${owner} can interact`
+        : l`Mutuals of ${owner} can interact`
+    }
+    return isCloseFriends
+      ? l`Close Friends of the author can interact`
+      : l`Mutuals of the author can interact`
+  }
   if (isCloseFriends) {
     if (owner) {
       return isReply
@@ -65,7 +73,7 @@ export function useAudienceLabel({
   isCloseFriends,
 }: Audience): string {
   const {t: l} = useLingui()
-  if (isLimitedView) return l`Limited view`
+  if (isLimitedView) return l`Interaction limited`
   return isCloseFriends ? l`Close Friends` : l`Mutuals`
 }
 
@@ -127,7 +135,8 @@ export function AudienceIndicator(props: Audience) {
   )
 }
 
-export function AudienceBadge(props: Audience) {
+/** Tells a quoted author, beside the post's date, who can interact with it. */
+export function InteractionLimited(props: Audience) {
   const t = useTheme()
   const [visible, setVisible] = useState(false)
   const label = useAudienceLabel(props)
@@ -139,37 +148,85 @@ export function AudienceBadge(props: Audience) {
     <Tooltip.Outer
       visible={visible}
       onVisibleChange={setVisible}
-      position="bottom">
+      position="top">
+      <Tooltip.Target>
+        <Pressable
+          testID="interactionLimited"
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityHint={note}
+          hitSlop={8}
+          onPress={() => setVisible(v => !v)}
+          style={[a.flex_row, a.align_center, a.gap_xs]}>
+          <GroupIcon width={16} fill={t.palette.contrast_400} />
+          <Text
+            style={[a.text_sm, a.leading_tight, t.atoms.text_contrast_medium]}>
+            {label}
+          </Text>
+        </Pressable>
+      </Tooltip.Target>
+      <Tooltip.BubbleText label={note}>{note}</Tooltip.BubbleText>
+    </Tooltip.Outer>
+  )
+}
+
+/** The pill that names the audience a reply goes to. A press says who can see it. */
+export function AudienceBadge(props: Audience) {
+  const t = useTheme()
+  const [visible, setVisible] = useState(false)
+  const label = useAudienceLabel(props)
+  const note = useAudienceNote(props)
+  const color = props.isCloseFriends ? t.palette.white : t.atoms.text.color
+
+  useEffect(() => () => setVisible(false), [])
+
+  const onPress = (e: GestureResponderEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setVisible(v => !v)
+  }
+
+  return (
+    <Tooltip.Outer
+      visible={visible}
+      onVisibleChange={setVisible}
+      position="top">
       <Tooltip.Target>
         <Pressable
           testID="audienceBadge"
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityHint={note}
-          onPress={() => setVisible(v => !v)}
+          hitSlop={8}
+          onPress={onPress}
           style={[
-            a.flex_row,
-            a.align_center,
-            a.gap_xs,
-            a.px_sm,
-            a.py_2xs,
             a.rounded_full,
-            {backgroundColor: t.palette.primary_500},
+            a.overflow_hidden,
+            !props.isCloseFriends && t.atoms.bg_contrast_50,
           ]}>
-          {props.isCloseFriends ? (
-            <HeartIcon width={14} fill="#FFFFFF" />
-          ) : (
-            <GroupIcon width={14} fill="#FFFFFF" />
+          {props.isCloseFriends && (
+            <GradientFill gradient={tokens.gradients.primary} />
           )}
-          <ChevronDown width={10} fill="#FFFFFF" />
+          {/* On web the positioned gradient paints over an unpositioned sibling, whatever their order. */}
+          <View
+            style={[
+              a.flex_row,
+              a.align_center,
+              a.gap_xs,
+              a.px_sm,
+              a.py_2xs,
+              {position: 'relative'},
+            ]}>
+            {props.isCloseFriends ? (
+              <HeartOutlineIcon width={12} fill={color} />
+            ) : (
+              <HandshakeIcon width={12} fill={color} />
+            )}
+            <Text style={[a.text_xs, a.font_semi_bold, {color}]}>{label}</Text>
+          </View>
         </Pressable>
       </Tooltip.Target>
-      <Tooltip.Content label={label}>
-        <View style={[a.gap_xs, {maxWidth: 260}]}>
-          <Text style={[a.font_bold]}>{label}</Text>
-          <Text style={[t.atoms.text_contrast_high]}>{note}</Text>
-        </View>
-      </Tooltip.Content>
+      <Tooltip.BubbleText label={note}>{note}</Tooltip.BubbleText>
     </Tooltip.Outer>
   )
 }

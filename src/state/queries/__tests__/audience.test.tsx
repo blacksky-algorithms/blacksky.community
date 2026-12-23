@@ -16,6 +16,7 @@ import {
   useAudienceAppRuleQuery,
   useAudienceAppsQuery,
   useAudienceSpaceQuery,
+  useAudienceSupportedQuery,
   useChooseCloseFriendsMutation,
   useCloseFriendsLeftQuery,
   useCloseFriendsQuery,
@@ -44,6 +45,7 @@ const CAROL = {did: 'did:plc:carol', handle: 'carol.test'}
 const mockFetchMutuals = jest.fn()
 const mockFetchSpace = jest.fn()
 const mockDeleteSpace = jest.fn()
+const mockSupported = jest.fn()
 const mockFetchApps = jest.fn()
 const mockFetchRule = jest.fn()
 const mockRevoke = jest.fn()
@@ -80,6 +82,7 @@ jest.mock('#/lib/api/audience', () => ({
   removeCloseFriend: (...args: unknown[]) => mockRemove(...args),
   leaveCloseFriends: (...args: unknown[]) => mockLeave(...args),
   fetchCloseFriendsLeft: (...args: unknown[]) => mockFetchLeft(...args),
+  audienceSpaceUri: (did: string, skey: string) => `space:${did}:${skey}`,
   MUTUALS: 'mutuals',
   CLOSE_FRIENDS: 'close-friends',
   LISTS: 'lists',
@@ -98,6 +101,7 @@ jest.mock('#/analytics', () => ({
 }))
 jest.mock('#/lib/api/space-write', () => ({
   spaceDeleteSpace: (...args: unknown[]) => mockDeleteSpace(...args),
+  spacesSupported: (...args: unknown[]) => mockSupported(...args),
 }))
 jest.mock('#/state/session', () => ({
   useAppviewClient: () => mockAppview,
@@ -272,6 +276,36 @@ describe('audience queries', () => {
       queryClient.getQueryData(audienceSpaceQueryKey(ME, 'close-friends')),
     ).toBe(CHOSEN)
     expect(queryClient.getQueryData(mutualsSpaceQueryKey(ME))).toBeUndefined()
+  })
+
+  it.each([true, false])(
+    'asks the account’s own host whether it can hold posts for an audience: %s',
+    async supported => {
+      mockSupported.mockResolvedValue(supported)
+      const {result} = render(() => useAudienceSupportedQuery())
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+      expect(result.current.data).toBe(supported)
+      expect(mockSupported).toHaveBeenCalledWith(mockPds, `space:${ME}:mutuals`)
+    },
+  )
+
+  it('does not know what the host can do when it could not be asked', async () => {
+    mockSupported.mockRejectedValue(new Error('offline'))
+    const {result} = render(() => useAudienceSupportedQuery())
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+
+    expect(result.current.data).toBeUndefined()
+  })
+
+  it('does not ask the host when told not to, or while nobody is signed in', () => {
+    render(() => useAudienceSupportedQuery(false))
+    mockDid = undefined
+    render(() => useAudienceSupportedQuery())
+
+    expect(mockSupported).not.toHaveBeenCalled()
   })
 
   it('does not ask for a space it was told to leave alone', () => {

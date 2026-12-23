@@ -52,6 +52,8 @@ import {RepostButton} from './RepostButton'
 import {RepostDisabledButton} from './RepostDisabledButton'
 import {ShareMenuButton} from './ShareMenu'
 
+const CONTROL_GAP = 10
+
 let PostControls = ({
   big,
   post,
@@ -113,6 +115,9 @@ let PostControls = ({
   )
   const limitedView = isLimitedView(post)
   const replyDisabled = post.viewer?.replyDisabled || limitedView
+  // A quoted author keeps a like they gave while they could, so that it can be undone.
+  const likeDisabled = limitedView && !post.viewer?.like
+  const repostCount = (post.repostCount ?? 0) + (post.quoteCount ?? 0)
   const {gtPhone} = useBreakpoints()
   const formatPostStatCount = useFormatPostStatCount()
 
@@ -239,12 +244,10 @@ let PostControls = ({
         a.gap_md,
         style,
       ]}>
-      <View style={[a.flex_row, a.flex_1, {maxWidth: 320}]}>
+      <View style={[a.flex_row, a.flex_1, {gap: CONTROL_GAP}]}>
         <View
           style={[
-            a.flex_1,
-            a.align_start,
-            {marginLeft: big ? -2 : -6},
+            {marginLeft: big ? -2 : -5},
             replyDisabled ? {opacity: 0.6} : undefined,
           ]}>
           <PostControlButton
@@ -280,14 +283,17 @@ let PostControls = ({
             )}
           </PostControlButton>
         </View>
-        <View style={[a.flex_1, a.align_start]}>
+        <View>
           {audienceRepostOff(post) ? (
-            <RepostDisabledButton big={big} />
+            <RepostDisabledButton
+              big={big}
+              count={repostCount ? formatPostStatCount(repostCount) : undefined}
+            />
           ) : (
             // An earlier repost of a Mutuals post keeps the button so that it can be undone.
             <RepostButton
               isReposted={!!post.viewer?.repost}
-              repostCount={(post.repostCount ?? 0) + (post.quoteCount ?? 0)}
+              repostCount={repostCount}
               onRepost={() => void onRepost()}
               onQuote={onQuote}
               big={big}
@@ -298,7 +304,7 @@ let PostControls = ({
             />
           )}
         </View>
-        <View style={[a.flex_1, a.align_start]}>
+        <View style={likeDisabled ? {opacity: 0.6} : undefined}>
           <PostControlButton
             testID="likeBtn"
             big={big}
@@ -341,8 +347,6 @@ let PostControls = ({
             />
           </PostControlButton>
         </View>
-        {/* Spacer! */}
-        <View />
       </View>
       <View
         style={[
@@ -455,17 +459,16 @@ export function PostControlsSkeleton({
   return (
     <Skele.Row
       style={[a.flex_row, a.justify_between, a.align_center, a.gap_md, style]}>
-      <View style={[a.flex_row, a.flex_1, {maxWidth: 320}]}>
-        <View
-          style={[itemStyles, a.flex_1, a.align_start, {marginLeft: -padding}]}>
+      <View style={[a.flex_row, a.flex_1, {gap: CONTROL_GAP}]}>
+        <View style={[itemStyles, {marginLeft: -padding}]}>
           <Skele.Pill blend size={size} />
         </View>
 
-        <View style={[itemStyles, a.flex_1, a.align_start]}>
+        <View style={itemStyles}>
           <Skele.Pill blend size={size} />
         </View>
 
-        <View style={[itemStyles, a.flex_1, a.align_start]}>
+        <View style={itemStyles}>
           <Skele.Pill blend size={size} />
         </View>
       </View>
@@ -498,8 +501,7 @@ function useSecondaryControlSpacingStyles({
 }) {
   return useMemo(() => {
     let gap = 0 // default, we want `gap` to be defined on the resulting object
-    if (variant !== 'compact') gap = a.gap_xs.gap
-    if (big || gtPhone) gap = a.gap_sm.gap
+    if (variant !== 'compact' || big || gtPhone) gap = CONTROL_GAP
     return {gap}
   }, [variant, big, gtPhone])
 }
