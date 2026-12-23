@@ -208,7 +208,7 @@ let PostMenuItems = ({
   // would announce it.
   const isAudiencePost = isAudienceRecordUri(postUri)
   // Someone chosen as a close friend can take themselves off the list.
-  const closeFriendsOwner = closeFriendsToLeave(postUri, currentAccount?.did)
+  const closeFriendsOwner = closeFriendsToLeave(post, currentAccount?.did)
   const {mutate: leaveCloseFriends} = useLeaveCloseFriendsMutation()
   const leaveCloseFriendsControl = useDialogControl()
   const onLeaveCloseFriends = () => {

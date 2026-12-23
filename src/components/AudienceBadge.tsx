@@ -34,7 +34,9 @@ function useAudienceNote({
 }: Audience): string {
   const {t: l} = useLingui()
   if (isLimitedView) {
-    return l`You can see this post because it quotes yours. Its replies are for the author's mutuals.`
+    return isCloseFriends
+      ? l`You can see this post because it quotes yours. Its replies are for the author's close friends.`
+      : l`You can see this post because it quotes yours. Its replies are for the author's mutuals.`
   }
   const owner = ownerHandle && sanitizeHandle(ownerHandle, '@')
   if (isCloseFriends) {

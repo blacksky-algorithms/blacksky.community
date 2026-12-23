@@ -80,12 +80,15 @@ export const audienceKindOf = (uri: unknown): AudienceKind | undefined => {
 export const isCloseFriendsUri = (uri: unknown): boolean =>
   audienceKindOf(uri) === CLOSE_FRIENDS
 
-/** Whose close friends `viewer` can take themselves out of, seeing the record at `uri`: its owner, when that is someone else. */
+/** Whose close friends `viewer` can take themselves out of, seeing `post`: its owner, when that is someone else who chose them. */
 export const closeFriendsToLeave = (
-  uri: unknown,
+  post: {uri: unknown; viewer?: unknown},
   viewer: string | undefined,
 ): string | undefined => {
-  const owner = isCloseFriendsUri(uri) ? audienceOwnerOf(uri) : undefined
+  if (isLimitedView(post)) return undefined
+  const owner = isCloseFriendsUri(post.uri)
+    ? audienceOwnerOf(post.uri)
+    : undefined
   return viewer && owner !== viewer ? owner : undefined
 }
 

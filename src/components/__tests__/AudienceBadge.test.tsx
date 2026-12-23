@@ -123,6 +123,18 @@ describe('AudienceBadge', () => {
       ),
     ).toBeTruthy()
   })
+
+  it('names close friends to a quoted author when the post is for them', () => {
+    const {getByText} = render(
+      <AudienceBadge ownerHandle="alice.test" isLimitedView isCloseFriends />,
+    )
+
+    expect(
+      getByText(
+        "You can see this post because it quotes yours. Its replies are for the author's close friends.",
+      ),
+    ).toBeTruthy()
+  })
 })
 
 describe('AudienceIndicator', () => {

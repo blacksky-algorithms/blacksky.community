@@ -183,19 +183,26 @@ describe('audience spaces', () => {
     const post = `${forFriends}/${ALICE}/app.bsky.feed.post/3kpost`
     const reply = `${forFriends}-3kabc2defgh2a/did:plc:bob/app.bsky.feed.post/3k`
 
-    expect(closeFriendsToLeave(post, 'did:plc:bob')).toBe(ALICE)
-    expect(closeFriendsToLeave(reply, 'did:plc:bob')).toBe(ALICE)
-    expect(closeFriendsToLeave(post, ALICE)).toBeUndefined()
-    expect(closeFriendsToLeave(post, undefined)).toBeUndefined()
+    expect(closeFriendsToLeave({uri: post}, 'did:plc:bob')).toBe(ALICE)
+    expect(closeFriendsToLeave({uri: reply}, 'did:plc:bob')).toBe(ALICE)
+    expect(closeFriendsToLeave({uri: post}, ALICE)).toBeUndefined()
+    expect(closeFriendsToLeave({uri: post}, undefined)).toBeUndefined()
+    // One who only sees a post that quotes theirs was not chosen.
     expect(
       closeFriendsToLeave(
-        `${MUTUALS}/${ALICE}/app.bsky.feed.post/3kpost`,
+        {uri: post, viewer: {limitedView: true}},
         'did:plc:bob',
       ),
     ).toBeUndefined()
     expect(
       closeFriendsToLeave(
-        'at://did:plc:a/app.bsky.feed.post/3k',
+        {uri: `${MUTUALS}/${ALICE}/app.bsky.feed.post/3kpost`},
+        'did:plc:bob',
+      ),
+    ).toBeUndefined()
+    expect(
+      closeFriendsToLeave(
+        {uri: 'at://did:plc:a/app.bsky.feed.post/3k'},
         'did:plc:bob',
       ),
     ).toBeUndefined()
