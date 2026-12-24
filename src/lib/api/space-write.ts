@@ -148,7 +148,12 @@ export async function spacesSupported(client: Client): Promise<boolean> {
     }
   }
   const response = await spaceQuery(client, SPACE_CREATE_SPACE, {})
-  return !unserved(response, await errorBody(response))
+  if (unserved(response, await errorBody(response))) return false
+  // A PDS that is busy or failing has said nothing about the method.
+  if (response.status === 429 || response.status >= 500) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return true
 }
 
 async function existingRecord(

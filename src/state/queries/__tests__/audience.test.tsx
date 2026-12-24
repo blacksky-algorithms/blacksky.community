@@ -83,6 +83,7 @@ jest.mock('#/lib/api/audience', () => ({
   removeCloseFriend: (...args: unknown[]) => mockRemove(...args),
   leaveCloseFriends: (...args: unknown[]) => mockLeave(...args),
   fetchCloseFriendsLeft: (...args: unknown[]) => mockFetchLeft(...args),
+  closeFriendsOffered: () => mockCloseFriendsOffered,
   MUTUALS: 'mutuals',
   CLOSE_FRIENDS: 'close-friends',
   LISTS: 'lists',
@@ -103,6 +104,7 @@ jest.mock('#/lib/api/space-write', () => ({
   spaceDeleteSpace: (...args: unknown[]) => mockDeleteSpace(...args),
   spacesSupported: (...args: unknown[]) => mockSupported(...args),
 }))
+let mockCloseFriendsOffered = true
 let mockStored: string | undefined
 const mockStore = jest.fn()
 const mockStoredAt = jest.fn()
@@ -153,6 +155,7 @@ describe('audience queries', () => {
     }
     mockDid = ME
     mockStored = undefined
+    mockCloseFriendsOffered = true
   })
 
   it('reads the mutuals a page at a time, and finds them for the follow button', async () => {
@@ -343,6 +346,18 @@ describe('audience queries', () => {
     await waitFor(() => expect(result.current.supported).toBe(true))
 
     expect(result.current.remembered).toBe('closeFriends')
+    expect(mockStore).not.toHaveBeenCalled()
+  })
+
+  it('starts a post for the public while close friends are not offered, and forgets nothing', async () => {
+    mockStored = 'closeFriends'
+    mockCloseFriendsOffered = false
+    mockSupported.mockResolvedValue(true)
+    const {result} = render(() => useRememberedAudience())
+
+    await waitFor(() => expect(result.current.supported).toBe(true))
+
+    expect(result.current.remembered).toBe('public')
     expect(mockStore).not.toHaveBeenCalled()
   })
 

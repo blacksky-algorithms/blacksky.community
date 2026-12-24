@@ -109,6 +109,8 @@ export function useRememberedAudience(enabled = true) {
     'lastAudience',
   ])
   const {data: supported} = useAudienceSupportedQuery(enabled)
+  const closeFriendsEnabled = useCloseFriendsEnabled()
+  const offered = stored !== 'closeFriends' || closeFriendsEnabled
 
   useEffect(() => {
     if (supported === false && stored !== 'public') setStored('public')
@@ -117,7 +119,8 @@ export function useRememberedAudience(enabled = true) {
   const remember = (audience: PostAudience) => {
     if (audience === 'public' || supported) setStored(audience)
   }
-  const remembered: PostAudience = supported === false ? 'public' : stored
+  const remembered: PostAudience =
+    supported === false || !offered ? 'public' : stored
   return {remembered, remember, supported}
 }
 
