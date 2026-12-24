@@ -473,6 +473,13 @@ export const ComposePost = ({
     createComposerState,
   )
 
+  // The PDS can answer after the composer has opened.
+  useEffect(() => {
+    if (startAudience !== 'public') {
+      composerDispatch({type: 'start_audience', audience: startAudience})
+    }
+  }, [startAudience])
+
   const thread = composerState.thread
   const spaceTarget =
     thread.communitySpaceUri ??
