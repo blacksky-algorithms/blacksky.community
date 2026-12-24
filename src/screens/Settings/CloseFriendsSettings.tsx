@@ -46,7 +46,13 @@ function CloseFriendsSettings() {
   const onDelete = () => {
     if (!space) return
     deleteSpace(space, {
-      onSuccess: () => Toast.show(l`Your posts for close friends were deleted`),
+      onSuccess: () =>
+        Toast.show(
+          <Toast.Outer>
+            <Toast.Icon icon={TrashIcon} />
+            <Toast.Text>{l`Close Friends posts deleted`}</Toast.Text>
+          </Toast.Outer>,
+        ),
       onError: error => Toast.show(cleanError(error), {type: 'error'}),
     })
   }
@@ -104,9 +110,9 @@ function CloseFriendsSettings() {
       <Prompt.Basic
         control={deleteControl}
         title={l`Delete all your Close Friends posts?`}
-        description={l`Every post you made for close friends is deleted, in this app and any other. Replies to them can no longer be seen. Who you chose stays as it is. This cannot be undone.`}
+        description={l`All Close Friends posts will be deleted. Who you chose stays as it is. This cannot be undone.`}
         confirmButtonCta={l`Delete`}
-        confirmButtonColor="negative"
+        confirmButtonColor="negative_subtle"
         onConfirm={onDelete}
       />
     </Layout.Screen>

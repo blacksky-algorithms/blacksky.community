@@ -36,7 +36,9 @@ jest.mock('#/lib/strings/errors', () => ({
   cleanError: (error: Error) => error.message,
 }))
 jest.mock('#/components/icons/Group', () => ({}))
-jest.mock('#/components/icons/Trash', () => ({}))
+jest.mock('#/components/icons/Trash', () => ({
+  Trash_Stroke2_Corner0_Rounded: 'Trash',
+}))
 jest.mock('#/components/Loader', () => ({Loader: () => null}))
 jest.mock('#/components/Typography', () => {
   const {Text} = require('react-native')
@@ -132,9 +134,15 @@ jest.mock('#/components/Prompt', () => {
   }
 })
 const mockToast = jest.fn()
-jest.mock('#/components/Toast', () => ({
-  show: (...args: unknown[]) => mockToast(...args),
-}))
+jest.mock('#/components/Toast', () => {
+  const {Text} = require('react-native')
+  return {
+    show: (...args: unknown[]) => mockToast(...args),
+    Outer: ({children}: {children: React.ReactNode}) => children,
+    Icon: ({icon}: {icon: string}) => <Text>{`icon ${icon}`}</Text>,
+    Text,
+  }
+})
 
 const SPACE = 'at:space/did:plc:me/community.blacksky.audience/mutuals'
 const mockDelete = jest.fn()
@@ -218,9 +226,10 @@ describe('MutualsSettingsScreen', () => {
     ]
     expect(space).toBe(SPACE)
     onSuccess()
-    expect(mockToast).toHaveBeenLastCalledWith(
-      'Your posts for mutuals were deleted',
-    )
+    const [shown] = mockToast.mock.lastCall as [React.ReactElement]
+    const toast = render(shown)
+    expect(toast.getByText('icon Trash')).toBeTruthy()
+    expect(toast.getByText('Mutuals posts deleted')).toBeTruthy()
     onError(new Error('the host is away'))
     expect(mockToast).toHaveBeenLastCalledWith('the host is away', {
       type: 'error',
@@ -231,7 +240,7 @@ describe('MutualsSettingsScreen', () => {
     expect(screen().getByTestId('confirmDelete').props).toMatchObject({
       accessibilityLabel: 'Delete all your Mutuals posts?',
       accessibilityHint:
-        'Every post you made for mutuals is deleted, in this app and any other. Replies to them can no longer be seen. This cannot be undone.',
+        'All Mutuals posts will be deleted. This cannot be undone.',
     })
   })
 

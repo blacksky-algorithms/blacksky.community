@@ -45,7 +45,13 @@ function MutualsSettings() {
   const onDelete = () => {
     if (!space) return
     deleteSpace(space, {
-      onSuccess: () => Toast.show(l`Your posts for mutuals were deleted`),
+      onSuccess: () =>
+        Toast.show(
+          <Toast.Outer>
+            <Toast.Icon icon={TrashIcon} />
+            <Toast.Text>{l`Mutuals posts deleted`}</Toast.Text>
+          </Toast.Outer>,
+        ),
       onError: error => Toast.show(cleanError(error), {type: 'error'}),
     })
   }
@@ -108,9 +114,9 @@ function MutualsSettings() {
       <Prompt.Basic
         control={deleteControl}
         title={l`Delete all your Mutuals posts?`}
-        description={l`Every post you made for mutuals is deleted, in this app and any other. Replies to them can no longer be seen. This cannot be undone.`}
+        description={l`All Mutuals posts will be deleted. This cannot be undone.`}
         confirmButtonCta={l`Delete`}
-        confirmButtonColor="negative"
+        confirmButtonColor="negative_subtle"
         onConfirm={onDelete}
       />
     </Layout.Screen>

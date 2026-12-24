@@ -28,7 +28,9 @@ jest.mock('#/lib/strings/errors', () => ({
   cleanError: (error: Error) => error.message,
 }))
 jest.mock('#/components/icons/PeopleRemove2', () => ({}))
-jest.mock('#/components/icons/Trash', () => ({}))
+jest.mock('#/components/icons/Trash', () => ({
+  Trash_Stroke2_Corner0_Rounded: 'Trash',
+}))
 jest.mock('#/components/Loader', () => ({Loader: () => null}))
 jest.mock('#/components/Typography', () => {
   const {Text} = require('react-native')
@@ -121,9 +123,15 @@ jest.mock('#/components/Prompt', () => {
   }
 })
 const mockToast = jest.fn()
-jest.mock('#/components/Toast', () => ({
-  show: (...args: unknown[]) => mockToast(...args),
-}))
+jest.mock('#/components/Toast', () => {
+  const {Text} = require('react-native')
+  return {
+    show: (...args: unknown[]) => mockToast(...args),
+    Outer: ({children}: {children: React.ReactNode}) => children,
+    Icon: ({icon}: {icon: string}) => <Text>{`icon ${icon}`}</Text>,
+    Text,
+  }
+})
 
 const SPACE = 'at:space/did:plc:me/community.blacksky.audience/close-friends'
 const mockDelete = jest.fn()
@@ -209,9 +217,10 @@ describe('CloseFriendsSettingsScreen', () => {
     ]
     expect(space).toBe(SPACE)
     onSuccess()
-    expect(mockToast).toHaveBeenLastCalledWith(
-      'Your posts for close friends were deleted',
-    )
+    const [shown] = mockToast.mock.lastCall as [React.ReactElement]
+    const toast = render(shown)
+    expect(toast.getByText('icon Trash')).toBeTruthy()
+    expect(toast.getByText('Close Friends posts deleted')).toBeTruthy()
     onError(new Error('the host is away'))
     expect(mockToast).toHaveBeenLastCalledWith('the host is away', {
       type: 'error',
@@ -222,7 +231,7 @@ describe('CloseFriendsSettingsScreen', () => {
     expect(screen().getByTestId('confirmDelete').props).toMatchObject({
       accessibilityLabel: 'Delete all your Close Friends posts?',
       accessibilityHint:
-        'Every post you made for close friends is deleted, in this app and any other. Replies to them can no longer be seen. Who you chose stays as it is. This cannot be undone.',
+        'All Close Friends posts will be deleted. Who you chose stays as it is. This cannot be undone.',
     })
   })
 
