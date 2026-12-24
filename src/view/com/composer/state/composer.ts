@@ -4,6 +4,7 @@ import {type AtUriString, toDatetimeString} from '@atproto/syntax'
 import {RichText} from '@bsky/sdk/richtext'
 import {nanoid} from 'nanoid/non-secure'
 
+import {type PostAudience} from '#/lib/api/audience'
 import {
   type CommunityFeedTarget,
   isSpaceBackedFeed,
@@ -215,6 +216,8 @@ export type ComposerState = {
   draftId?: string
   /** Whether the composer has been modified since loading a draft. */
   isDirty: boolean
+  /** Whether where the post goes was chosen, or came with a draft. The remembered audience then no longer applies. */
+  targetChosen?: boolean
   /** Map of localId -> loaded media path/URL for the current draft. Used for re-saving without re-copying media. */
   loadedMediaMap?: Map<string, string>
   /** Set of original localRef paths from the draft being edited. Used to identify orphaned media on save. */
@@ -227,8 +230,7 @@ export type ComposerAction =
   | {type: 'toggle_blacksky_only'}
   | {
       type: 'set_post_target'
-      target:
-        'public' | 'blacksky' | 'mutuals' | 'closeFriends' | CommunityFeedTarget
+      target: PostAudience | 'blacksky' | CommunityFeedTarget
     }
   | {
       type: 'update_post'
@@ -260,9 +262,14 @@ export type ComposerAction =
       originalLocalRefs: Set<string>
     }
   | {
+      type: 'start_audience'
+      audience: PostAudience
+    }
+  | {
       type: 'clear'
       initInteractionSettings:
         app.bsky.actor.defs.PostInteractionSettingsPref | undefined
+      initAudience?: PostAudience
     }
   | {
       type: 'mark_saved'
@@ -460,9 +467,23 @@ export function composerReducer(
       return applyTargetChange(
         {
           ...state,
+          targetChosen: true,
         },
         nextThread,
       )
+    }
+    case 'start_audience': {
+      // The remembered audience is known only once the PDS has answered. It
+      // gives way to a choice already made, and takes nothing out of the post.
+      if (state.targetChosen || !isPublicTarget(state.thread)) return state
+      const next = composerReducer(state, {
+        type: 'set_post_target',
+        target: action.audience,
+      })
+      const {posts} = state.thread
+      return next.thread.posts.every((post, i) => post === posts[i])
+        ? {...next, isDirty: state.isDirty}
+        : state
     }
     case 'update_post': {
       if (
@@ -579,6 +600,7 @@ export function composerReducer(
         mutableNeedsFocusActive: true,
         draftId,
         isDirty: false,
+        targetChosen: true,
         loadedMediaMap: loadedMedia,
         originalLocalRefs,
         thread: {
@@ -606,6 +628,7 @@ export function composerReducer(
         initImageUris: [],
         initQuoteUri: undefined,
         initInteractionSettings: action.initInteractionSettings,
+        initAudience: action.initAudience,
       })
     }
     case 'mark_saved': {
@@ -1005,6 +1028,7 @@ export function createComposerState({
   initInteractionSettings,
   initBlackskyOnly,
   initCommunitySpaceUri,
+  initAudience,
 }: {
   initText: string | undefined
   initMention: string | undefined
@@ -1014,6 +1038,7 @@ export function createComposerState({
     app.bsky.actor.defs.PostInteractionSettingsPref | undefined
   initBlackskyOnly?: boolean
   initCommunitySpaceUri?: string
+  initAudience?: PostAudience
 }): ComposerState {
   let media: ImagesMedia | GalleryMedia | undefined
   if (initImageUris?.length) {
@@ -1136,6 +1161,8 @@ export function createComposerState({
       }),
       blackskyOnly: !!initBlackskyOnly,
       communitySpaceUri: initCommunitySpaceUri,
+      mutuals: !initCommunitySpaceUri && initAudience === 'mutuals',
+      closeFriends: !initCommunitySpaceUri && initAudience === 'closeFriends',
     },
   }
 }

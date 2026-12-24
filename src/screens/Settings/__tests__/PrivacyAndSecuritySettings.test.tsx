@@ -50,7 +50,7 @@ jest.mock('../AppAccessSettings', () => ({
   useAppAccessTitle: () =>
     mockCloseFriends
       ? 'Apps with Mutuals and Close Friends Access'
-      : 'Apps with Mutuals access',
+      : 'Apps with Mutuals Access',
 }))
 jest.mock('../components/AlgoVisibilityOptOut', () => ({
   AlgoVisibilityOptOut: () => null,
@@ -72,7 +72,7 @@ jest.mock('#/components/icons/Heart2', () => ({}))
 jest.mock('#/components/icons/Key', () => ({}))
 jest.mock('#/components/icons/MagnifyingGlass', () => ({}))
 jest.mock('#/components/icons/Shield', () => ({}))
-jest.mock('#/components/icons/Window', () => ({}))
+jest.mock('#/components/icons/Shapes', () => ({}))
 jest.mock('#/components/Layout', () => {
   const {View} = require('react-native')
   const shown = ({children}: {children?: React.ReactNode}) => (
@@ -148,8 +148,8 @@ describe('PrivacyAndSecuritySettingsScreen', () => {
 
     const row = view.getByTestId('appAccessSettingsLink')
     expect(row.props.accessibilityHint).toBe('AppAccessSettings')
-    expect(row.props.accessibilityLabel).toBe('Apps with Mutuals access')
-    expect(JSON.stringify(view.toJSON())).toContain('Apps with Mutuals access')
+    expect(row.props.accessibilityLabel).toBe('Apps with Mutuals Access')
+    expect(JSON.stringify(view.toJSON())).toContain('Apps with Mutuals Access')
     expect(
       view
         .getAllByTestId(/SettingsLink$/)
@@ -168,13 +168,13 @@ describe('PrivacyAndSecuritySettingsScreen', () => {
     expect(mockAskedLeft).toHaveBeenLastCalledWith(false)
   })
 
-  it('leads to the Close Friends settings, between Mutuals and the apps, for someone who has them', () => {
+  it('leads to the close friends to choose, between Mutuals and the apps, for someone who has them', () => {
     mockCloseFriends = true
     mockLeft = [{did: 'did:plc:alice'}]
     const view = render(<PrivacyAndSecuritySettingsScreen {...PROPS} />)
 
     const row = view.getByTestId('closeFriendsSettingsLink')
-    expect(row.props.accessibilityHint).toBe('CloseFriendsSettings')
+    expect(row.props.accessibilityHint).toBe('ManageCloseFriends')
     expect(row.props.accessibilityLabel).toBe('Close Friends')
     expect(
       view.getByTestId('appAccessSettingsLink').props.accessibilityLabel,

@@ -19,6 +19,7 @@ import {
   SpacePermissionError,
   spacePutRecord,
   spaceRepostIfSpace,
+  spacesSupported,
   SpaceSwapError,
   spaceUnlike,
   spaceUnlikeIfSpace,
@@ -592,5 +593,109 @@ describe('a repost of a space post', () => {
 
     expect(spaceRepostIfSpace(client, PUBLIC_POST, 'bafy')).toBeNull()
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe('whether a pds serves spaces', () => {
+  const methods = (...values: string[]) => ({
+    methods: values.map(value => ({value})),
+  })
+
+  it('takes a pds that describes itself at its word, and asks nothing more', async () => {
+    const {client, calls} = clientWith({
+      body: methods(
+        'com.atproto.simplespace.createSpace',
+        'com.atproto.space.createRecord',
+      ),
+    })
+
+    await expect(spacesSupported(client)).resolves.toBe(true)
+    expect(calls.map(call => call.path)).toEqual([
+      '/xrpc/community.lexicon.service.describe?',
+    ])
+    expect(calls[0].method).toBe('GET')
+  })
+
+  it.each([
+    ['com.atproto.repo.createRecord'],
+    // Records with no way to make the space they go in.
+    ['com.atproto.space.createRecord', 'com.atproto.space.getRecord'],
+  ])(
+    'is no for a pds that describes itself without what a first post needs: %s',
+    async (...served) => {
+      const {client, calls} = clientWith({body: methods(...served)})
+
+      await expect(spacesSupported(client)).resolves.toBe(false)
+      expect(calls).toHaveLength(1)
+    },
+  )
+
+  it.each([
+    [{status: 400, body: {error: 'InvalidRequest'}}, true],
+    [{status: 401, body: {error: 'AuthenticationRequired'}}, true],
+    [{status: 405, body: {}}, true],
+    [{status: 404, body: {}}, false],
+    [{status: 404, body: {error: 'NotFound'}}, false],
+    [{status: 501, body: {error: 'MethodNotImplemented'}}, false],
+    [{status: 400, body: {error: 'MethodNotImplemented'}}, false],
+  ])(
+    'asks a pds that does not describe itself for the method that makes a space: %j is %s',
+    async (answer, supported) => {
+      const {client, calls} = clientWith([
+        {status: 501, body: {error: 'MethodNotImplemented'}},
+        answer,
+      ])
+
+      await expect(spacesSupported(client)).resolves.toBe(supported)
+      // A read of a method that only writes can make nothing.
+      expect(calls[1]).toMatchObject({
+        path: '/xrpc/com.atproto.simplespace.createSpace?',
+        method: 'GET',
+        body: '',
+      })
+    },
+  )
+
+  it.each([429, 500, 503])(
+    'does not take a busy or failing pds for one that serves spaces: %s',
+    async status => {
+      const {client} = clientWith([
+        {status: 501, body: {error: 'MethodNotImplemented'}},
+        {status, body: {error: 'UpstreamFailure'}},
+      ])
+
+      await expect(spacesSupported(client)).rejects.toThrow(`HTTP ${status}`)
+    },
+  )
+
+  it('asks for the method when the description lists none', async () => {
+    const {client, calls} = clientWith([
+      {body: {roles: ['pds']}},
+      {status: 400, body: {error: 'InvalidRequest'}},
+    ])
+
+    await expect(spacesSupported(client)).resolves.toBe(true)
+    expect(calls).toHaveLength(2)
+  })
+})
+
+describe('a pds that does not serve a space method', () => {
+  it.each([
+    {status: 404, body: {}},
+    {status: 501, body: {error: 'MethodNotImplemented'}},
+    {status: 400, body: {error: 'MethodNotImplemented'}},
+  ])('is told apart the same way for every call: %j', async answer => {
+    await expect(
+      spaceCreateRecord(clientWith(answer).client, SPACE, POST_COLLECTION, {}),
+    ).rejects.toBeInstanceOf(SpaceUnsupportedError)
+    await expect(
+      spaceCreateSpace(clientWith(answer).client, 'type', 'key', {
+        policy: 'managing-app',
+        managingApp: 'did:web:app.test#audience',
+      }),
+    ).rejects.toBeInstanceOf(SpaceUnsupportedError)
+    await expect(
+      spaceDeleteSpace(clientWith(answer).client, SPACE),
+    ).rejects.toBeInstanceOf(SpaceUnsupportedError)
   })
 })

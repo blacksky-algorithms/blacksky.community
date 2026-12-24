@@ -5,11 +5,14 @@ import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
+import {audienceOwnerOf, isCloseFriendsUri} from '#/lib/api/audience'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {sanitizeHandle} from '#/lib/strings/handles'
+import {useProfileQuery} from '#/state/queries/profile'
 import {type ComposerOptsPostRef} from '#/state/shell/composer'
 import {PreviewableUserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme, utils, web} from '#/alf'
+import {AudienceBadge} from '#/components/AudienceBadge'
 import {QuoteEmbed} from '#/components/Post/Embed'
 import {ProfileBadges} from '#/components/ProfileBadges'
 import {Text} from '#/components/Typography'
@@ -24,6 +27,13 @@ export function ComposerReplyTo({replyTo}: {replyTo: ComposerOptsPostRef}) {
   const pronouns = replyTo.moderation?.ui('profileView').blur
     ? undefined
     : replyTo.author.pronouns?.trim()
+
+  // A reply in someone's audience space goes to that audience, whoever wrote the post replied to.
+  const audienceOwner = audienceOwnerOf(replyTo.uri)
+  const ownerIsAuthor = audienceOwner === replyTo.author.did
+  const {data: owner} = useProfileQuery({
+    did: ownerIsAuthor ? undefined : audienceOwner,
+  })
 
   const [showFull, setShowFull] = useState(false)
 
@@ -110,33 +120,70 @@ export function ComposerReplyTo({replyTo}: {replyTo: ComposerOptsPostRef}) {
       />
       <View style={[a.flex_1, a.pl_md, a.pr_sm, a.gap_2xs]}>
         <View style={[a.flex_row, a.align_center, a.pr_xs]}>
-          <Text
-            style={[a.font_semi_bold, a.text_md, a.leading_snug, a.flex_shrink]}
-            numberOfLines={1}
-            emoji>
-            {sanitizeDisplayName(
-              replyTo.author.displayName ||
-                sanitizeHandle(replyTo.author.handle),
+          <View style={[a.flex_shrink, {minWidth: 0}]}>
+            <View style={[a.flex_row, a.align_center]}>
+              <Text
+                style={[
+                  a.font_semi_bold,
+                  a.text_md,
+                  a.leading_snug,
+                  a.flex_shrink,
+                ]}
+                numberOfLines={1}
+                emoji>
+                {sanitizeDisplayName(
+                  replyTo.author.displayName ||
+                    sanitizeHandle(replyTo.author.handle),
+                )}
+              </Text>
+              <ProfileBadges
+                profile={replyTo.author}
+                size="sm"
+                style={[a.pl_xs]}
+              />
+              {pronouns && (
+                // the display name truncates first so pronouns stay whole
+                <Text
+                  emoji
+                  numberOfLines={1}
+                  testID="composerReplyToPronouns"
+                  style={[
+                    {paddingLeft: 10},
+                    a.flex_shrink_0,
+                    a.text_md,
+                    a.leading_snug,
+                    // matches the profile header's handle row
+                    {color: t.palette.contrast_600},
+                    web({unicodeBidi: 'isolate'}),
+                  ]}>
+                  {pronouns}
+                </Text>
+              )}
+            </View>
+            {audienceOwner && (
+              <Text
+                testID="composerReplyToHandle"
+                numberOfLines={1}
+                style={[
+                  a.text_sm,
+                  a.leading_snug,
+                  t.atoms.text_contrast_medium,
+                  web({unicodeBidi: 'isolate'}),
+                ]}>
+                {sanitizeHandle(replyTo.author.handle, '@')}
+              </Text>
             )}
-          </Text>
-          <ProfileBadges profile={replyTo.author} size="sm" style={[a.pl_xs]} />
-          {pronouns && (
-            // the display name truncates first so pronouns stay whole
-            <Text
-              emoji
-              numberOfLines={1}
-              testID="composerReplyToPronouns"
-              style={[
-                {paddingLeft: 10},
-                a.flex_shrink_0,
-                a.text_md,
-                a.leading_snug,
-                // matches the profile header's handle row
-                {color: t.palette.contrast_600},
-                web({unicodeBidi: 'isolate'}),
-              ]}>
-              {pronouns}
-            </Text>
+          </View>
+          {audienceOwner && (
+            <View style={[a.ml_auto, a.pl_sm]}>
+              <AudienceBadge
+                isReply
+                isCloseFriends={isCloseFriendsUri(replyTo.uri)}
+                ownerHandle={
+                  ownerIsAuthor ? replyTo.author.handle : owner?.handle
+                }
+              />
+            </View>
           )}
         </View>
         <View style={[a.flex_row, a.gap_md]}>

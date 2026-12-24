@@ -25,6 +25,7 @@ export const SPACE_GET_RECORD = 'com.atproto.space.getRecord'
 export const SPACE_PUT_RECORD = 'com.atproto.space.putRecord'
 export const SPACE_CREATE_SPACE = 'com.atproto.simplespace.createSpace'
 export const SPACE_DELETE_SPACE = 'com.atproto.simplespace.deleteSpace'
+export const SERVICE_DESCRIBE = 'community.lexicon.service.describe'
 
 export const POST_COLLECTION = 'app.bsky.feed.post'
 export const LIKE_COLLECTION = 'app.bsky.feed.like'
@@ -109,10 +110,18 @@ async function errorBody(response: Response): Promise<XrpcErrorBody> {
   return (await response.json().catch(() => ({}))) as XrpcErrorBody
 }
 
+/**
+ * How a PDS answers for a method it does not serve: 404 when it has never
+ * heard of it, and 501 when it passed the call on to a service that has not.
+ */
+const unserved = (response: Response, body: XrpcErrorBody): boolean =>
+  response.status === 404 ||
+  response.status === 501 ||
+  body.error === 'MethodNotImplemented'
+
 function failure(response: Response, body: XrpcErrorBody): never {
-  // A PDS that has never heard of the space methods answers 404 rather than an
-  // XRPC error, which is how a foreign-PDS account is recognised.
-  if (response.status === 404) {
+  // This is how an account on a PDS without spaces is recognised.
+  if (unserved(response, body)) {
     throw new SpaceUnsupportedError()
   }
   const message = body.message || body.error || `HTTP ${response.status}`
@@ -120,6 +129,31 @@ function failure(response: Response, body: XrpcErrorBody): never {
     throw new SpacePermissionError(message)
   }
   throw new Error(message)
+}
+
+/**
+ * Whether the account's PDS can make a space and write to it. A PDS that
+ * describes itself is taken at its word. Any other is asked for the method
+ * that makes a space, in a way that can make none.
+ */
+export async function spacesSupported(client: Client): Promise<boolean> {
+  const described = await spaceQuery(client, SERVICE_DESCRIBE, {})
+  if (described.ok) {
+    const {methods} = (await described.json().catch(() => ({}))) as {
+      methods?: {value?: string}[]
+    }
+    if (Array.isArray(methods)) {
+      const served = new Set(methods.map(method => method.value))
+      return served.has(SPACE_CREATE_SPACE) && served.has(SPACE_CREATE_RECORD)
+    }
+  }
+  const response = await spaceQuery(client, SPACE_CREATE_SPACE, {})
+  if (unserved(response, await errorBody(response))) return false
+  // A PDS that is busy or failing has said nothing about the method.
+  if (response.status === 429 || response.status >= 500) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return true
 }
 
 async function existingRecord(
@@ -159,9 +193,6 @@ export async function spaceCreateSpace(
   const body = await errorBody(response)
   if (body.error === 'SpaceExists' || body.error === 'SpaceAlreadyExists') {
     return
-  }
-  if (response.status === 501 || body.error === 'MethodNotImplemented') {
-    throw new SpaceUnsupportedError()
   }
   failure(response, body)
 }

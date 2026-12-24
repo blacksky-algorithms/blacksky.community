@@ -24,8 +24,8 @@ import {Group3_Stroke2_Corner0_Rounded as GroupIcon} from '#/components/icons/Gr
 import {Heart2_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
 import {Key_Stroke2_Corner2_Rounded as KeyIcon} from '#/components/icons/Key'
 import {MagnifyingGlass_Stroke2_Corner0_Rounded as MagnifyingGlassIcon} from '#/components/icons/MagnifyingGlass'
+import {Shapes_Stroke2_Corner0_Rounded as ShapesIcon} from '#/components/icons/Shapes'
 import {ShieldCheck_Stroke2_Corner0_Rounded as ShieldIcon} from '#/components/icons/Shield'
-import {Window_Stroke2_Corner2_Rounded as WindowIcon} from '#/components/icons/Window'
 import * as Layout from '#/components/Layout'
 import {InlineLinkText} from '#/components/Link'
 import {useAnalytics} from '#/analytics'
@@ -160,7 +160,7 @@ export function PrivacyAndSecuritySettingsScreen({}: Props) {
               {withCloseFriends && (
                 <SettingsList.LinkItem
                   testID="closeFriendsSettingsLink"
-                  to={{screen: 'CloseFriendsSettings'}}
+                  to={{screen: 'ManageCloseFriends'}}
                   label={_(msg`Close Friends`)}>
                   <SettingsList.ItemIcon icon={HeartIcon} />
                   <SettingsList.ItemText>
@@ -183,7 +183,7 @@ export function PrivacyAndSecuritySettingsScreen({}: Props) {
                 testID="appAccessSettingsLink"
                 to={{screen: 'AppAccessSettings'}}
                 label={appAccessTitle}>
-                <SettingsList.ItemIcon icon={WindowIcon} />
+                <SettingsList.ItemIcon icon={ShapesIcon} />
                 <SettingsList.ItemText>{appAccessTitle}</SettingsList.ItemText>
               </SettingsList.LinkItem>
             </>

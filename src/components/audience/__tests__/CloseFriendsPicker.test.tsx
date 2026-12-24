@@ -253,7 +253,7 @@ describe('CloseFriendsPicker', () => {
     expect(view.getByTestId('closeFriendsList').props.accessibilityHint).toBe(
       'dialog',
     )
-    expect(view.getByText('Close Friends')).toBeTruthy()
+    expect(view.getByText('Close friends')).toBeTruthy()
     fireEvent.press(view.getByTestId('closeFriendsDoneButton'))
     expect(mockCloseDialog).toHaveBeenCalledTimes(1)
   })
@@ -263,7 +263,7 @@ describe('CloseFriendsPicker', () => {
     const view = render(<CloseFriendsPicker />)
 
     expect(view.queryByTestId('closeFriendsDoneButton')).toBeNull()
-    expect(view.queryByText('Close Friends')).toBeNull()
+    expect(view.queryByText('Close friends')).toBeNull()
   })
 
   it('saves a change as it is made', () => {

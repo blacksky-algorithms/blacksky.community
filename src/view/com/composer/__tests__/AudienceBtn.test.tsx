@@ -49,17 +49,23 @@ jest.mock('#/components/forms/Toggle', () => {
     Item: ({
       name,
       label,
+      disabled,
       children,
     }: {
       name: string
       label: string
+      disabled?: boolean
       children: (state: {selected: boolean}) => React.ReactNode
     }) => (
       <Pressable
         accessibilityHint="Chooses this audience"
         accessibilityLabel={label}
         accessibilityRole="radio"
-        accessibilityState={{checked: mockGroup.values.includes(name)}}
+        accessibilityState={{
+          checked: mockGroup.values.includes(name),
+          disabled: !!disabled,
+        }}
+        disabled={disabled}
         onPress={() => mockGroup.onChange([name])}
         testID={name}>
         {children({selected: mockGroup.values.includes(name)})}
@@ -149,6 +155,16 @@ jest.mock('#/components/audience/CloseFriendsPicker', () => {
     ),
   }
 })
+jest.mock('#/components/audience/MutualsList', () => {
+  const {Text} = require('react-native')
+  return {
+    MutualsList: ({inDialog}: {inDialog?: boolean}) => (
+      <Text testID="mutualsList">{inDialog ? 'in dialog' : 'page'}</Text>
+    ),
+  }
+})
+let mockSupported: boolean | undefined
+const mockRemember = jest.fn()
 let mockCloseFriendsEnabled = false
 jest.mock('#/analytics', () => ({
   useAnalytics: () => ({
@@ -195,6 +211,10 @@ const POLL_POST = {
   embed: {poll: {statements: ['a']}},
 } as unknown as ThreadDraft['posts'][number]
 
+const isDisabled = (row: {
+  props: {accessibilityState?: {disabled?: boolean}}
+}) => !!row.props.accessibilityState?.disabled
+
 function renderButton(thread = draft()) {
   const dispatch = jest.fn()
   const onPressInteraction = jest.fn()
@@ -203,6 +223,8 @@ function renderButton(thread = draft()) {
       <AudienceBtn
         thread={thread}
         dispatch={dispatch}
+        remember={mockRemember}
+        supported={mockSupported}
         onPressInteraction={onPressInteraction}
       />,
     ),
@@ -216,6 +238,7 @@ describe('AudienceBtn', () => {
     jest.clearAllMocks()
     mockNudged = true
     mockCloseFriendsEnabled = false
+    mockSupported = undefined
   })
 
   it('names the audience and opens the sheet', () => {
@@ -248,6 +271,91 @@ describe('AudienceBtn', () => {
       target: 'mutuals',
     })
     expect(mockToast).not.toHaveBeenCalled()
+  })
+
+  it('has what was chosen remembered, and not what was already so', () => {
+    mockCloseFriendsEnabled = true
+    const {getByTestId} = renderButton(draft({mutuals: true}))
+
+    fireEvent.press(getByTestId('mutuals'))
+    expect(mockRemember).not.toHaveBeenCalled()
+    fireEvent.press(getByTestId('closeFriends'))
+    fireEvent.press(getByTestId('public'))
+
+    expect(mockRemember.mock.calls).toEqual([['closeFriends'], ['public']])
+  })
+
+  it('lets mutuals be reviewed when the post is for them', () => {
+    const {getByTestId, getByText, queryByTestId} = renderButton(
+      draft({mutuals: true}),
+    )
+
+    expect(queryByTestId('closeFriendsPicker')).toBeNull()
+    expect(getByTestId('mutualsList').props.children).toBe('in dialog')
+    expect(getByText('Review Mutuals')).toBeTruthy()
+    fireEvent.press(getByTestId('audienceReviewMutualsButton'))
+
+    // The sheet closes first, then the list opens.
+    expect(mockControl.close).toHaveBeenCalledWith(mockControl.open)
+    expect(mockControl.open).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers nothing to review for a public post', () => {
+    const {queryByTestId} = renderButton()
+
+    expect(queryByTestId('audienceReviewMutualsButton')).toBeNull()
+    expect(queryByTestId('audienceReviewCloseFriendsButton')).toBeNull()
+  })
+
+  it('holds nothing back until the PDS has said what it can do', () => {
+    mockCloseFriendsEnabled = true
+    const {dispatch, getByTestId, queryByText} = renderButton(
+      draft({mutuals: true}),
+    )
+
+    expect(isDisabled(getByTestId('mutuals'))).toBe(false)
+    expect(isDisabled(getByTestId('closeFriends'))).toBe(false)
+    expect(queryByText('Feature unavailable on your PDS')).toBeNull()
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('says so, and offers only the public, on a PDS that cannot hold the post', () => {
+    mockSupported = false
+    mockCloseFriendsEnabled = true
+    const {dispatch, getAllByText, getByTestId, queryByText} = renderButton()
+
+    expect(isDisabled(getByTestId('public'))).toBe(false)
+    expect(isDisabled(getByTestId('mutuals'))).toBe(true)
+    expect(isDisabled(getByTestId('closeFriends'))).toBe(true)
+    expect(getAllByText('Feature unavailable on your PDS')).toHaveLength(2)
+    expect(queryByText(/can see and interact/)).toBeNull()
+    fireEvent.press(getByTestId('mutuals'))
+
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(mockRemember).not.toHaveBeenCalled()
+  })
+
+  it('never moves a post for mutuals to the public by itself', () => {
+    mockSupported = false
+    const {dispatch, getByTestId} = renderButton(draft({mutuals: true}))
+
+    expect(getByTestId('openAudienceButton').props.accessibilityLabel).toBe(
+      'Mutuals',
+    )
+    expect(dispatch).not.toHaveBeenCalled()
+    fireEvent.press(getByTestId('public'))
+    expect(dispatch).toHaveBeenCalledWith({
+      type: 'set_post_target',
+      target: 'public',
+    })
+  })
+
+  it('leaves the audience alone on a PDS that can hold the post', () => {
+    mockSupported = true
+    const {dispatch, getByTestId} = renderButton(draft({mutuals: true}))
+
+    expect(isDisabled(getByTestId('mutuals'))).toBe(false)
+    expect(dispatch).not.toHaveBeenCalled()
   })
 
   it('says so when choosing mutuals removes a discussion', () => {

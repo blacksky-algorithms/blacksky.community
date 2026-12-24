@@ -8,7 +8,10 @@ import {useQueryClient} from '@tanstack/react-query'
 import {makeProfileLink} from '#/lib/routes/links'
 import {forceLTR} from '#/lib/strings/bidi'
 import {NON_BREAKING_SPACE} from '#/lib/strings/constants'
-import {sanitizeDisplayName} from '#/lib/strings/display-names'
+import {
+  hasVisibleCharacters,
+  sanitizeDisplayName,
+} from '#/lib/strings/display-names'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {niceDate} from '#/lib/strings/time'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
@@ -40,6 +43,8 @@ interface PostMetaOpts {
   post?: {uri: string; viewer?: unknown}
   /** The size of the author's avatar drawn beside this, which carries the mark for close friends when it is large enough. */
   authorAvatarSize?: number
+  /** Leaves the handle out, as a feed row does. */
+  hideHandle?: boolean
 }
 
 let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
@@ -64,6 +69,12 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
   const {isActive: live} = useActorStatus(author)
 
   const MaybeLinkText = opts.linkDisabled ? Text : WebOnlyInlineLinkText
+  const name = sanitizeDisplayName(
+    displayName,
+    opts.moderation?.ui('displayName'),
+  )
+  // A name that moderation hides, or that shows nothing, leaves the handle as all there is to go by.
+  const showHandle = !opts.hideHandle || !hasVisibleCharacters(name)
   const audience = opts.post && audienceOf({...opts.post, author: opts.author})
 
   return (
@@ -105,16 +116,12 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 a.font_semi_bold,
                 t.atoms.text,
                 a.leading_tight,
-                a.flex_shrink_0,
-                {maxWidth: '70%'},
+                showHandle
+                  ? [a.flex_shrink_0, {maxWidth: '70%'}]
+                  : a.flex_shrink,
                 web({direction: 'ltr', unicodeBidi: 'isolate'}),
               ]}>
-              {forceLTR(
-                sanitizeDisplayName(
-                  displayName,
-                  opts.moderation?.ui('displayName'),
-                ),
-              )}
+              {forceLTR(name)}
             </MaybeLinkText>
             <ProfileBadges
               profile={author}
@@ -129,22 +136,24 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 <AudienceIndicator {...audience} />
               </View>
             )}
-            <MaybeLinkText
-              emoji
-              numberOfLines={1}
-              to={profileLink}
-              label={_(msg`View profile`)}
-              disableMismatchWarning
-              disableUnderline
-              onPress={opts.linkDisabled ? undefined : onBeforePressAuthor}
-              style={[
-                a.text_md,
-                t.atoms.text_contrast_medium,
-                a.leading_tight,
-                {flexShrink: 10},
-              ]}>
-              {NON_BREAKING_SPACE + sanitizeHandle(handle, '@')}
-            </MaybeLinkText>
+            {showHandle && (
+              <MaybeLinkText
+                emoji
+                numberOfLines={1}
+                to={profileLink}
+                label={_(msg`View profile`)}
+                disableMismatchWarning
+                disableUnderline
+                onPress={opts.linkDisabled ? undefined : onBeforePressAuthor}
+                style={[
+                  a.text_md,
+                  t.atoms.text_contrast_medium,
+                  a.leading_tight,
+                  {flexShrink: 10},
+                ]}>
+                {NON_BREAKING_SPACE + sanitizeHandle(handle, '@')}
+              </MaybeLinkText>
+            )}
           </View>
         </ProfileHoverCard>
 

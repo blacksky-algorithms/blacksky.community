@@ -16,6 +16,7 @@ import {
   useAudienceAppRuleQuery,
   useAudienceAppsQuery,
   useAudienceSpaceQuery,
+  useAudienceSupportedQuery,
   useChooseCloseFriendsMutation,
   useCloseFriendsLeftQuery,
   useCloseFriendsQuery,
@@ -24,6 +25,7 @@ import {
   useLeaveCloseFriendsMutation,
   useMutualsQuery,
   useMutualsSpaceQuery,
+  useRememberedAudience,
   useRevokeAudienceAppMutation,
 } from '#/state/queries/audience'
 
@@ -44,6 +46,7 @@ const CAROL = {did: 'did:plc:carol', handle: 'carol.test'}
 const mockFetchMutuals = jest.fn()
 const mockFetchSpace = jest.fn()
 const mockDeleteSpace = jest.fn()
+const mockSupported = jest.fn()
 const mockFetchApps = jest.fn()
 const mockFetchRule = jest.fn()
 const mockRevoke = jest.fn()
@@ -80,6 +83,7 @@ jest.mock('#/lib/api/audience', () => ({
   removeCloseFriend: (...args: unknown[]) => mockRemove(...args),
   leaveCloseFriends: (...args: unknown[]) => mockLeave(...args),
   fetchCloseFriendsLeft: (...args: unknown[]) => mockFetchLeft(...args),
+  closeFriendsOffered: () => mockCloseFriendsOffered,
   MUTUALS: 'mutuals',
   CLOSE_FRIENDS: 'close-friends',
   LISTS: 'lists',
@@ -98,6 +102,18 @@ jest.mock('#/analytics', () => ({
 }))
 jest.mock('#/lib/api/space-write', () => ({
   spaceDeleteSpace: (...args: unknown[]) => mockDeleteSpace(...args),
+  spacesSupported: (...args: unknown[]) => mockSupported(...args),
+}))
+let mockCloseFriendsOffered = true
+let mockStored: string | undefined
+const mockStore = jest.fn()
+const mockStoredAt = jest.fn()
+jest.mock('#/storage', () => ({
+  account: {name: 'account'},
+  useStorage: (store: unknown, scopes: unknown[]) => {
+    mockStoredAt(store, scopes)
+    return [mockStored, mockStore]
+  },
 }))
 jest.mock('#/state/session', () => ({
   useAppviewClient: () => mockAppview,
@@ -138,6 +154,8 @@ describe('audience queries', () => {
       mock.mockReset()
     }
     mockDid = ME
+    mockStored = undefined
+    mockCloseFriendsOffered = true
   })
 
   it('reads the mutuals a page at a time, and finds them for the follow button', async () => {
@@ -272,6 +290,141 @@ describe('audience queries', () => {
       queryClient.getQueryData(audienceSpaceQueryKey(ME, 'close-friends')),
     ).toBe(CHOSEN)
     expect(queryClient.getQueryData(mutualsSpaceQueryKey(ME))).toBeUndefined()
+  })
+
+  it.each([true, false])(
+    'asks the account’s own host whether it can hold posts for an audience: %s',
+    async supported => {
+      mockSupported.mockResolvedValue(supported)
+      const {result} = render(() => useAudienceSupportedQuery())
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+      expect(result.current.data).toBe(supported)
+      expect(mockSupported).toHaveBeenCalledWith(mockPds)
+    },
+  )
+
+  it('does not know what the host can do when it could not be asked', async () => {
+    mockSupported.mockRejectedValue(new Error('offline'))
+    const {result} = render(() => useAudienceSupportedQuery())
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+
+    expect(result.current.data).toBeUndefined()
+  })
+
+  it('does not ask the host when told not to, or while nobody is signed in', () => {
+    render(() => useAudienceSupportedQuery(false))
+    mockDid = undefined
+    render(() => useAudienceSupportedQuery())
+
+    expect(mockSupported).not.toHaveBeenCalled()
+  })
+
+  it('starts a post for the public until an audience is chosen', async () => {
+    mockSupported.mockResolvedValue(true)
+    const {result} = render(() => useRememberedAudience())
+
+    await waitFor(() => expect(result.current.supported).toBe(true))
+
+    expect(result.current.remembered).toBe('public')
+    expect(mockStoredAt).toHaveBeenCalledWith({name: 'account'}, [
+      ME,
+      'lastAudience',
+    ])
+    expect(mockStore).not.toHaveBeenCalled()
+  })
+
+  it('starts a post where the last one went, on a PDS that holds it', async () => {
+    mockStored = 'closeFriends'
+    mockSupported.mockResolvedValue(true)
+    const {result} = render(() => useRememberedAudience())
+
+    // It was kept on a PDS that held it, so the post never shows as public first.
+    expect(result.current.remembered).toBe('closeFriends')
+    await waitFor(() => expect(result.current.supported).toBe(true))
+
+    expect(result.current.remembered).toBe('closeFriends')
+    expect(mockStore).not.toHaveBeenCalled()
+  })
+
+  it('starts a post for the public while close friends are not offered, and forgets nothing', async () => {
+    mockStored = 'closeFriends'
+    mockCloseFriendsOffered = false
+    mockSupported.mockResolvedValue(true)
+    const {result} = render(() => useRememberedAudience())
+
+    await waitFor(() => expect(result.current.supported).toBe(true))
+
+    expect(result.current.remembered).toBe('public')
+    expect(mockStore).not.toHaveBeenCalled()
+  })
+
+  it('starts a post for the public, and forgets the audience, on a PDS that no longer holds it', async () => {
+    mockStored = 'mutuals'
+    mockSupported.mockResolvedValue(false)
+    const {result} = render(() => useRememberedAudience())
+
+    await waitFor(() => expect(result.current.supported).toBe(false))
+
+    expect(result.current.remembered).toBe('public')
+    expect(mockStore.mock.calls).toEqual([['public']])
+  })
+
+  it('keeps an audience only once the PDS is known to hold it', async () => {
+    let answer: (supported: boolean) => void = () => {}
+    mockSupported.mockReturnValue(
+      new Promise<boolean>(resolve => (answer = resolve)),
+    )
+    const {result} = render(() => useRememberedAudience())
+
+    act(() => result.current.remember('mutuals'))
+    expect(mockStore).not.toHaveBeenCalled()
+    act(() => result.current.remember('public'))
+    expect(mockStore.mock.calls).toEqual([['public']])
+
+    act(() => answer(true))
+    await waitFor(() => expect(result.current.supported).toBe(true))
+    act(() => result.current.remember('mutuals'))
+
+    expect(mockStore.mock.calls).toEqual([['public'], ['mutuals']])
+  })
+
+  it('keeps no audience on a PDS that cannot hold it, or one that could not be asked', async () => {
+    mockSupported.mockResolvedValue(false)
+    const unsupported = render(() => useRememberedAudience())
+    await waitFor(() =>
+      expect(unsupported.result.current.supported).toBe(false),
+    )
+    act(() => unsupported.result.current.remember('closeFriends'))
+
+    mockSupported.mockRejectedValue(new Error('offline'))
+    const unknown = render(() => useRememberedAudience())
+    await waitFor(() => expect(mockSupported).toHaveBeenCalledTimes(2))
+    act(() => unknown.result.current.remember('mutuals'))
+
+    expect(mockStore).not.toHaveBeenCalled()
+  })
+
+  it('does not ask the PDS when told not to, and keeps what it holds', () => {
+    mockStored = 'mutuals'
+    const {result} = render(() => useRememberedAudience(false))
+
+    expect(mockSupported).not.toHaveBeenCalled()
+    expect(result.current.remembered).toBe('mutuals')
+    expect(mockStore).not.toHaveBeenCalled()
+  })
+
+  it('keeps what it holds when the PDS could not be asked', async () => {
+    mockStored = 'mutuals'
+    mockSupported.mockRejectedValue(new Error('offline'))
+    const {result} = render(() => useRememberedAudience())
+
+    await waitFor(() => expect(mockSupported).toHaveBeenCalled())
+
+    expect(result.current.remembered).toBe('mutuals')
+    expect(mockStore).not.toHaveBeenCalled()
   })
 
   it('does not ask for a space it was told to leave alone', () => {
