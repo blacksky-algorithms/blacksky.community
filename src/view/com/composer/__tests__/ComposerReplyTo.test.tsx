@@ -31,7 +31,7 @@ jest.mock('#/lib/strings/display-names', () => ({
   sanitizeDisplayName: (name: string) => name,
 }))
 jest.mock('#/lib/strings/handles', () => ({
-  sanitizeHandle: (handle: string) => handle,
+  sanitizeHandle: (handle: string, prefix = '') => `${prefix}${handle}`,
 }))
 const mockProfileQuery = jest.fn()
 jest.mock('#/state/queries/profile', () => ({
@@ -86,6 +86,7 @@ describe('ComposerReplyTo', () => {
     const view = render(<ComposerReplyTo replyTo={post({})} />)
 
     expect(view.queryByTestId('audienceBadge')).toBeNull()
+    expect(view.queryByTestId('composerReplyToHandle')).toBeNull()
     expect(mockProfileQuery).toHaveBeenCalledWith({did: undefined})
   })
 
@@ -103,6 +104,9 @@ describe('ComposerReplyTo', () => {
       isCloseFriends: false,
       ownerHandle: 'alice.test',
     })
+    expect(view.getByTestId('composerReplyToHandle').props.children).toBe(
+      '@alice.test',
+    )
     // The author's handle is at hand, so nobody is looked up.
     expect(mockProfileQuery).toHaveBeenCalledWith({did: undefined})
   })

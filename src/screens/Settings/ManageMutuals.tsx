@@ -31,7 +31,7 @@ function ManageMutuals() {
         <Layout.Header.BackButton />
         <Layout.Header.Content>
           <Layout.Header.TitleText>
-            <Trans>Manage Mutuals</Trans>
+            <Trans>Mutuals</Trans>
           </Layout.Header.TitleText>
           {count !== undefined && (
             <Layout.Header.SubtitleText>

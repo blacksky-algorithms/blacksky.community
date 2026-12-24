@@ -120,34 +120,60 @@ export function ComposerReplyTo({replyTo}: {replyTo: ComposerOptsPostRef}) {
       />
       <View style={[a.flex_1, a.pl_md, a.pr_sm, a.gap_2xs]}>
         <View style={[a.flex_row, a.align_center, a.pr_xs]}>
-          <Text
-            style={[a.font_semi_bold, a.text_md, a.leading_snug, a.flex_shrink]}
-            numberOfLines={1}
-            emoji>
-            {sanitizeDisplayName(
-              replyTo.author.displayName ||
-                sanitizeHandle(replyTo.author.handle),
+          <View style={[a.flex_shrink, {minWidth: 0}]}>
+            <View style={[a.flex_row, a.align_center]}>
+              <Text
+                style={[
+                  a.font_semi_bold,
+                  a.text_md,
+                  a.leading_snug,
+                  a.flex_shrink,
+                ]}
+                numberOfLines={1}
+                emoji>
+                {sanitizeDisplayName(
+                  replyTo.author.displayName ||
+                    sanitizeHandle(replyTo.author.handle),
+                )}
+              </Text>
+              <ProfileBadges
+                profile={replyTo.author}
+                size="sm"
+                style={[a.pl_xs]}
+              />
+              {pronouns && (
+                // the display name truncates first so pronouns stay whole
+                <Text
+                  emoji
+                  numberOfLines={1}
+                  testID="composerReplyToPronouns"
+                  style={[
+                    {paddingLeft: 10},
+                    a.flex_shrink_0,
+                    a.text_md,
+                    a.leading_snug,
+                    // matches the profile header's handle row
+                    {color: t.palette.contrast_600},
+                    web({unicodeBidi: 'isolate'}),
+                  ]}>
+                  {pronouns}
+                </Text>
+              )}
+            </View>
+            {audienceOwner && (
+              <Text
+                testID="composerReplyToHandle"
+                numberOfLines={1}
+                style={[
+                  a.text_sm,
+                  a.leading_snug,
+                  t.atoms.text_contrast_medium,
+                  web({unicodeBidi: 'isolate'}),
+                ]}>
+                {sanitizeHandle(replyTo.author.handle, '@')}
+              </Text>
             )}
-          </Text>
-          <ProfileBadges profile={replyTo.author} size="sm" style={[a.pl_xs]} />
-          {pronouns && (
-            // the display name truncates first so pronouns stay whole
-            <Text
-              emoji
-              numberOfLines={1}
-              testID="composerReplyToPronouns"
-              style={[
-                {paddingLeft: 10},
-                a.flex_shrink_0,
-                a.text_md,
-                a.leading_snug,
-                // matches the profile header's handle row
-                {color: t.palette.contrast_600},
-                web({unicodeBidi: 'isolate'}),
-              ]}>
-              {pronouns}
-            </Text>
-          )}
+          </View>
           {audienceOwner && (
             <View style={[a.ml_auto, a.pl_sm]}>
               <AudienceBadge

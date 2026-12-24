@@ -27,7 +27,6 @@ jest.mock('#/view/screens/NotFound', () => {
 jest.mock('#/lib/strings/errors', () => ({
   cleanError: (error: Error) => error.message,
 }))
-jest.mock('#/components/icons/Heart2', () => ({}))
 jest.mock('#/components/icons/PeopleRemove2', () => ({}))
 jest.mock('#/components/icons/Trash', () => ({}))
 jest.mock('#/components/Loader', () => ({Loader: () => null}))
@@ -164,17 +163,14 @@ describe('CloseFriendsSettingsScreen', () => {
     const view = screen()
 
     expect(view.getByTestId('notFoundView')).toBeTruthy()
-    expect(view.queryByTestId('manageCloseFriendsLink')).toBeNull()
+    expect(view.queryByTestId('closeFriendsLeftLink')).toBeNull()
     expect(view.queryByTestId('confirmDelete')).toBeNull()
     expect(mockAsked).not.toHaveBeenCalled()
   })
 
-  it('leads to the mutuals to choose from and to the lists left', () => {
+  it('leads to the lists left', () => {
     const {getByTestId} = screen()
 
-    expect(getByTestId('manageCloseFriendsLink').props).toMatchObject({
-      accessibilityHint: 'ManageCloseFriends',
-    })
     expect(getByTestId('closeFriendsLeftLink').props).toMatchObject({
       accessibilityHint: 'CloseFriendsLeft',
     })

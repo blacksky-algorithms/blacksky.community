@@ -183,7 +183,7 @@ function DialogTitle() {
   return (
     <View style={[a.flex_row, a.align_center, a.justify_between]}>
       <Text style={[a.text_xl, a.font_bold]}>
-        <Trans>Close Friends</Trans>
+        <Trans>Close friends</Trans>
       </Text>
       <Button
         testID="closeFriendsDoneButton"
