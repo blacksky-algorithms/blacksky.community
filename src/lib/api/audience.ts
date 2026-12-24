@@ -148,6 +148,34 @@ export async function fetchAudienceSpace(
   throw new Error(message || error || `HTTP ${response.status}`)
 }
 
+type Registered = {space: string} | (XrpcError & {response: Response})
+
+/** Makes a space of the caller's under `skey` and has the appview use it for its audience. */
+async function registerAudienceSpace(
+  appviewClient: Client,
+  pdsClient: Client,
+  skey: string,
+): Promise<Registered> {
+  const managingApp = audienceManagingApp()
+  await spaceCreateSpace(pdsClient, AUDIENCE_SPACE_TYPE, skey, {
+    policy: 'managing-app',
+    managingApp,
+  })
+  const space = audienceSpaceUri(pdsClient.assertDid, skey)
+  const response = await communityXrpc(appviewClient, ENSURE, {
+    body: {space, managingApp},
+  })
+  return response.ok ? {space} : {...(await refusal(response)), response}
+}
+
+function registeredSpace(registered: Registered): string {
+  if ('space' in registered) return registered.space
+  const {error, message, response} = registered
+  throw new Error(message || error || `HTTP ${response.status}`)
+}
+
+const keyOfItsOwn = (audience: string) => `${audience}-${TID.nextStr()}`
+
 /**
  * The caller's space for `audience`, made on first use. A space that was
  * deleted is never used again, so the one after it gets a key of its own.
@@ -157,30 +185,40 @@ export async function ensureAudienceSpace(
   pdsClient: Client,
   audience: string,
 ): Promise<string> {
-  const spaceDid = pdsClient.assertDid
-  const current = await fetchAudienceSpace(appviewClient, spaceDid, audience)
+  const current = await fetchAudienceSpace(
+    appviewClient,
+    pdsClient.assertDid,
+    audience,
+  )
   if (current) return current
-  const managingApp = audienceManagingApp()
-  const register = async (skey: string) => {
-    await spaceCreateSpace(pdsClient, AUDIENCE_SPACE_TYPE, skey, {
-      policy: 'managing-app',
-      managingApp,
-    })
-    const space = audienceSpaceUri(spaceDid, skey)
-    const response = await communityXrpc(appviewClient, ENSURE, {
-      body: {space, managingApp},
-    })
-    return response.ok ? {space} : {...(await refusal(response)), response}
-  }
-  let registered = await register(audience)
+  let registered = await registerAudienceSpace(
+    appviewClient,
+    pdsClient,
+    audience,
+  )
   if ('error' in registered && registered.error === 'RetiredSpace') {
-    registered = await register(`${audience}-${TID.nextStr()}`)
+    registered = await registerAudienceSpace(
+      appviewClient,
+      pdsClient,
+      keyOfItsOwn(audience),
+    )
   }
-  if ('space' in registered && registered.space) return registered.space
-  const {error, message, response} = registered as XrpcError & {
-    response: Response
-  }
-  throw new Error(message || error || `HTTP ${response.status}`)
+  return registeredSpace(registered)
+}
+
+/** A new space for `audience`, for when the PDS answers that the one in use was deleted. */
+export async function replaceAudienceSpace(
+  appviewClient: Client,
+  pdsClient: Client,
+  audience: string,
+): Promise<string> {
+  return registeredSpace(
+    await registerAudienceSpace(
+      appviewClient,
+      pdsClient,
+      keyOfItsOwn(audience),
+    ),
+  )
 }
 
 /**

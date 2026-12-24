@@ -10,6 +10,7 @@ import {
   REPOST_COLLECTION,
   spaceCreateRecord,
   spaceCreateSpace,
+  SpaceDeletedError,
   spaceDeleteIfSpace,
   spaceDeleteRecord,
   spaceDeleteSpace,
@@ -549,6 +550,32 @@ describe('a sign-in without the permission for spaces', () => {
 
     await expect(refused).rejects.toThrow('no')
     await expect(refused).rejects.not.toBeInstanceOf(SpacePermissionError)
+  })
+})
+
+describe('a write into a deleted space', () => {
+  it("is told apart from any other refusal, with the PDS's own message", async () => {
+    const {client} = clientWith({
+      status: 400,
+      body: {error: 'SpaceDeleted', message: 'belongs to a deleted space'},
+    })
+
+    const refused = spaceCreateRecord(client, AUDIENCE, POST_COLLECTION, {})
+
+    await expect(refused).rejects.toBeInstanceOf(SpaceDeletedError)
+    await expect(refused).rejects.toThrow('belongs to a deleted space')
+  })
+
+  it('is not read into a space that was never made', async () => {
+    const {client} = clientWith({
+      status: 400,
+      body: {error: 'SpaceNotFound', message: 'no space'},
+    })
+
+    const refused = spaceCreateRecord(client, AUDIENCE, POST_COLLECTION, {})
+
+    await expect(refused).rejects.toThrow('no space')
+    await expect(refused).rejects.not.toBeInstanceOf(SpaceDeletedError)
   })
 })
 

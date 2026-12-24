@@ -31,6 +31,7 @@ import {
   isAudienceSpaceUri,
   isCloseFriendsUri,
   MUTUALS,
+  replaceAudienceSpace,
 } from '#/lib/api/audience'
 import {communityXrpc} from '#/lib/api/community'
 import {
@@ -50,6 +51,7 @@ import {type LinkResolvers} from '#/lib/api/resolve'
 import {spaceOfPostUrl} from '#/lib/api/space-permalink'
 import {postToSpace} from '#/lib/api/space-post'
 import {isSpaceRecordUri, spaceOfRecordUri} from '#/lib/api/space-uri'
+import {SpaceDeletedError} from '#/lib/api/space-write'
 import {withCreator} from '#/lib/at-card'
 import {IMAGE_SIZE_CONFIG_POSTS} from '#/lib/constants'
 import {isNetworkError} from '#/lib/strings/errors'
@@ -234,12 +236,24 @@ export async function post(
     refusePoll(thread)
     refuseEvent(thread)
     opts.onStateChange?.(t`Processing...`)
+    const audience = thread.closeFriends ? CLOSE_FRIENDS : MUTUALS
     const space = await ensureAudienceSpace(
       opts.appviewClient,
       opts.pdsClient,
-      thread.closeFriends ? CLOSE_FRIENDS : MUTUALS,
+      audience,
     )
-    return postToSpace(queryClient, space, opts)
+    try {
+      return await postToSpace(queryClient, space, opts)
+    } catch (err) {
+      if (!(err instanceof SpaceDeletedError)) throw err
+      // A deleted space stays the account's current one until another is registered.
+      const replacement = await replaceAudienceSpace(
+        opts.appviewClient,
+        opts.pdsClient,
+        audience,
+      )
+      return postToSpace(queryClient, replacement, opts)
+    }
   }
 
   if (!thread.communityFeed && thread.communityFeedUri) {
