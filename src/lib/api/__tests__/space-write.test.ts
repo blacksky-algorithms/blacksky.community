@@ -10,13 +10,13 @@ import {
   REPOST_COLLECTION,
   spaceCreateRecord,
   spaceCreateSpace,
-  SpaceDeletedError,
   spaceDeleteIfSpace,
   spaceDeleteRecord,
   spaceDeleteSpace,
   spaceGetRecord,
   spaceLike,
   spaceLikeIfSpace,
+  SpaceMissingError,
   SpacePermissionError,
   spacePutRecord,
   spaceRepostIfSpace,
@@ -553,29 +553,32 @@ describe('a sign-in without the permission for spaces', () => {
   })
 })
 
-describe('a write into a deleted space', () => {
-  it("is told apart from any other refusal, with the PDS's own message", async () => {
+describe('a write into a space the PDS no longer has', () => {
+  it.each(['SpaceNotFound', 'SpaceDeleted'])(
+    "is told apart from any other refusal, with the PDS's own message (%s)",
+    async error => {
+      const {client} = clientWith({
+        status: 400,
+        body: {error, message: 'belongs to a deleted space'},
+      })
+
+      const refused = spaceCreateRecord(client, AUDIENCE, POST_COLLECTION, {})
+
+      await expect(refused).rejects.toBeInstanceOf(SpaceMissingError)
+      await expect(refused).rejects.toThrow('belongs to a deleted space')
+    },
+  )
+
+  it('is not read into another refusal', async () => {
     const {client} = clientWith({
       status: 400,
-      body: {error: 'SpaceDeleted', message: 'belongs to a deleted space'},
+      body: {error: 'InvalidRequest', message: 'not the owner'},
     })
 
     const refused = spaceCreateRecord(client, AUDIENCE, POST_COLLECTION, {})
 
-    await expect(refused).rejects.toBeInstanceOf(SpaceDeletedError)
-    await expect(refused).rejects.toThrow('belongs to a deleted space')
-  })
-
-  it('is not read into a space that was never made', async () => {
-    const {client} = clientWith({
-      status: 400,
-      body: {error: 'SpaceNotFound', message: 'no space'},
-    })
-
-    const refused = spaceCreateRecord(client, AUDIENCE, POST_COLLECTION, {})
-
-    await expect(refused).rejects.toThrow('no space')
-    await expect(refused).rejects.not.toBeInstanceOf(SpaceDeletedError)
+    await expect(refused).rejects.toThrow('not the owner')
+    await expect(refused).rejects.not.toBeInstanceOf(SpaceMissingError)
   })
 })
 

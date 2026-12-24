@@ -57,11 +57,11 @@ export class SpacePermissionError extends Error {
   }
 }
 
-/** Raised when the PDS answers that the space was deleted. */
-export class SpaceDeletedError extends Error {
+/** Raised when the PDS answers that it has no such space. A write answers a deleted space this way too. */
+export class SpaceMissingError extends Error {
   constructor(message: string) {
     super(message)
-    this.name = 'SpaceDeletedError'
+    this.name = 'SpaceMissingError'
   }
 }
 
@@ -136,8 +136,8 @@ function failure(response: Response, body: XrpcErrorBody): never {
   if (response.status === 403 && body.error === 'InsufficientScope') {
     throw new SpacePermissionError(message)
   }
-  if (body.error === 'SpaceDeleted') {
-    throw new SpaceDeletedError(message)
+  if (body.error === 'SpaceNotFound' || body.error === 'SpaceDeleted') {
+    throw new SpaceMissingError(message)
   }
   throw new Error(message)
 }

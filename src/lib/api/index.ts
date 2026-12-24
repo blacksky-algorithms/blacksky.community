@@ -51,7 +51,7 @@ import {type LinkResolvers} from '#/lib/api/resolve'
 import {spaceOfPostUrl} from '#/lib/api/space-permalink'
 import {postToSpace} from '#/lib/api/space-post'
 import {isSpaceRecordUri, spaceOfRecordUri} from '#/lib/api/space-uri'
-import {SpaceDeletedError} from '#/lib/api/space-write'
+import {SpaceMissingError} from '#/lib/api/space-write'
 import {withCreator} from '#/lib/at-card'
 import {IMAGE_SIZE_CONFIG_POSTS} from '#/lib/constants'
 import {isNetworkError} from '#/lib/strings/errors'
@@ -245,7 +245,7 @@ export async function post(
     try {
       return await postToSpace(queryClient, space, opts)
     } catch (err) {
-      if (!(err instanceof SpaceDeletedError)) throw err
+      if (!(err instanceof SpaceMissingError)) throw err
       // A deleted space stays the account's current one until another is registered.
       const replacement = await replaceAudienceSpace(
         opts.appviewClient,
