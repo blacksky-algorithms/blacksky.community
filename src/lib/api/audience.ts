@@ -206,7 +206,7 @@ export async function ensureAudienceSpace(
   return registeredSpace(registered)
 }
 
-/** A new space for `audience`, for when the PDS answers that the one in use was deleted. */
+/** A new space for `audience`, for when the PDS no longer has the one in use. */
 export async function replaceAudienceSpace(
   appviewClient: Client,
   pdsClient: Client,

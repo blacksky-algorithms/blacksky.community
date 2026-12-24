@@ -6,7 +6,7 @@ import {app} from '#/lexicons'
 import {ensureAudienceSpace, replaceAudienceSpace} from '../audience'
 import {post, ReplyDeletedError, resolveReply} from '../index'
 import {postToSpace} from '../space-post'
-import {SpaceDeletedError} from '../space-write'
+import {SpaceMissingError} from '../space-write'
 
 const mockIsOn = jest.fn((_feature: string) => true)
 jest.mock('#/analytics/features', () => ({
@@ -187,7 +187,7 @@ describe('a post for mutuals', () => {
 })
 
 describe('a post for an audience whose space was deleted', () => {
-  const deleted = () => new SpaceDeletedError('belongs to a deleted space')
+  const deleted = () => new SpaceMissingError('belongs to a deleted space')
   const written = () => jest.mocked(postToSpace).mock.calls.map(c => c[1])
 
   beforeEach(() => {
@@ -238,7 +238,7 @@ describe('a post for an audience whose space was deleted', () => {
 
     await expect(
       post(queryClient, {...clients, thread: threadFor({mutuals: true})}),
-    ).rejects.toBeInstanceOf(SpaceDeletedError)
+    ).rejects.toBeInstanceOf(SpaceMissingError)
 
     expect(replaceAudienceSpace).toHaveBeenCalledTimes(1)
     expect(written()).toEqual([MUTUALS, `${MUTUALS}-3kfresh`])
@@ -282,7 +282,7 @@ describe('a post for an audience whose space was deleted', () => {
         thread: threadFor({}),
         replyTo: THEIR_POST,
       }),
-    ).rejects.toBeInstanceOf(SpaceDeletedError)
+    ).rejects.toBeInstanceOf(SpaceMissingError)
 
     expect(replaceAudienceSpace).not.toHaveBeenCalled()
     expect(written()).toEqual([THEIRS])
