@@ -164,6 +164,7 @@ jest.mock('#/components/audience/MutualsList', () => {
   }
 })
 let mockSupported: boolean | undefined
+let mockPermitted: boolean | undefined
 const mockRemember = jest.fn()
 let mockCloseFriendsEnabled = false
 jest.mock('#/analytics', () => ({
@@ -225,6 +226,7 @@ function renderButton(thread = draft()) {
         dispatch={dispatch}
         remember={mockRemember}
         supported={mockSupported}
+        permitted={mockPermitted}
         onPressInteraction={onPressInteraction}
       />,
     ),
@@ -239,6 +241,7 @@ describe('AudienceBtn', () => {
     mockNudged = true
     mockCloseFriendsEnabled = false
     mockSupported = undefined
+    mockPermitted = undefined
   })
 
   it('names the audience and opens the sheet', () => {
@@ -317,6 +320,39 @@ describe('AudienceBtn', () => {
     expect(isDisabled(getByTestId('closeFriends'))).toBe(false)
     expect(queryByText('Feature unavailable on your PDS')).toBeNull()
     expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('says to log in again, and offers only the public, when the sign-in was not granted the permission', () => {
+    mockSupported = true
+    mockPermitted = false
+    mockCloseFriendsEnabled = true
+    const {dispatch, getAllByText, getByTestId, queryByText} = renderButton()
+
+    expect(isDisabled(getByTestId('public'))).toBe(false)
+    expect(isDisabled(getByTestId('mutuals'))).toBe(true)
+    expect(isDisabled(getByTestId('closeFriends'))).toBe(true)
+    expect(
+      getAllByText('Log out and log back in to use this feature'),
+    ).toHaveLength(2)
+    expect(queryByText(/can see and interact/)).toBeNull()
+    expect(queryByText('Feature unavailable on your PDS')).toBeNull()
+    fireEvent.press(getByTestId('mutuals'))
+
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(mockRemember).not.toHaveBeenCalled()
+  })
+
+  it('names the PDS, not the sign-in, when the PDS cannot hold the post', () => {
+    mockSupported = false
+    mockPermitted = false
+    const {getAllByText, queryByText} = renderButton()
+
+    expect(
+      getAllByText('Feature unavailable on your PDS').length,
+    ).toBeGreaterThan(0)
+    expect(
+      queryByText('Log out and log back in to use this feature'),
+    ).toBeNull()
   })
 
   it('says so, and offers only the public, on a PDS that cannot hold the post', () => {

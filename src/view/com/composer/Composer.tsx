@@ -459,6 +459,7 @@ export const ComposePost = ({
     remembered,
     remember: rememberAudience,
     supported: audienceSupported,
+    permitted: audiencePermitted,
   } = useRememberedAudience(offersAudience)
   const startAudience =
     offersAudience && !initBlackskyOnly ? remembered : 'public'
@@ -1659,6 +1660,7 @@ export const ComposePost = ({
         offersAudience={offersAudience}
         rememberAudience={rememberAudience}
         audienceSupported={audienceSupported}
+        audiencePermitted={audiencePermitted}
         isForcedBlackskyOnly={isForcedBlackskyOnly}
         isForcedCommunityTarget={isForcedCommunityTarget}
         setBlackskyOnlyDefault={setBlackskyOnlyDefault}
@@ -2351,6 +2353,7 @@ function ComposerPills({
   offersAudience,
   rememberAudience,
   audienceSupported,
+  audiencePermitted,
   isForcedBlackskyOnly,
   isForcedCommunityTarget,
   setBlackskyOnlyDefault,
@@ -2364,6 +2367,7 @@ function ComposerPills({
   offersAudience: boolean
   rememberAudience: (audience: PostAudience) => void
   audienceSupported: boolean | undefined
+  audiencePermitted: boolean | undefined
   isForcedBlackskyOnly: boolean
   isForcedCommunityTarget: boolean
   setBlackskyOnlyDefault: (v: boolean) => void
@@ -2399,6 +2403,7 @@ function ComposerPills({
             dispatch={dispatch}
             remember={rememberAudience}
             supported={audienceSupported}
+            permitted={audiencePermitted}
             onPressInteraction={interactionControl.open}
           />
         )}

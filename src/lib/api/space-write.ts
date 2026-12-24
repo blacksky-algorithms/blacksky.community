@@ -22,6 +22,7 @@ import {parseSpaceRecordUri, spaceOfRecordUri} from '#/lib/api/space-uri'
 export const SPACE_CREATE_RECORD = 'com.atproto.space.createRecord'
 export const SPACE_DELETE_RECORD = 'com.atproto.space.deleteRecord'
 export const SPACE_GET_RECORD = 'com.atproto.space.getRecord'
+export const SPACE_LIST_SPACES = 'com.atproto.space.listSpaces'
 export const SPACE_PUT_RECORD = 'com.atproto.space.putRecord'
 export const SPACE_CREATE_SPACE = 'com.atproto.simplespace.createSpace'
 export const SPACE_DELETE_SPACE = 'com.atproto.simplespace.deleteSpace'
@@ -127,13 +128,18 @@ const unserved = (response: Response, body: XrpcErrorBody): boolean =>
   response.status === 501 ||
   body.error === 'MethodNotImplemented'
 
+/** How a PDS answers a sign-in that was not granted what the call needs. */
+const unpermitted = (response: Response, body: XrpcErrorBody): boolean =>
+  response.status === 403 &&
+  (body.error === 'ScopeMissingError' || body.error === 'InsufficientScope')
+
 function failure(response: Response, body: XrpcErrorBody): never {
   // This is how an account on a PDS without spaces is recognised.
   if (unserved(response, body)) {
     throw new SpaceUnsupportedError()
   }
   const message = body.message || body.error || `HTTP ${response.status}`
-  if (response.status === 403 && body.error === 'InsufficientScope') {
+  if (unpermitted(response, body)) {
     throw new SpacePermissionError(message)
   }
   if (body.error === 'SpaceNotFound' || body.error === 'SpaceDeleted') {
@@ -161,6 +167,30 @@ export async function spacesSupported(client: Client): Promise<boolean> {
   const response = await spaceQuery(client, SPACE_CREATE_SPACE, {})
   if (unserved(response, await errorBody(response))) return false
   // A PDS that is busy or failing has said nothing about the method.
+  if (response.status === 429 || response.status >= 500) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return true
+}
+
+/**
+ * Whether this sign-in was granted the account's own spaces of `spaceType`.
+ * Asked by listing them, which changes nothing. Any answer but a refusal for
+ * the missing permission leaves the question to the write itself.
+ */
+export async function spacesPermitted(
+  client: Client,
+  spaceType: string,
+): Promise<boolean> {
+  const response = await spaceQuery(client, SPACE_LIST_SPACES, {
+    spaceType,
+    spaceDid: authenticatedRepo(client),
+    limit: '1',
+  })
+  if (response.ok) return true
+  const body = await errorBody(response)
+  if (unpermitted(response, body)) return false
+  if (unserved(response, body)) return true
   if (response.status === 429 || response.status >= 500) {
     throw new Error(`HTTP ${response.status}`)
   }
