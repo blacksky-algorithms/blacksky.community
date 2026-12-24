@@ -10,8 +10,36 @@ jest.mock('#/analytics', () => ({
   }),
 }))
 jest.mock('@lingui/react', () => ({
+  useLingui: () => ({
+    _: (message: {message?: string} | string) =>
+      typeof message === 'string' ? message : message.message,
+  }),
   Trans: ({message, id}: {message?: string; id: string}) => message ?? id,
 }))
+jest.mock('#/alf', () => ({atoms: new Proxy({}, {get: () => ({})})}))
+jest.mock('#/components/icons/SettingsGear2', () => ({}))
+jest.mock('#/components/Button', () => ({ButtonIcon: () => null}))
+jest.mock('#/components/Link', () => {
+  const {Pressable} = require('react-native')
+  return {
+    Link: ({
+      label,
+      testID,
+      to,
+    }: {
+      label: string
+      testID: string
+      to: {screen: string}
+    }) => (
+      <Pressable
+        accessibilityHint={to.screen}
+        accessibilityLabel={label}
+        accessibilityRole="link"
+        testID={testID}
+      />
+    ),
+  }
+})
 jest.mock('#/view/screens/NotFound', () => {
   const {View} = require('react-native')
   return {NotFoundScreen: () => <View testID="notFoundView" />}
@@ -37,7 +65,7 @@ jest.mock('#/components/Layout', () => {
       Outer: shown,
       Content: shown,
       BackButton: () => null,
-      Slot: () => null,
+      Slot: shown,
       TitleText: ({children}: {children: React.ReactNode}) => (
         <Text>{children}</Text>
       ),
@@ -73,5 +101,14 @@ describe('ManageCloseFriendsScreen', () => {
     expect(view.getByText('Close friends')).toBeTruthy()
     expect(view.getByTestId('closeFriendsPicker')).toBeTruthy()
     expect(mockPicker).toHaveBeenCalledWith({})
+  })
+
+  it('leads to the settings for close friends', () => {
+    const view = render(<ManageCloseFriendsScreen {...PROPS} />)
+
+    expect(view.getByTestId('closeFriendsSettingsLink').props).toMatchObject({
+      accessibilityHint: 'CloseFriendsSettings',
+      accessibilityLabel: 'Close Friends settings',
+    })
   })
 })

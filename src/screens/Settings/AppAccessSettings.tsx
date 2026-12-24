@@ -27,7 +27,7 @@ import {List} from '#/view/com/util/List'
 import {NotFoundScreen} from '#/view/screens/NotFound'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import {Window_Stroke2_Corner2_Rounded as WindowIcon} from '#/components/icons/Window'
+import {Shapes_Stroke2_Corner0_Rounded as ShapesIcon} from '#/components/icons/Shapes'
 import * as Layout from '#/components/Layout'
 import {ListFooter, ListMaybePlaceholder} from '#/components/Lists'
 import {Loader} from '#/components/Loader'
@@ -36,7 +36,7 @@ import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 
-export const APP_ACCESS_TITLE = msg`Apps with Mutuals access`
+export const APP_ACCESS_TITLE = msg`Apps with Mutuals Access`
 const APP_ACCESS_TITLE_WITH_CLOSE_FRIENDS = msg`Apps with Mutuals and Close Friends Access`
 
 /** What the list of apps is called, which names Close Friends once this account can use it. */
@@ -168,7 +168,7 @@ function AppAccessSettings() {
           onRetry={error ? refetch : undefined}
           sideBorders={false}
           useEmptyState={true}
-          emptyStateIcon={WindowIcon}
+          emptyStateIcon={ShapesIcon}
         />
       ) : (
         <List

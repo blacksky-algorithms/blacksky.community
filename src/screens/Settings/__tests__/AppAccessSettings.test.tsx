@@ -44,7 +44,7 @@ jest.mock('#/lib/hooks/useInitialNumToRender', () => ({
 jest.mock('#/lib/strings/errors', () => ({
   cleanError: (error?: Error | null) => error?.message ?? '',
 }))
-jest.mock('#/components/icons/Window', () => ({}))
+jest.mock('#/components/icons/Shapes', () => ({}))
 jest.mock('#/components/Loader', () => ({Loader: () => null}))
 jest.mock('#/components/Typography', () => {
   const {Text} = require('react-native')
@@ -327,7 +327,7 @@ describe('AppAccessSettingsScreen', () => {
     ])
     const shown = said(view)
     expect(shown).toContain('Privacy and Security')
-    expect(shown).toContain('Apps with Mutuals access')
+    expect(shown).toContain('Apps with Mutuals Access')
     expect(shown).toContain('twinkl.social')
     expect(shown).toContain('blacksky.community')
     expect(shown).toContain(RAW)
@@ -483,7 +483,7 @@ describe('AppAccessSettingsScreen', () => {
     expect(rows(view)).toEqual([])
     expect(mockFetchNextPage).not.toHaveBeenCalled()
     expect(mockPlaceholder.mock.calls[0][0]).toMatchObject({
-      emptyTitle: 'Apps with Mutuals access',
+      emptyTitle: 'Apps with Mutuals Access',
       isError: false,
       onRetry: undefined,
     })

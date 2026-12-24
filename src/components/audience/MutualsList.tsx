@@ -77,8 +77,8 @@ export function MutualsList({inDialog}: {inDialog?: boolean}) {
       {inDialog && <DialogTitle />}
       <SearchInput
         testID="mutualsSearchInput"
-        label={l`Search your mutuals`}
-        placeholder={l`Search your mutuals`}
+        label={l`Search mutuals`}
+        placeholder={l`Search mutuals`}
         value={search}
         onChangeText={setSearch}
         onClearText={() => setSearch('')}
@@ -180,6 +180,7 @@ function MutualRow({profile}: {profile: app.bsky.actor.defs.ProfileView}) {
           />
         </ProfileCard.Header>
         <ProfileCard.Labels profile={profile} moderationOpts={moderationOpts} />
+        <ProfileCard.Description profile={profile} numberOfLines={2} />
       </ProfileCard.Outer>
     </View>
   )

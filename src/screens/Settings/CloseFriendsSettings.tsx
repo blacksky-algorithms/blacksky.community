@@ -13,7 +13,6 @@ import {
 import {NotFoundScreen} from '#/view/screens/NotFound'
 import * as SettingsList from '#/screens/Settings/components/SettingsList'
 import {atoms as a, useTheme} from '#/alf'
-import {Heart2_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
 import {PeopleRemove2_Stroke1_Corner0_Rounded as PeopleRemoveIcon} from '#/components/icons/PeopleRemove2'
 import {Trash_Stroke2_Corner0_Rounded as TrashIcon} from '#/components/icons/Trash'
 import * as Layout from '#/components/Layout'
@@ -74,15 +73,6 @@ function CloseFriendsSettings() {
               </Trans>
             </Text>
           </SettingsList.Item>
-          <SettingsList.LinkItem
-            testID="manageCloseFriendsLink"
-            to={{screen: 'ManageCloseFriends'}}
-            label={l`Choose your close friends`}>
-            <SettingsList.ItemIcon icon={HeartIcon} />
-            <SettingsList.ItemText>
-              <Trans>Choose your close friends</Trans>
-            </SettingsList.ItemText>
-          </SettingsList.LinkItem>
           <SettingsList.LinkItem
             testID="closeFriendsLeftLink"
             to={{screen: 'CloseFriendsLeft'}}

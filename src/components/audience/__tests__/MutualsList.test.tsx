@@ -54,6 +54,9 @@ jest.mock('#/components/ProfileCard', () => {
       <View testID={`follow-${profile.handle}`} />
     ),
     Labels: () => null,
+    Description: ({profile}: {profile: {handle: string}}) => (
+      <View testID={`bio-${profile.handle}`} />
+    ),
   }
 })
 type ListProps = {
@@ -254,6 +257,7 @@ describe('MutualsList', () => {
     // Unfollowing is still one press away.
     expect(view.getByTestId('follow-bob.test')).toBeTruthy()
     expect(view.getByTestId('mutualRow-bob.test')).toBeTruthy()
+    expect(view.getByTestId('bio-bob.test')).toBeTruthy()
   })
 
   it('in a dialog, closes when done', () => {
