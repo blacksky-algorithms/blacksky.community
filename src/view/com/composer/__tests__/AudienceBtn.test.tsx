@@ -165,12 +165,6 @@ jest.mock('#/components/audience/MutualsList', () => {
 })
 let mockSupported: boolean | undefined
 const mockRemember = jest.fn()
-jest.mock('#/state/queries/audience', () => ({
-  useRememberedAudience: () => ({
-    remember: mockRemember,
-    supported: mockSupported,
-  }),
-}))
 let mockCloseFriendsEnabled = false
 jest.mock('#/analytics', () => ({
   useAnalytics: () => ({
@@ -229,6 +223,8 @@ function renderButton(thread = draft()) {
       <AudienceBtn
         thread={thread}
         dispatch={dispatch}
+        remember={mockRemember}
+        supported={mockSupported}
         onPressInteraction={onPressInteraction}
       />,
     ),

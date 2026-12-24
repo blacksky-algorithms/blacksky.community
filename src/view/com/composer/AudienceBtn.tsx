@@ -6,7 +6,6 @@ import {
   closeFriendsOffered,
   type PostAudience as Audience,
 } from '#/lib/api/audience'
-import {useRememberedAudience} from '#/state/queries/audience'
 import {
   type ComposerAction,
   type ThreadDraft,
@@ -39,10 +38,16 @@ const NOTE_INDENT = 32
 export function AudienceBtn({
   thread,
   dispatch,
+  remember,
+  supported,
   onPressInteraction,
 }: {
   thread: ThreadDraft
   dispatch: (action: ComposerAction) => void
+  /** Keeps the choice for the account's next post. */
+  remember: (audience: Audience) => void
+  /** Whether the account's PDS can hold posts for an audience, once known. */
+  supported: boolean | undefined
   /** Opens who can interact with a public post, once this sheet has closed. */
   onPressInteraction: () => void
 }) {
@@ -51,7 +56,6 @@ export function AudienceBtn({
   const control = Dialog.useDialogControl()
   const reviewControl = Dialog.useDialogControl()
   const [nudged, setNudged] = useAudienceNudged()
-  const {remember, supported} = useRememberedAudience()
   // Until the PDS has answered, nothing is held back.
   const unsupported = supported === false
   const [showTooltip, setShowTooltip] = useState(false)
