@@ -40,6 +40,7 @@ export function AudienceBtn({
   dispatch,
   remember,
   supported,
+  permitted,
   onPressInteraction,
 }: {
   thread: ThreadDraft
@@ -48,6 +49,8 @@ export function AudienceBtn({
   remember: (audience: Audience) => void
   /** Whether the account's PDS can hold posts for an audience, once known. */
   supported: boolean | undefined
+  /** Whether this sign-in was granted the account's audience spaces, once known. */
+  permitted: boolean | undefined
   /** Opens who can interact with a public post, once this sheet has closed. */
   onPressInteraction: () => void
 }) {
@@ -58,6 +61,7 @@ export function AudienceBtn({
   const [nudged, setNudged] = useAudienceNudged()
   // Until the PDS has answered, nothing is held back.
   const unsupported = supported === false
+  const withheld = unsupported || permitted === false
   const [showTooltip, setShowTooltip] = useState(false)
   const audience: Audience = thread.closeFriends
     ? 'closeFriends'
@@ -79,7 +83,9 @@ export function AudienceBtn({
     : l`Interaction limited`
   const reviewLabel =
     audience === 'mutuals' ? l`Review Mutuals` : l`Review Close Friends`
-  const unavailable = l`Feature unavailable on your PDS`
+  const unavailable = unsupported
+    ? l`Feature unavailable on your PDS`
+    : l`Log out and log back in to use this feature`
 
   useEffect(() => {
     if (nudged) return
@@ -180,17 +186,17 @@ export function AudienceBtn({
                 <Toggle.Item
                   name="mutuals"
                   label={l`Mutuals`}
-                  disabled={unsupported}>
+                  disabled={withheld}>
                   {() => (
                     <AudienceChoice
                       icon={HandshakeIcon}
                       title={l`Mutuals`}
                       note={
-                        unsupported
+                        withheld
                           ? unavailable
                           : l`People you follow who also follow you can see and interact with your post`
                       }
-                      disabled={unsupported}
+                      disabled={withheld}
                     />
                   )}
                 </Toggle.Item>
@@ -198,17 +204,17 @@ export function AudienceBtn({
                   <Toggle.Item
                     name="closeFriends"
                     label={l`Close Friends`}
-                    disabled={unsupported}>
+                    disabled={withheld}>
                     {() => (
                       <AudienceChoice
                         icon={HeartIcon}
                         title={l`Close Friends`}
                         note={
-                          unsupported
+                          withheld
                             ? unavailable
                             : l`Only mutuals you've selected can see and interact with your post`
                         }
-                        disabled={unsupported}
+                        disabled={withheld}
                       />
                     )}
                   </Toggle.Item>

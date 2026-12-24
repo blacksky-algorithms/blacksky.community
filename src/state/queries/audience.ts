@@ -10,6 +10,7 @@ import {
 
 import {
   addCloseFriend,
+  AUDIENCE_SPACE_TYPE,
   type AudienceAppRule,
   type AudienceAppsPage,
   type AudienceKind,
@@ -35,7 +36,11 @@ import {
   revokeAudienceApp,
   SHARED_AUDIENCES,
 } from '#/lib/api/audience'
-import {spaceDeleteSpace, spacesSupported} from '#/lib/api/space-write'
+import {
+  spaceDeleteSpace,
+  spacesPermitted,
+  spacesSupported,
+} from '#/lib/api/space-write'
 import {setCloseFriendsLeft} from '#/state/cache/audience-left'
 import {STALE} from '#/state/queries'
 import {useAppviewClient, usePdsClient, useSession} from '#/state/session'
@@ -51,6 +56,7 @@ const APP_RULE_ROOT = 'audience-app-rule'
 const CLOSE_FRIENDS_ROOT = 'audience-close-friends'
 const CLOSE_FRIENDS_LEFT_ROOT = 'audience-close-friends-left'
 const SUPPORTED_ROOT = 'audience-supported'
+const PERMITTED_ROOT = 'audience-permitted'
 
 export const mutualsQueryKey = (did: string, q: string) => [
   MUTUALS_ROOT,
@@ -76,6 +82,7 @@ export const closeFriendsQueryKey = (did: string, q: string) => [
   q,
 ]
 export const audienceSupportedQueryKey = (did: string) => [SUPPORTED_ROOT, did]
+export const audiencePermittedQueryKey = (did: string) => [PERMITTED_ROOT, did]
 export const closeFriendsLeftQueryKey = (did: string) => [
   CLOSE_FRIENDS_LEFT_ROOT,
   did,
@@ -98,6 +105,23 @@ export function useAudienceSupportedQuery(enabled = true) {
 }
 
 /**
+ * Whether this sign-in was granted the account's audience spaces.
+ * Undefined until that is known, and when it could not be asked.
+ */
+export function useAudiencePermittedQuery(enabled = true) {
+  const client = usePdsClient()
+  const {currentAccount} = useSession()
+  const did = currentAccount?.did ?? ''
+  return useQuery({
+    queryKey: audiencePermittedQueryKey(did),
+    queryFn: () => spacesPermitted(client, AUDIENCE_SPACE_TYPE),
+    // A refusal ends with the next sign-in, which this cache does not hear of.
+    staleTime: query => (query.state.data === false ? 0 : STALE.HOURS.ONE),
+    enabled: enabled && !!did,
+  })
+}
+
+/**
  * Who the signed-in account's next post starts out for, and the way to change
  * that. An audience is kept only once the account's PDS is known to hold
  * posts for it, and is forgotten when the PDS says it no longer does.
@@ -109,6 +133,7 @@ export function useRememberedAudience(enabled = true) {
     'lastAudience',
   ])
   const {data: supported} = useAudienceSupportedQuery(enabled)
+  const {data: permitted} = useAudiencePermittedQuery(enabled && !!supported)
   const closeFriendsEnabled = useCloseFriendsEnabled()
   const offered = stored !== 'closeFriends' || closeFriendsEnabled
 
@@ -121,8 +146,8 @@ export function useRememberedAudience(enabled = true) {
   }
   // What is kept was chosen on a PDS that held it. A post that waited for the PDS to answer again would start out public.
   const remembered: PostAudience =
-    supported === false || !offered ? 'public' : stored
-  return {remembered, remember, supported}
+    supported === false || permitted === false || !offered ? 'public' : stored
+  return {remembered, remember, supported, permitted}
 }
 
 /** The signed-in account's mutuals, newest follow first. */
