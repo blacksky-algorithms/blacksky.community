@@ -57,6 +57,7 @@ import {
   closeFriendsOffered,
   isAudienceSpaceUri,
   isCloseFriendsUri,
+  type PostAudience,
 } from '#/lib/api/audience'
 import {
   type CommunityFeedTarget,
@@ -454,7 +455,11 @@ export const ComposePost = ({
     !isForcedCommunityTarget &&
     !contextualCommunityFeedTarget &&
     ax.features.enabled(ax.features.AudienceMutualsEnable)
-  const {remembered} = useRememberedAudience(offersAudience)
+  const {
+    remembered,
+    remember: rememberAudience,
+    supported: audienceSupported,
+  } = useRememberedAudience(offersAudience)
   const startAudience =
     offersAudience && !initBlackskyOnly ? remembered : 'public'
 
@@ -1652,6 +1657,8 @@ export const ComposePost = ({
         dispatch={composerDispatch}
         bottomBarAnimatedStyle={bottomBarAnimatedStyle}
         offersAudience={offersAudience}
+        rememberAudience={rememberAudience}
+        audienceSupported={audienceSupported}
         isForcedBlackskyOnly={isForcedBlackskyOnly}
         isForcedCommunityTarget={isForcedCommunityTarget}
         setBlackskyOnlyDefault={setBlackskyOnlyDefault}
@@ -2342,6 +2349,8 @@ function ComposerPills({
   dispatch,
   bottomBarAnimatedStyle,
   offersAudience,
+  rememberAudience,
+  audienceSupported,
   isForcedBlackskyOnly,
   isForcedCommunityTarget,
   setBlackskyOnlyDefault,
@@ -2353,6 +2362,8 @@ function ComposerPills({
   dispatch: (action: ComposerAction) => void
   bottomBarAnimatedStyle: AnimatedStyle<ViewStyle>
   offersAudience: boolean
+  rememberAudience: (audience: PostAudience) => void
+  audienceSupported: boolean | undefined
   isForcedBlackskyOnly: boolean
   isForcedCommunityTarget: boolean
   setBlackskyOnlyDefault: (v: boolean) => void
@@ -2386,6 +2397,8 @@ function ComposerPills({
           <AudienceBtn
             thread={thread}
             dispatch={dispatch}
+            remember={rememberAudience}
+            supported={audienceSupported}
             onPressInteraction={interactionControl.open}
           />
         )}

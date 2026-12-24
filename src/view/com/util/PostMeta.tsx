@@ -8,7 +8,10 @@ import {useQueryClient} from '@tanstack/react-query'
 import {makeProfileLink} from '#/lib/routes/links'
 import {forceLTR} from '#/lib/strings/bidi'
 import {NON_BREAKING_SPACE} from '#/lib/strings/constants'
-import {sanitizeDisplayName} from '#/lib/strings/display-names'
+import {
+  hasVisibleCharacters,
+  sanitizeDisplayName,
+} from '#/lib/strings/display-names'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {niceDate} from '#/lib/strings/time'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
@@ -70,8 +73,8 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
     displayName,
     opts.moderation?.ui('displayName'),
   )
-  // A name hidden by moderation leaves the handle as all there is to go by.
-  const showHandle = !opts.hideHandle || !name
+  // A name that moderation hides, or that shows nothing, leaves the handle as all there is to go by.
+  const showHandle = !opts.hideHandle || !hasVisibleCharacters(name)
   const audience = opts.post && audienceOf({...opts.post, author: opts.author})
 
   return (
