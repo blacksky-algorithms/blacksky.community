@@ -58,6 +58,7 @@ import {isNetworkError} from '#/lib/strings/errors'
 import {shortenLinks, stripInvalidMentions} from '#/lib/strings/rich-text-manip'
 import {logger} from '#/logger'
 import {compressImage} from '#/state/gallery'
+import {audienceSpaceQueryKey} from '#/state/queries/audience'
 import {
   fetchResolveGifQuery,
   fetchResolveLinkQuery,
@@ -237,11 +238,14 @@ export async function post(
     refuseEvent(thread)
     opts.onStateChange?.(t`Processing...`)
     const audience = thread.closeFriends ? CLOSE_FRIENDS : MUTUALS
+    // Settings deletes the space this cache names, so it has to name the one in use.
+    const current = audienceSpaceQueryKey(opts.pdsClient.did ?? '', audience)
     const space = await ensureAudienceSpace(
       opts.appviewClient,
       opts.pdsClient,
       audience,
     )
+    queryClient.setQueryData(current, space)
     try {
       return await postToSpace(queryClient, space, opts)
     } catch (err) {
@@ -252,6 +256,7 @@ export async function post(
         opts.pdsClient,
         audience,
       )
+      queryClient.setQueryData(current, replacement)
       return postToSpace(queryClient, replacement, opts)
     }
   }

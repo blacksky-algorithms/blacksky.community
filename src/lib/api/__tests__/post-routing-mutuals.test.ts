@@ -2,6 +2,7 @@ import {type Client} from '@atproto/lex'
 import {type QueryClient} from '@tanstack/react-query'
 
 import {HOME_APPVIEW_PINNED_OPTS} from '#/lib/constants'
+import {audienceSpaceQueryKey} from '#/state/queries/audience'
 import {app} from '#/lexicons'
 import {ensureAudienceSpace, replaceAudienceSpace} from '../audience'
 import {post, ReplyDeletedError, resolveReply} from '../index'
@@ -92,7 +93,11 @@ function mockClient() {
   }
 }
 
-const queryClient = {invalidateQueries: jest.fn()} as unknown as QueryClient
+const setQueryData = jest.fn()
+const queryClient = {
+  invalidateQueries: jest.fn(),
+  setQueryData,
+} as unknown as QueryClient
 
 describe('a post for mutuals', () => {
   beforeEach(() => {
@@ -118,6 +123,16 @@ describe('a post for mutuals', () => {
     })
     expect(call).not.toHaveBeenCalled()
     expect(fetchHandler).not.toHaveBeenCalled()
+  })
+
+  it('tells the settings screen which space the post went into', async () => {
+    const {clients} = mockClient()
+
+    await post(queryClient, {...clients, thread: threadFor({mutuals: true})})
+
+    expect(setQueryData.mock.calls).toEqual([
+      [audienceSpaceQueryKey(ALICE, 'mutuals'), MUTUALS],
+    ])
   })
 
   it('is refused while posts for mutuals are switched off', async () => {
@@ -219,6 +234,11 @@ describe('a post for an audience whose space was deleted', () => {
         audience,
       )
       expect(written()).toEqual([current, replacement])
+      // A delete from a settings screen that is still open has to reach the new space.
+      expect(setQueryData.mock.calls).toEqual([
+        [audienceSpaceQueryKey(ALICE, audience), current],
+        [audienceSpaceQueryKey(ALICE, audience), replacement],
+      ])
       expect(postToSpace).toHaveBeenLastCalledWith(queryClient, replacement, {
         ...clients,
         thread,
@@ -257,6 +277,9 @@ describe('a post for an audience whose space was deleted', () => {
     ).rejects.toThrow('InvalidSpace')
 
     expect(written()).toEqual([MUTUALS])
+    expect(setQueryData.mock.calls).toEqual([
+      [audienceSpaceQueryKey(ALICE, 'mutuals'), MUTUALS],
+    ])
   })
 
   it('gets no new space when the write fails for any other reason', async () => {
@@ -390,6 +413,7 @@ describe('a reply to a post for mutuals', () => {
     await post(queryClient, {...clients, thread, replyTo: THEIR_POST})
 
     expect(ensureAudienceSpace).not.toHaveBeenCalled()
+    expect(setQueryData).not.toHaveBeenCalled()
     expect(postToSpace).toHaveBeenCalledTimes(1)
     expect(postToSpace).toHaveBeenCalledWith(queryClient, THEIRS, {
       ...clients,
