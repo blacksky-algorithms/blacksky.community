@@ -31,6 +31,7 @@ import {
   isAudienceSpaceUri,
   isCloseFriendsUri,
   MUTUALS,
+  replaceAudienceSpace,
 } from '#/lib/api/audience'
 import {communityXrpc} from '#/lib/api/community'
 import {
@@ -50,12 +51,14 @@ import {type LinkResolvers} from '#/lib/api/resolve'
 import {spaceOfPostUrl} from '#/lib/api/space-permalink'
 import {postToSpace} from '#/lib/api/space-post'
 import {isSpaceRecordUri, spaceOfRecordUri} from '#/lib/api/space-uri'
+import {SpaceMissingError} from '#/lib/api/space-write'
 import {withCreator} from '#/lib/at-card'
 import {IMAGE_SIZE_CONFIG_POSTS} from '#/lib/constants'
 import {isNetworkError} from '#/lib/strings/errors'
 import {shortenLinks, stripInvalidMentions} from '#/lib/strings/rich-text-manip'
 import {logger} from '#/logger'
 import {compressImage} from '#/state/gallery'
+import {audienceSpaceQueryKey} from '#/state/queries/audience'
 import {
   fetchResolveGifQuery,
   fetchResolveLinkQuery,
@@ -234,12 +237,28 @@ export async function post(
     refusePoll(thread)
     refuseEvent(thread)
     opts.onStateChange?.(t`Processing...`)
+    const audience = thread.closeFriends ? CLOSE_FRIENDS : MUTUALS
+    // Settings deletes the space this cache names, so it has to name the one in use.
+    const current = audienceSpaceQueryKey(opts.pdsClient.did ?? '', audience)
     const space = await ensureAudienceSpace(
       opts.appviewClient,
       opts.pdsClient,
-      thread.closeFriends ? CLOSE_FRIENDS : MUTUALS,
+      audience,
     )
-    return postToSpace(queryClient, space, opts)
+    queryClient.setQueryData(current, space)
+    try {
+      return await postToSpace(queryClient, space, opts)
+    } catch (err) {
+      if (!(err instanceof SpaceMissingError)) throw err
+      // A deleted space stays the account's current one until another is registered.
+      const replacement = await replaceAudienceSpace(
+        opts.appviewClient,
+        opts.pdsClient,
+        audience,
+      )
+      queryClient.setQueryData(current, replacement)
+      return postToSpace(queryClient, replacement, opts)
+    }
   }
 
   if (!thread.communityFeed && thread.communityFeedUri) {

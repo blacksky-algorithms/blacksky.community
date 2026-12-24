@@ -2,10 +2,12 @@ import {type Client} from '@atproto/lex'
 import {type QueryClient} from '@tanstack/react-query'
 
 import {HOME_APPVIEW_PINNED_OPTS} from '#/lib/constants'
+import {audienceSpaceQueryKey} from '#/state/queries/audience'
 import {app} from '#/lexicons'
-import {ensureAudienceSpace} from '../audience'
+import {ensureAudienceSpace, replaceAudienceSpace} from '../audience'
 import {post, ReplyDeletedError, resolveReply} from '../index'
 import {postToSpace} from '../space-post'
+import {SpaceMissingError} from '../space-write'
 
 const mockIsOn = jest.fn((_feature: string) => true)
 jest.mock('#/analytics/features', () => ({
@@ -46,6 +48,7 @@ jest.mock('../space-post', () => ({
 jest.mock('../audience', () => ({
   ...jest.requireActual<typeof import('../audience')>('../audience'),
   ensureAudienceSpace: jest.fn(),
+  replaceAudienceSpace: jest.fn(),
 }))
 
 const ALICE = 'did:plc:alice'
@@ -90,7 +93,11 @@ function mockClient() {
   }
 }
 
-const queryClient = {invalidateQueries: jest.fn()} as unknown as QueryClient
+const setQueryData = jest.fn()
+const queryClient = {
+  invalidateQueries: jest.fn(),
+  setQueryData,
+} as unknown as QueryClient
 
 describe('a post for mutuals', () => {
   beforeEach(() => {
@@ -116,6 +123,16 @@ describe('a post for mutuals', () => {
     })
     expect(call).not.toHaveBeenCalled()
     expect(fetchHandler).not.toHaveBeenCalled()
+  })
+
+  it('tells the settings screen which space the post went into', async () => {
+    const {clients} = mockClient()
+
+    await post(queryClient, {...clients, thread: threadFor({mutuals: true})})
+
+    expect(setQueryData.mock.calls).toEqual([
+      [audienceSpaceQueryKey(ALICE, 'mutuals'), MUTUALS],
+    ])
   })
 
   it('is refused while posts for mutuals are switched off', async () => {
@@ -181,6 +198,117 @@ describe('a post for mutuals', () => {
 
     expect(postToSpace).not.toHaveBeenCalled()
     expect(call).not.toHaveBeenCalled()
+  })
+})
+
+describe('a post for an audience whose space was deleted', () => {
+  const deleted = () => new SpaceMissingError('belongs to a deleted space')
+  const written = () => jest.mocked(postToSpace).mock.calls.map(c => c[1])
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockIsOn.mockReturnValue(true)
+  })
+
+  it.each([
+    ['mutuals', {mutuals: true}, MUTUALS],
+    ['close-friends', {closeFriends: true}, CHOSEN],
+  ])(
+    'is written into a new space for %s',
+    async (audience, chosen, current) => {
+      const replacement = `${current}-3kfresh`
+      jest.mocked(ensureAudienceSpace).mockResolvedValue(current)
+      jest.mocked(replaceAudienceSpace).mockResolvedValue(replacement)
+      jest.mocked(postToSpace).mockRejectedValueOnce(deleted())
+      const {clients, client, call} = mockClient()
+      const thread = threadFor(chosen)
+
+      await expect(post(queryClient, {...clients, thread})).resolves.toEqual({
+        uris: ['at:space/post'],
+      })
+
+      expect(replaceAudienceSpace).toHaveBeenCalledTimes(1)
+      expect(replaceAudienceSpace).toHaveBeenCalledWith(
+        client,
+        client,
+        audience,
+      )
+      expect(written()).toEqual([current, replacement])
+      // A delete from a settings screen that is still open has to reach the new space.
+      expect(setQueryData.mock.calls).toEqual([
+        [audienceSpaceQueryKey(ALICE, audience), current],
+        [audienceSpaceQueryKey(ALICE, audience), replacement],
+      ])
+      expect(postToSpace).toHaveBeenLastCalledWith(queryClient, replacement, {
+        ...clients,
+        thread,
+      })
+      expect(call).not.toHaveBeenCalled()
+    },
+  )
+
+  it('is written once more at most', async () => {
+    jest.mocked(ensureAudienceSpace).mockResolvedValue(MUTUALS)
+    jest.mocked(replaceAudienceSpace).mockResolvedValue(`${MUTUALS}-3kfresh`)
+    jest
+      .mocked(postToSpace)
+      .mockRejectedValueOnce(deleted())
+      .mockRejectedValueOnce(deleted())
+    const {clients} = mockClient()
+
+    await expect(
+      post(queryClient, {...clients, thread: threadFor({mutuals: true})}),
+    ).rejects.toBeInstanceOf(SpaceMissingError)
+
+    expect(replaceAudienceSpace).toHaveBeenCalledTimes(1)
+    expect(written()).toEqual([MUTUALS, `${MUTUALS}-3kfresh`])
+  })
+
+  it('is not written again when no new space can be made', async () => {
+    jest.mocked(ensureAudienceSpace).mockResolvedValue(MUTUALS)
+    jest
+      .mocked(replaceAudienceSpace)
+      .mockRejectedValue(new Error('InvalidSpace'))
+    jest.mocked(postToSpace).mockRejectedValueOnce(deleted())
+    const {clients} = mockClient()
+
+    await expect(
+      post(queryClient, {...clients, thread: threadFor({mutuals: true})}),
+    ).rejects.toThrow('InvalidSpace')
+
+    expect(written()).toEqual([MUTUALS])
+    expect(setQueryData.mock.calls).toEqual([
+      [audienceSpaceQueryKey(ALICE, 'mutuals'), MUTUALS],
+    ])
+  })
+
+  it('gets no new space when the write fails for any other reason', async () => {
+    jest.mocked(ensureAudienceSpace).mockResolvedValue(MUTUALS)
+    jest.mocked(postToSpace).mockRejectedValueOnce(new Error('HTTP 502'))
+    const {clients} = mockClient()
+
+    await expect(
+      post(queryClient, {...clients, thread: threadFor({mutuals: true})}),
+    ).rejects.toThrow('HTTP 502')
+
+    expect(replaceAudienceSpace).not.toHaveBeenCalled()
+    expect(written()).toEqual([MUTUALS])
+  })
+
+  it('gets no new space when the deleted space is another account’s', async () => {
+    jest.mocked(postToSpace).mockRejectedValueOnce(deleted())
+    const {clients} = mockClient()
+
+    await expect(
+      post(queryClient, {
+        ...clients,
+        thread: threadFor({}),
+        replyTo: THEIR_POST,
+      }),
+    ).rejects.toBeInstanceOf(SpaceMissingError)
+
+    expect(replaceAudienceSpace).not.toHaveBeenCalled()
+    expect(written()).toEqual([THEIRS])
   })
 })
 
@@ -285,6 +413,7 @@ describe('a reply to a post for mutuals', () => {
     await post(queryClient, {...clients, thread, replyTo: THEIR_POST})
 
     expect(ensureAudienceSpace).not.toHaveBeenCalled()
+    expect(setQueryData).not.toHaveBeenCalled()
     expect(postToSpace).toHaveBeenCalledTimes(1)
     expect(postToSpace).toHaveBeenCalledWith(queryClient, THEIRS, {
       ...clients,

@@ -16,9 +16,11 @@ import {
   spaceGetRecord,
   spaceLike,
   spaceLikeIfSpace,
+  SpaceMissingError,
   SpacePermissionError,
   spacePutRecord,
   spaceRepostIfSpace,
+  spacesPermitted,
   spacesSupported,
   SpaceSwapError,
   spaceUnlike,
@@ -552,6 +554,35 @@ describe('a sign-in without the permission for spaces', () => {
   })
 })
 
+describe('a write into a space the PDS no longer has', () => {
+  it.each(['SpaceNotFound', 'SpaceDeleted'])(
+    "is told apart from any other refusal, with the PDS's own message (%s)",
+    async error => {
+      const {client} = clientWith({
+        status: 400,
+        body: {error, message: 'belongs to a deleted space'},
+      })
+
+      const refused = spaceCreateRecord(client, AUDIENCE, POST_COLLECTION, {})
+
+      await expect(refused).rejects.toBeInstanceOf(SpaceMissingError)
+      await expect(refused).rejects.toThrow('belongs to a deleted space')
+    },
+  )
+
+  it('is not read into another refusal', async () => {
+    const {client} = clientWith({
+      status: 400,
+      body: {error: 'InvalidRequest', message: 'not the owner'},
+    })
+
+    const refused = spaceCreateRecord(client, AUDIENCE, POST_COLLECTION, {})
+
+    await expect(refused).rejects.toThrow('not the owner')
+    await expect(refused).rejects.not.toBeInstanceOf(SpaceMissingError)
+  })
+})
+
 describe('a repost of a space post', () => {
   it('is written beside the post, in the form its address came in', async () => {
     const {client, calls} = clientWith()
@@ -677,6 +708,80 @@ describe('whether a pds serves spaces', () => {
     await expect(spacesSupported(client)).resolves.toBe(true)
     expect(calls).toHaveLength(2)
   })
+})
+
+describe('whether a sign-in was granted the account’s spaces of a type', () => {
+  const AUDIENCE = 'community.blacksky.audience'
+
+  it('is asked by listing the account’s own spaces of that type', async () => {
+    const {client, calls} = clientWith({body: {spaces: []}})
+
+    await expect(spacesPermitted(client, AUDIENCE)).resolves.toBe(true)
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0].method).toBe('GET')
+    const [path, query] = calls[0].path.split('?')
+    expect(path).toBe('/xrpc/com.atproto.space.listSpaces')
+    expect(Object.fromEntries(new URLSearchParams(query))).toEqual({
+      spaceType: AUDIENCE,
+      spaceDid: 'did:plc:me',
+      limit: '1',
+    })
+  })
+
+  it.each(['ScopeMissingError', 'InsufficientScope'])(
+    'is no when the pds refuses for the missing permission: %s',
+    async error => {
+      const {client} = clientWith({status: 403, body: {error}})
+
+      await expect(spacesPermitted(client, AUDIENCE)).resolves.toBe(false)
+    },
+  )
+
+  it.each([
+    {status: 400, body: {error: 'InvalidRequest'}},
+    {status: 401, body: {error: 'ExpiredToken'}},
+    {status: 403, body: {error: 'AccountTakedown'}},
+    {status: 404, body: {}},
+    {status: 501, body: {error: 'MethodNotImplemented'}},
+  ])('leaves any other refusal to the write itself: %j', async answer => {
+    const {client} = clientWith(answer)
+
+    await expect(spacesPermitted(client, AUDIENCE)).resolves.toBe(true)
+  })
+
+  it.each([429, 500, 502, 503])(
+    'is not known when the pds could not answer: %s',
+    async status => {
+      const {client} = clientWith({status, body: {}})
+
+      await expect(spacesPermitted(client, AUDIENCE)).rejects.toThrow(
+        `HTTP ${status}`,
+      )
+    },
+  )
+
+  it('is not asked while nobody is signed in', async () => {
+    const {client, calls} = clientWith({}, false)
+
+    await expect(spacesPermitted(client, AUDIENCE)).rejects.toThrow(
+      'Sign in before writing to a private space',
+    )
+    expect(calls).toHaveLength(0)
+  })
+})
+
+describe('a write the sign-in was not granted', () => {
+  it.each(['ScopeMissingError', 'InsufficientScope'])(
+    'is told apart by either name a pds gives it: %s',
+    async error => {
+      const {client} = clientWith({status: 403, body: {error}})
+
+      await expect(
+        spaceCreateRecord(client, SPACE, POST_COLLECTION, {}),
+      ).rejects.toBeInstanceOf(SpacePermissionError)
+    },
+  )
 })
 
 describe('a pds that does not serve a space method', () => {

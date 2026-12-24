@@ -15,6 +15,7 @@ import {
   mutualsSpaceQueryKey,
   useAudienceAppRuleQuery,
   useAudienceAppsQuery,
+  useAudiencePermittedQuery,
   useAudienceSpaceQuery,
   useAudienceSupportedQuery,
   useChooseCloseFriendsMutation,
@@ -47,6 +48,7 @@ const mockFetchMutuals = jest.fn()
 const mockFetchSpace = jest.fn()
 const mockDeleteSpace = jest.fn()
 const mockSupported = jest.fn()
+const mockPermitted = jest.fn()
 const mockFetchApps = jest.fn()
 const mockFetchRule = jest.fn()
 const mockRevoke = jest.fn()
@@ -84,6 +86,7 @@ jest.mock('#/lib/api/audience', () => ({
   leaveCloseFriends: (...args: unknown[]) => mockLeave(...args),
   fetchCloseFriendsLeft: (...args: unknown[]) => mockFetchLeft(...args),
   closeFriendsOffered: () => mockCloseFriendsOffered,
+  AUDIENCE_SPACE_TYPE: 'community.blacksky.audience',
   MUTUALS: 'mutuals',
   CLOSE_FRIENDS: 'close-friends',
   LISTS: 'lists',
@@ -103,6 +106,7 @@ jest.mock('#/analytics', () => ({
 jest.mock('#/lib/api/space-write', () => ({
   spaceDeleteSpace: (...args: unknown[]) => mockDeleteSpace(...args),
   spacesSupported: (...args: unknown[]) => mockSupported(...args),
+  spacesPermitted: (...args: unknown[]) => mockPermitted(...args),
 }))
 let mockCloseFriendsOffered = true
 let mockStored: string | undefined
@@ -121,16 +125,18 @@ jest.mock('#/state/session', () => ({
   useSession: () => ({currentAccount: mockDid ? {did: mockDid} : undefined}),
 }))
 
-function render<T>(hook: () => T) {
-  const queryClient = new QueryClient({
+const newQueryClient = () =>
+  new QueryClient({
     defaultOptions: {queries: {retry: false}, mutations: {retry: false}},
   })
-  const {result} = renderHook(hook, {
+
+function render<T>(hook: () => T, queryClient = newQueryClient()) {
+  const {result, unmount} = renderHook(hook, {
     wrapper: ({children}) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     ),
   })
-  return {result, queryClient}
+  return {result, queryClient, unmount}
 }
 
 describe('audience queries', () => {
@@ -150,9 +156,11 @@ describe('audience queries', () => {
       mockRemove,
       mockLeave,
       mockFetchLeft,
+      mockPermitted,
     ]) {
       mock.mockReset()
     }
+    mockPermitted.mockResolvedValue(true)
     mockDid = ME
     mockStored = undefined
     mockCloseFriendsOffered = true
@@ -320,6 +328,87 @@ describe('audience queries', () => {
     render(() => useAudienceSupportedQuery())
 
     expect(mockSupported).not.toHaveBeenCalled()
+  })
+
+  it.each([true, false])(
+    'asks the account’s own pds whether this sign-in was granted its audience spaces: %s',
+    async permitted => {
+      mockPermitted.mockResolvedValue(permitted)
+      const {result} = render(() => useAudiencePermittedQuery())
+
+      await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+      expect(result.current.data).toBe(permitted)
+      expect(mockPermitted).toHaveBeenCalledWith(
+        mockPds,
+        'community.blacksky.audience',
+      )
+    },
+  )
+
+  it('does not know what the sign-in was granted when the pds could not be asked', async () => {
+    mockPermitted.mockRejectedValue(new Error('offline'))
+    const {result} = render(() => useAudiencePermittedQuery())
+
+    await waitFor(() => expect(result.current.isError).toBe(true))
+
+    expect(result.current.data).toBeUndefined()
+  })
+
+  it('does not ask what the sign-in was granted when told not to, or while nobody is signed in', () => {
+    render(() => useAudiencePermittedQuery(false))
+    mockDid = undefined
+    render(() => useAudiencePermittedQuery())
+
+    expect(mockPermitted).not.toHaveBeenCalled()
+  })
+
+  it('asks again each time after a refusal, since the next sign-in may be granted it', async () => {
+    mockPermitted.mockResolvedValue(false)
+    const first = render(() => useAudiencePermittedQuery())
+    await waitFor(() => expect(first.result.current.data).toBe(false))
+    first.unmount()
+
+    mockPermitted.mockResolvedValue(true)
+    const second = render(() => useAudiencePermittedQuery(), first.queryClient)
+
+    expect(second.result.current.data).toBe(false)
+    await waitFor(() => expect(second.result.current.data).toBe(true))
+    expect(mockPermitted).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not ask again within the hour once the sign-in is known to be granted it', async () => {
+    mockPermitted.mockResolvedValue(true)
+    const first = render(() => useAudiencePermittedQuery())
+    await waitFor(() => expect(first.result.current.data).toBe(true))
+    first.unmount()
+
+    const second = render(() => useAudiencePermittedQuery(), first.queryClient)
+
+    expect(second.result.current.data).toBe(true)
+    expect(mockPermitted).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts a post for the public, and forgets nothing, when the sign-in was not granted the permission', async () => {
+    mockStored = 'mutuals'
+    mockSupported.mockResolvedValue(true)
+    mockPermitted.mockResolvedValue(false)
+    const {result} = render(() => useRememberedAudience())
+
+    await waitFor(() => expect(result.current.permitted).toBe(false))
+
+    expect(result.current.remembered).toBe('public')
+    expect(mockStore).not.toHaveBeenCalled()
+  })
+
+  it('does not ask what the sign-in was granted on a pds that cannot hold the post', async () => {
+    mockSupported.mockResolvedValue(false)
+    const {result} = render(() => useRememberedAudience())
+
+    await waitFor(() => expect(result.current.supported).toBe(false))
+
+    expect(result.current.permitted).toBeUndefined()
+    expect(mockPermitted).not.toHaveBeenCalled()
   })
 
   it('starts a post for the public until an audience is chosen', async () => {
