@@ -446,18 +446,17 @@ export const ComposePost = ({
       !replyTo &&
       isCommunityMember &&
       blackskyOnlyDefault)
+  // An audience is chosen in place of Blacksky Only or a community, never
+  // with one, and a reply goes wherever its thread is.
   const offersAudience =
-    !replyTo && ax.features.enabled(ax.features.AudienceMutualsEnable)
-  const {remembered} = useRememberedAudience(offersAudience)
-  // A post that already has somewhere to go keeps it.
-  const startAudience =
-    offersAudience &&
-    !initBlackskyOnly &&
+    !replyTo &&
+    !isForcedBlackskyOnly &&
     !isForcedCommunityTarget &&
     !contextualCommunityFeedTarget &&
-    (remembered !== 'closeFriends' || closeFriendsOffered(ax.features))
-      ? remembered
-      : 'public'
+    ax.features.enabled(ax.features.AudienceMutualsEnable)
+  const {remembered} = useRememberedAudience(offersAudience)
+  const startAudience =
+    offersAudience && !initBlackskyOnly ? remembered : 'public'
 
   const [composerState, composerDispatch] = useReducer(
     composerReducer,
@@ -1645,6 +1644,7 @@ export const ComposePost = ({
         thread={composerState.thread}
         dispatch={composerDispatch}
         bottomBarAnimatedStyle={bottomBarAnimatedStyle}
+        offersAudience={offersAudience}
         isForcedBlackskyOnly={isForcedBlackskyOnly}
         isForcedCommunityTarget={isForcedCommunityTarget}
         setBlackskyOnlyDefault={setBlackskyOnlyDefault}
@@ -2334,6 +2334,7 @@ function ComposerPills({
   post,
   dispatch,
   bottomBarAnimatedStyle,
+  offersAudience,
   isForcedBlackskyOnly,
   isForcedCommunityTarget,
   setBlackskyOnlyDefault,
@@ -2344,6 +2345,7 @@ function ComposerPills({
   post: PostDraft
   dispatch: (action: ComposerAction) => void
   bottomBarAnimatedStyle: AnimatedStyle<ViewStyle>
+  offersAudience: boolean
   isForcedBlackskyOnly: boolean
   isForcedCommunityTarget: boolean
   setBlackskyOnlyDefault: (v: boolean) => void
@@ -2352,20 +2354,16 @@ function ComposerPills({
   const t = useTheme()
   const {data: isCommunityMember = false} = useCommunityMembership()
   const homeAppviewOutage = useHomeAppviewOutage()
-  const ax = useAnalytics()
   const interactionControl = Dialog.useDialogControl()
-  // An audience is chosen in place of Blacksky Only or a community, never
-  // with one, and a reply goes wherever its thread is.
   const canChooseAudience =
-    !isReply &&
-    !isForcedBlackskyOnly &&
-    !isForcedCommunityTarget &&
-    !contextualCommunityFeedTarget &&
+    offersAudience &&
     !thread.blackskyOnly &&
     !thread.communityFeedUri &&
-    !thread.communitySpaceUri &&
-    ax.features.enabled(ax.features.AudienceMutualsEnable)
-  const quoteUri = thread.posts.find(p => p.embed.quote)?.embed.quote?.uri
+    !thread.communitySpaceUri
+  // Each quoted author sees the post that quotes them, so the note is about the post being written.
+  const quoteUri =
+    post.embed.quote?.uri ??
+    thread.posts.find(p => p.embed.quote)?.embed.quote?.uri
 
   return (
     <Animated.View
@@ -2434,6 +2432,7 @@ function ComposerPills({
       {quoteUri && hasAudience(thread) && (
         <View style={[a.justify_center, a.pl_sm, a.pr_xs]}>
           <QuoteAudienceNote
+            key={quoteUri}
             quoteUri={quoteUri}
             isCloseFriends={!!thread.closeFriends}
           />

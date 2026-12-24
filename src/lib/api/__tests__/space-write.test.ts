@@ -656,6 +656,18 @@ describe('whether a pds serves spaces', () => {
     },
   )
 
+  it.each([429, 500, 503])(
+    'does not take a busy or failing pds for one that serves spaces: %s',
+    async status => {
+      const {client} = clientWith([
+        {status: 501, body: {error: 'MethodNotImplemented'}},
+        {status, body: {error: 'UpstreamFailure'}},
+      ])
+
+      await expect(spacesSupported(client)).rejects.toThrow(`HTTP ${status}`)
+    },
+  )
+
   it('asks for the method when the description lists none', async () => {
     const {client, calls} = clientWith([
       {body: {roles: ['pds']}},
