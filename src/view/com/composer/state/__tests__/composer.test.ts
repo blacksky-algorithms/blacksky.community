@@ -123,6 +123,71 @@ describe('a new post', () => {
     },
   )
 
+  it('takes the remembered audience once it is known, and is no more changed for it', () => {
+    const opened = createComposerState(INIT)
+
+    const {thread, isDirty} = composerReducer(opened, {
+      type: 'start_audience',
+      audience: 'closeFriends',
+    })
+
+    expect(thread.closeFriends).toBe(true)
+    expect(isDirty).toBe(false)
+  })
+
+  it.each(['public', 'mutuals', 'blacksky'] as const)(
+    'keeps a choice already made over the remembered audience: %s',
+    target => {
+      const chosen = composerReducer(createComposerState(INIT), {
+        type: 'set_post_target',
+        target,
+      })
+
+      expect(
+        composerReducer(chosen, {
+          type: 'start_audience',
+          audience: 'closeFriends',
+        }),
+      ).toBe(chosen)
+    },
+  )
+
+  it('keeps the audience it started with over one remembered later', () => {
+    const opened = createComposerState({...INIT, initAudience: 'mutuals'})
+
+    expect(
+      composerReducer(opened, {
+        type: 'start_audience',
+        audience: 'closeFriends',
+      }),
+    ).toBe(opened)
+  })
+
+  it('stays public when the remembered audience would take a discussion out of the post', () => {
+    const opened = createComposerState(INIT)
+    const withPoll = composerReducer(opened, {
+      type: 'update_post',
+      postId: opened.thread.posts[0].id,
+      postAction: {type: 'embed_add_poll'},
+    })
+    expect(withPoll.thread.posts[0].embed.poll).toBeDefined()
+
+    expect(
+      composerReducer(withPoll, {type: 'start_audience', audience: 'mutuals'}),
+    ).toBe(withPoll)
+  })
+
+  it('leaves a post bound to a space where it is', () => {
+    const bound = createComposerState({
+      ...INIT,
+      initCommunitySpaceUri: 'at://did:plc:c/space/community.blacksky.feed/x',
+    })
+
+    expect(
+      composerReducer(bound, {type: 'start_audience', audience: 'mutuals'}),
+    ).toBe(bound)
+  })
+
   it('goes to the space it is bound to, whatever audience it is given', () => {
     const {thread} = createComposerState({
       ...INIT,

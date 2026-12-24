@@ -99,8 +99,8 @@ export function useAudienceSupportedQuery(enabled = true) {
 
 /**
  * Who the signed-in account's next post starts out for, and the way to change
- * that. An audience is kept only while the account's PDS is known to hold
- * posts for it, so that a post never starts where it can't go.
+ * that. It is the public until the account's PDS is known to hold posts for
+ * an audience, so that a post never starts where it can't go.
  */
 export function useRememberedAudience(enabled = true) {
   const {currentAccount} = useSession()
@@ -119,8 +119,7 @@ export function useRememberedAudience(enabled = true) {
   const remember = (audience: PostAudience) => {
     if (audience === 'public' || supported) setStored(audience)
   }
-  const remembered: PostAudience =
-    supported === false || !offered ? 'public' : stored
+  const remembered: PostAudience = supported && offered ? stored : 'public'
   return {remembered, remember, supported}
 }
 
