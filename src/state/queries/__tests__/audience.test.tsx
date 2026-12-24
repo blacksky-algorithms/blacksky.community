@@ -341,8 +341,8 @@ describe('audience queries', () => {
     mockSupported.mockResolvedValue(true)
     const {result} = render(() => useRememberedAudience())
 
-    // Until the PDS has answered, the post could not be sent there.
-    expect(result.current.remembered).toBe('public')
+    // It was kept on a PDS that held it, so the post never shows as public first.
+    expect(result.current.remembered).toBe('closeFriends')
     await waitFor(() => expect(result.current.supported).toBe(true))
 
     expect(result.current.remembered).toBe('closeFriends')
@@ -407,23 +407,23 @@ describe('audience queries', () => {
     expect(mockStore).not.toHaveBeenCalled()
   })
 
-  it('does not ask the PDS when told not to, and then starts a post for the public', () => {
+  it('does not ask the PDS when told not to, and keeps what it holds', () => {
     mockStored = 'mutuals'
     const {result} = render(() => useRememberedAudience(false))
 
     expect(mockSupported).not.toHaveBeenCalled()
-    expect(result.current.remembered).toBe('public')
+    expect(result.current.remembered).toBe('mutuals')
     expect(mockStore).not.toHaveBeenCalled()
   })
 
-  it('starts a post for the public when the PDS could not be asked, and forgets nothing', async () => {
+  it('keeps what it holds when the PDS could not be asked', async () => {
     mockStored = 'mutuals'
     mockSupported.mockRejectedValue(new Error('offline'))
     const {result} = render(() => useRememberedAudience())
 
     await waitFor(() => expect(mockSupported).toHaveBeenCalled())
 
-    expect(result.current.remembered).toBe('public')
+    expect(result.current.remembered).toBe('mutuals')
     expect(mockStore).not.toHaveBeenCalled()
   })
 

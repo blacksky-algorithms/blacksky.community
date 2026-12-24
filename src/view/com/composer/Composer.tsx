@@ -473,7 +473,7 @@ export const ComposePost = ({
     createComposerState,
   )
 
-  // The PDS can answer after the composer has opened.
+  // What is offered can become known after the composer has opened.
   useEffect(() => {
     if (startAudience !== 'public') {
       composerDispatch({type: 'start_audience', audience: startAudience})
