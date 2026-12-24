@@ -27,6 +27,7 @@ import {
   keepAudienceAppRule,
   leaveCloseFriends,
   removeCloseFriend,
+  replaceAudienceSpace,
   revokeAudienceApp,
   ruleBlocking,
 } from '../audience'
@@ -395,6 +396,54 @@ describe('audience spaces', () => {
 
     await expect(
       ensureAudienceSpace(client, client, 'mutuals'),
+    ).rejects.toThrow(message)
+  })
+
+  it.each(['mutuals', 'close-friends'])(
+    'replaces a deleted space for %s with one under a key of its own',
+    async audience => {
+      const {client, asked} = clientAnswering({})
+      const space = `at:space/${ALICE}/community.blacksky.audience/${audience}-3kfresh`
+
+      await expect(
+        replaceAudienceSpace(client, client, audience),
+      ).resolves.toBe(space)
+      expect(asked).toEqual([
+        {
+          method: CREATE,
+          params: '',
+          body: {
+            type: 'community.blacksky.audience',
+            skey: `${audience}-3kfresh`,
+            config: {policy: 'managing-app', managingApp: MANAGING_APP},
+          },
+        },
+        {
+          method: ENSURE,
+          params: '',
+          body: {space, managingApp: MANAGING_APP},
+        },
+      ])
+    },
+  )
+
+  it.each<[string, Record<string, Answer[]>, string]>([
+    [
+      'the PDS makes no space',
+      {[CREATE]: [{status: 400, body: {message: 'no room'}}]},
+      'no room',
+    ],
+    [
+      'the appview refuses it',
+      {[ENSURE]: [{status: 400, body: {error: 'InvalidSpace'}}]},
+      'InvalidSpace',
+    ],
+    ['the appview fails', {[ENSURE]: [{status: 502, body: {}}]}, 'HTTP 502'],
+  ])('replaces nothing when %s', async (_name, answers, message) => {
+    const {client} = clientAnswering(answers)
+
+    await expect(
+      replaceAudienceSpace(client, client, 'mutuals'),
     ).rejects.toThrow(message)
   })
 })

@@ -57,6 +57,14 @@ export class SpacePermissionError extends Error {
   }
 }
 
+/** Raised when the PDS answers that the space was deleted. */
+export class SpaceDeletedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SpaceDeletedError'
+  }
+}
+
 /** Raised when a record changed between being read and being replaced. */
 export class SpaceSwapError extends Error {
   constructor(message: string) {
@@ -127,6 +135,9 @@ function failure(response: Response, body: XrpcErrorBody): never {
   const message = body.message || body.error || `HTTP ${response.status}`
   if (response.status === 403 && body.error === 'InsufficientScope') {
     throw new SpacePermissionError(message)
+  }
+  if (body.error === 'SpaceDeleted') {
+    throw new SpaceDeletedError(message)
   }
   throw new Error(message)
 }
