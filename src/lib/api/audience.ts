@@ -157,10 +157,7 @@ async function registerAudienceSpace(
   skey: string,
 ): Promise<Registered> {
   const managingApp = audienceManagingApp()
-  await spaceCreateSpace(pdsClient, AUDIENCE_SPACE_TYPE, skey, {
-    policy: 'managing-app',
-    managingApp,
-  })
+  await spaceCreateSpace(pdsClient, AUDIENCE_SPACE_TYPE, skey, managingApp)
   const space = audienceSpaceUri(pdsClient.assertDid, skey)
   const response = await communityXrpc(appviewClient, ENSURE, {
     body: {space, managingApp},

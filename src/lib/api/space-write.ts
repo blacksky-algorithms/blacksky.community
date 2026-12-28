@@ -24,8 +24,9 @@ export const SPACE_DELETE_RECORD = 'com.atproto.space.deleteRecord'
 export const SPACE_GET_RECORD = 'com.atproto.space.getRecord'
 export const SPACE_LIST_SPACES = 'com.atproto.space.listSpaces'
 export const SPACE_PUT_RECORD = 'com.atproto.space.putRecord'
-export const SPACE_CREATE_SPACE = 'com.atproto.simplespace.createSpace'
-export const SPACE_DELETE_SPACE = 'com.atproto.simplespace.deleteSpace'
+export const SPACE_CREATE_SPACE = 'com.atproto.space.createSpace'
+export const SPACE_DELETE_SPACE = 'com.atproto.space.deleteSpace'
+export const MANAGED_SPACE_POLICY = 'com.atproto.managedspace.policy'
 export const SERVICE_DESCRIBE = 'community.lexicon.service.describe'
 
 export const POST_COLLECTION = 'app.bsky.feed.post'
@@ -218,23 +219,24 @@ async function existingRecord(
   return {uri: data.uri, cid: data.cid}
 }
 
-/** Makes a space of the caller's, unless it is already there. */
+/**
+ * Makes a space of the caller's that `managingApp` decides access to, unless
+ * it is already there.
+ */
 export async function spaceCreateSpace(
   client: Client,
-  type: string,
+  spaceType: string,
   skey: string,
-  config: {policy: string; managingApp: string},
+  managingApp: string,
 ): Promise<void> {
   const response = await spaceXrpc(client, SPACE_CREATE_SPACE, {
-    type,
+    spaceType,
     skey,
-    config,
+    policy: {$type: MANAGED_SPACE_POLICY, managingApp},
   })
   if (response.ok) return
   const body = await errorBody(response)
-  if (body.error === 'SpaceExists' || body.error === 'SpaceAlreadyExists') {
-    return
-  }
+  if (body.error === 'SpaceAlreadyExists') return
   failure(response, body)
 }
 
@@ -249,6 +251,9 @@ export async function spaceDeleteSpace(
   if (body.error === 'SpaceNotFound') return
   failure(response, body)
 }
+
+// Older rsky-pds builds answer RecordExists.
+const EXISTS = new Set(['RecordAlreadyExists', 'RecordExists'])
 
 /** Create a record in the caller's permissioned repo within `space`. */
 export async function spaceCreateRecord(
@@ -269,7 +274,7 @@ export async function spaceCreateRecord(
   })
   if (!response.ok) {
     const body = await errorBody(response)
-    if (body.error === 'RecordExists') {
+    if (EXISTS.has(body.error ?? '')) {
       return existingRecord(client, space, repo, collection, recordKey)
     }
     return failure(response, body)

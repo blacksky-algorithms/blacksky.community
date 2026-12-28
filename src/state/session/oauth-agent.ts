@@ -94,8 +94,8 @@ const PDS_LOCAL_PROXY_EXEMPT_METHODS = [
   'com.atproto.space.deleteRecord',
   'com.atproto.space.getRecord',
   'com.atproto.space.putRecord',
-  'com.atproto.simplespace.createSpace',
-  'com.atproto.simplespace.deleteSpace',
+  'com.atproto.space.createSpace',
+  'com.atproto.space.deleteSpace',
 ]
 
 // Retains the undisposed handle for public OAuth push-token unregistration on logout.
