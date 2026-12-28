@@ -79,7 +79,7 @@ function clientAnswering(answers: Record<string, Answer[]>) {
 
 const GET = 'community.blacksky.audience.getSpace'
 const ENSURE = 'community.blacksky.audience.ensure'
-const CREATE = 'com.atproto.simplespace.createSpace'
+const CREATE = 'com.atproto.space.createSpace'
 const notFound = {status: 400, body: {error: 'NotFound'}}
 
 describe('audience spaces', () => {
@@ -322,9 +322,12 @@ describe('audience spaces', () => {
         method: CREATE,
         params: '',
         body: {
-          type: 'community.blacksky.audience',
+          spaceType: 'community.blacksky.audience',
           skey: 'mutuals',
-          config: {policy: 'managing-app', managingApp: MANAGING_APP},
+          policy: {
+            $type: 'com.atproto.managedspace.policy',
+            managingApp: MANAGING_APP,
+          },
         },
       },
       {
@@ -335,20 +338,17 @@ describe('audience spaces', () => {
     ])
   })
 
-  it.each(['SpaceExists', 'SpaceAlreadyExists'])(
-    'registers a space that was made and never registered (%s)',
-    async error => {
-      const {client, asked} = clientAnswering({
-        [GET]: [notFound],
-        [CREATE]: [{status: 400, body: {error}}],
-      })
+  it('registers a space that was made and never registered', async () => {
+    const {client, asked} = clientAnswering({
+      [GET]: [notFound],
+      [CREATE]: [{status: 400, body: {error: 'SpaceAlreadyExists'}}],
+    })
 
-      await expect(
-        ensureAudienceSpace(client, client, 'mutuals'),
-      ).resolves.toBe(MUTUALS)
-      expect(asked.map(a => a.method)).toEqual([GET, CREATE, ENSURE])
-    },
-  )
+    await expect(ensureAudienceSpace(client, client, 'mutuals')).resolves.toBe(
+      MUTUALS,
+    )
+    expect(asked.map(a => a.method)).toEqual([GET, CREATE, ENSURE])
+  })
 
   it('never uses a deleted space again', async () => {
     const {client, asked} = clientAnswering({
@@ -413,9 +413,12 @@ describe('audience spaces', () => {
           method: CREATE,
           params: '',
           body: {
-            type: 'community.blacksky.audience',
+            spaceType: 'community.blacksky.audience',
             skey: `${audience}-3kfresh`,
-            config: {policy: 'managing-app', managingApp: MANAGING_APP},
+            policy: {
+              $type: 'com.atproto.managedspace.policy',
+              managingApp: MANAGING_APP,
+            },
           },
         },
         {
