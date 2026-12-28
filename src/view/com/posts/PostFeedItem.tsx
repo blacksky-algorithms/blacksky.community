@@ -433,7 +433,7 @@ let FeedItemInner = ({
               author={post.author}
               post={post}
               authorAvatarSize={42}
-              hideHandle
+              handleBelow
               moderation={moderation}
               timestamp={post.indexedAt}
               postHref={href}
