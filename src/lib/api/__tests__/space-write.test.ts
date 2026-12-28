@@ -127,47 +127,50 @@ describe('space writes', () => {
     expect(bodyOf(calls[1]).rkey).toEqual(expect.any(String))
   })
 
-  it('recovers a same-rkey retry from RecordExists by authoritative readback', async () => {
-    const record = {
-      $type: POST_COLLECTION,
-      text: 'hello',
-      createdAt: '2026-08-26T12:00:00.000Z',
-    }
-    const original = {uri: 'at://space/original', cid: 'bafyreioriginal'}
-    const {client, calls} = clientWith([
-      {body: original},
-      {status: 400, body: {error: 'RecordExists'}},
-      {body: {...original, value: record}},
-    ])
+  it.each(['RecordAlreadyExists', 'RecordExists'])(
+    'recovers a same-rkey retry from %s by authoritative readback',
+    async error => {
+      const record = {
+        $type: POST_COLLECTION,
+        text: 'hello',
+        createdAt: '2026-08-26T12:00:00.000Z',
+      }
+      const original = {uri: 'at://space/original', cid: 'bafyreioriginal'}
+      const {client, calls} = clientWith([
+        {body: original},
+        {status: 400, body: {error}},
+        {body: {...original, value: record}},
+      ])
 
-    const first = await spaceCreateRecord(
-      client,
-      SPACE,
-      POST_COLLECTION,
-      {...record, createdAt: '2026-08-26T12:00:01.000Z'},
-      '3mstablekey',
-    )
-    const retry = await spaceCreateRecord(
-      client,
-      SPACE,
-      POST_COLLECTION,
-      record,
-      '3mstablekey',
-    )
+      const first = await spaceCreateRecord(
+        client,
+        SPACE,
+        POST_COLLECTION,
+        {...record, createdAt: '2026-08-26T12:00:01.000Z'},
+        '3mstablekey',
+      )
+      const retry = await spaceCreateRecord(
+        client,
+        SPACE,
+        POST_COLLECTION,
+        record,
+        '3mstablekey',
+      )
 
-    expect(retry).toEqual(first)
-    expect(bodyOf(calls[0]).rkey).toBe('3mstablekey')
-    expect(bodyOf(calls[1]).rkey).toBe('3mstablekey')
-    expect(calls[2].method).toBe('GET')
-    const readback = new URL(calls[2].path, 'https://pds.example')
-    expect(readback.pathname).toBe('/xrpc/com.atproto.space.getRecord')
-    expect(Object.fromEntries(readback.searchParams)).toEqual({
-      space: SPACE,
-      repo: 'did:plc:me',
-      collection: POST_COLLECTION,
-      rkey: '3mstablekey',
-    })
-  })
+      expect(retry).toEqual(first)
+      expect(bodyOf(calls[0]).rkey).toBe('3mstablekey')
+      expect(bodyOf(calls[1]).rkey).toBe('3mstablekey')
+      expect(calls[2].method).toBe('GET')
+      const readback = new URL(calls[2].path, 'https://pds.example')
+      expect(readback.pathname).toBe('/xrpc/com.atproto.space.getRecord')
+      expect(Object.fromEntries(readback.searchParams)).toEqual({
+        space: SPACE,
+        repo: 'did:plc:me',
+        collection: POST_COLLECTION,
+        rkey: '3mstablekey',
+      })
+    },
+  )
 
   it('writes a like into the permissioned repo, never the public one', async () => {
     const {client, calls} = clientWith()
@@ -423,7 +426,10 @@ describe('interaction routing', () => {
 
 const AUDIENCE = 'at:space/did:plc:me/community.blacksky.audience/mutuals'
 const AUDIENCE_POST = `${AUDIENCE}/did:plc:alice/app.bsky.feed.post/3kabc`
-const CONFIG = {policy: 'managing-app', managingApp: 'did:web:app.test#aud'}
+const POLICY = {
+  $type: 'com.atproto.managedspace.policy',
+  managingApp: 'did:web:app.test#aud',
+}
 
 describe("a space of the caller's own", () => {
   it("is made on the account's own pds", async () => {
@@ -433,33 +439,33 @@ describe("a space of the caller's own", () => {
       client,
       'community.blacksky.audience',
       'mutuals',
-      CONFIG,
+      POLICY,
     )
 
     expect(calls).toHaveLength(1)
-    expect(calls[0].path).toBe('/xrpc/com.atproto.simplespace.createSpace')
+    expect(calls[0].path).toBe('/xrpc/com.atproto.space.createSpace')
     expect(bodyOf(calls[0])).toEqual({
-      type: 'community.blacksky.audience',
+      spaceType: 'community.blacksky.audience',
       skey: 'mutuals',
-      config: CONFIG,
+      policy: POLICY,
     })
   })
 
-  it.each(['SpaceExists', 'SpaceAlreadyExists'])(
-    'is left as it is when the host answers %s',
-    async error => {
-      const {client} = clientWith({status: 400, body: {error}})
+  it('is left as it is when it is already there', async () => {
+    const {client} = clientWith({
+      status: 400,
+      body: {error: 'SpaceAlreadyExists'},
+    })
 
-      await expect(
-        spaceCreateSpace(
-          client,
-          'community.blacksky.audience',
-          'mutuals',
-          CONFIG,
-        ),
-      ).resolves.toBeUndefined()
-    },
-  )
+    await expect(
+      spaceCreateSpace(
+        client,
+        'community.blacksky.audience',
+        'mutuals',
+        POLICY,
+      ),
+    ).resolves.toBeUndefined()
+  })
 
   it.each<[string, MockResponse]>([
     ['does not know the method', {status: 501, body: {}}],
@@ -476,7 +482,7 @@ describe("a space of the caller's own", () => {
         client,
         'community.blacksky.audience',
         'mutuals',
-        CONFIG,
+        POLICY,
       ),
     ).rejects.toBeInstanceOf(SpaceUnsupportedError)
   })
@@ -492,7 +498,7 @@ describe("a space of the caller's own", () => {
         client,
         'community.blacksky.audience',
         'mutuals',
-        CONFIG,
+        POLICY,
       ),
     ).rejects.toThrow('managingApp is required')
   })
@@ -507,8 +513,8 @@ describe("a space of the caller's own", () => {
     await expect(spaceDeleteSpace(client, AUDIENCE)).resolves.toBeUndefined()
 
     expect(calls.map(c => c.path)).toEqual([
-      '/xrpc/com.atproto.simplespace.deleteSpace',
-      '/xrpc/com.atproto.simplespace.deleteSpace',
+      '/xrpc/com.atproto.space.deleteSpace',
+      '/xrpc/com.atproto.space.deleteSpace',
     ])
     expect(bodyOf(calls[0])).toEqual({space: AUDIENCE})
   })
@@ -635,7 +641,7 @@ describe('whether a pds serves spaces', () => {
   it('takes a pds that describes itself at its word, and asks nothing more', async () => {
     const {client, calls} = clientWith({
       body: methods(
-        'com.atproto.simplespace.createSpace',
+        'com.atproto.space.createSpace',
         'com.atproto.space.createRecord',
       ),
     })
@@ -651,6 +657,8 @@ describe('whether a pds serves spaces', () => {
     ['com.atproto.repo.createRecord'],
     // Records with no way to make the space they go in.
     ['com.atproto.space.createRecord', 'com.atproto.space.getRecord'],
+    // Only the name the method had before it was renamed.
+    ['com.atproto.space.createRecord', 'com.atproto.simplespace.createSpace'],
   ])(
     'is no for a pds that describes itself without what a first post needs: %s',
     async (...served) => {
@@ -680,7 +688,7 @@ describe('whether a pds serves spaces', () => {
       await expect(spacesSupported(client)).resolves.toBe(supported)
       // A read of a method that only writes can make nothing.
       expect(calls[1]).toMatchObject({
-        path: '/xrpc/com.atproto.simplespace.createSpace?',
+        path: '/xrpc/com.atproto.space.createSpace?',
         method: 'GET',
         body: '',
       })
@@ -794,10 +802,7 @@ describe('a pds that does not serve a space method', () => {
       spaceCreateRecord(clientWith(answer).client, SPACE, POST_COLLECTION, {}),
     ).rejects.toBeInstanceOf(SpaceUnsupportedError)
     await expect(
-      spaceCreateSpace(clientWith(answer).client, 'type', 'key', {
-        policy: 'managing-app',
-        managingApp: 'did:web:app.test#audience',
-      }),
+      spaceCreateSpace(clientWith(answer).client, 'type', 'key', POLICY),
     ).rejects.toBeInstanceOf(SpaceUnsupportedError)
     await expect(
       spaceDeleteSpace(clientWith(answer).client, SPACE),

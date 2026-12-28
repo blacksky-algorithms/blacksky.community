@@ -26,10 +26,9 @@ const SPACE_DELETE =
 const SPACE_GET = 'https://pds.example.com/xrpc/com.atproto.space.getRecord'
 const SPACE_PUT = 'https://pds.example.com/xrpc/com.atproto.space.putRecord'
 const SPACE_OTHER = 'https://pds.example.com/xrpc/com.atproto.space.listRecords'
-const SPACE_MAKE =
-  'https://pds.example.com/xrpc/com.atproto.simplespace.createSpace'
+const SPACE_MAKE = 'https://pds.example.com/xrpc/com.atproto.space.createSpace'
 const SPACE_REMOVE =
-  'https://pds.example.com/xrpc/com.atproto.simplespace.deleteSpace'
+  'https://pds.example.com/xrpc/com.atproto.space.deleteSpace'
 
 describe('stripAppviewProxyForPdsLocalMethods', () => {
   it('strips the appview proxy header on getPreferences', () => {
