@@ -9,6 +9,7 @@ import {app} from '#/lexicons'
 import {communityXrpc} from './community'
 import {parseSpaceRecordUri, parseSpaceUri} from './space-uri'
 import {
+  MANAGED_SPACE_POLICY,
   spaceCreateSpace,
   spaceDeleteRecord,
   spaceGetRecord,
@@ -157,7 +158,10 @@ async function registerAudienceSpace(
   skey: string,
 ): Promise<Registered> {
   const managingApp = audienceManagingApp()
-  await spaceCreateSpace(pdsClient, AUDIENCE_SPACE_TYPE, skey, managingApp)
+  await spaceCreateSpace(pdsClient, AUDIENCE_SPACE_TYPE, skey, {
+    $type: MANAGED_SPACE_POLICY,
+    managingApp,
+  })
   const space = audienceSpaceUri(pdsClient.assertDid, skey)
   const response = await communityXrpc(appviewClient, ENSURE, {
     body: {space, managingApp},

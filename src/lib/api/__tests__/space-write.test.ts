@@ -426,7 +426,10 @@ describe('interaction routing', () => {
 
 const AUDIENCE = 'at:space/did:plc:me/community.blacksky.audience/mutuals'
 const AUDIENCE_POST = `${AUDIENCE}/did:plc:alice/app.bsky.feed.post/3kabc`
-const MANAGING_APP = 'did:web:app.test#aud'
+const POLICY = {
+  $type: 'com.atproto.managedspace.policy',
+  managingApp: 'did:web:app.test#aud',
+}
 
 describe("a space of the caller's own", () => {
   it("is made on the account's own pds", async () => {
@@ -436,7 +439,7 @@ describe("a space of the caller's own", () => {
       client,
       'community.blacksky.audience',
       'mutuals',
-      MANAGING_APP,
+      POLICY,
     )
 
     expect(calls).toHaveLength(1)
@@ -444,10 +447,7 @@ describe("a space of the caller's own", () => {
     expect(bodyOf(calls[0])).toEqual({
       spaceType: 'community.blacksky.audience',
       skey: 'mutuals',
-      policy: {
-        $type: 'com.atproto.managedspace.policy',
-        managingApp: MANAGING_APP,
-      },
+      policy: POLICY,
     })
   })
 
@@ -462,7 +462,7 @@ describe("a space of the caller's own", () => {
         client,
         'community.blacksky.audience',
         'mutuals',
-        MANAGING_APP,
+        POLICY,
       ),
     ).resolves.toBeUndefined()
   })
@@ -482,7 +482,7 @@ describe("a space of the caller's own", () => {
         client,
         'community.blacksky.audience',
         'mutuals',
-        MANAGING_APP,
+        POLICY,
       ),
     ).rejects.toBeInstanceOf(SpaceUnsupportedError)
   })
@@ -498,7 +498,7 @@ describe("a space of the caller's own", () => {
         client,
         'community.blacksky.audience',
         'mutuals',
-        MANAGING_APP,
+        POLICY,
       ),
     ).rejects.toThrow('managingApp is required')
   })
@@ -802,12 +802,7 @@ describe('a pds that does not serve a space method', () => {
       spaceCreateRecord(clientWith(answer).client, SPACE, POST_COLLECTION, {}),
     ).rejects.toBeInstanceOf(SpaceUnsupportedError)
     await expect(
-      spaceCreateSpace(
-        clientWith(answer).client,
-        'type',
-        'key',
-        'did:web:app.test#audience',
-      ),
+      spaceCreateSpace(clientWith(answer).client, 'type', 'key', POLICY),
     ).rejects.toBeInstanceOf(SpaceUnsupportedError)
     await expect(
       spaceDeleteSpace(clientWith(answer).client, SPACE),

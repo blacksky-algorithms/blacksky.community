@@ -219,20 +219,19 @@ async function existingRecord(
   return {uri: data.uri, cid: data.cid}
 }
 
-/**
- * Makes a space of the caller's that `managingApp` decides access to, unless
- * it is already there.
- */
+export type SpacePolicy = {$type: string} & Record<string, unknown>
+
+/** Makes a space of the caller's with `policy`, unless it is already there. */
 export async function spaceCreateSpace(
   client: Client,
   spaceType: string,
   skey: string,
-  managingApp: string,
+  policy: SpacePolicy,
 ): Promise<void> {
   const response = await spaceXrpc(client, SPACE_CREATE_SPACE, {
     spaceType,
     skey,
-    policy: {$type: MANAGED_SPACE_POLICY, managingApp},
+    policy,
   })
   if (response.ok) return
   const body = await errorBody(response)
