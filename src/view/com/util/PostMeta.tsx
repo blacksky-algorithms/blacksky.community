@@ -43,8 +43,8 @@ interface PostMetaOpts {
   post?: {uri: string; viewer?: unknown}
   /** The size of the author's avatar drawn beside this, which carries the mark for close friends when it is large enough. */
   authorAvatarSize?: number
-  /** Leaves the handle out, as a feed row does. */
-  hideHandle?: boolean
+  /** Puts the handle on a line of its own under the name and time, as a feed row does. */
+  handleBelow?: boolean
 }
 
 let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
@@ -69,24 +69,24 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
   const {isActive: live} = useActorStatus(author)
 
   const MaybeLinkText = opts.linkDisabled ? Text : WebOnlyInlineLinkText
-  const name = sanitizeDisplayName(
+  const sanitizedName = sanitizeDisplayName(
     displayName,
     opts.moderation?.ui('displayName'),
   )
-  // A name that moderation hides, or that shows nothing, leaves the handle as all there is to go by.
-  const showHandle = !opts.hideHandle || !hasVisibleCharacters(name)
+  // A name that moderation hides, or that shows nothing, would leave the first line empty.
+  const name =
+    opts.handleBelow && !hasVisibleCharacters(sanitizedName)
+      ? sanitizeHandle(handle)
+      : sanitizedName
   const audience = opts.post && audienceOf({...opts.post, author: opts.author})
 
-  return (
+  const line = (
     <View
       style={[
-        a.flex_1,
         a.flex_row,
         a.align_center,
-        a.pb_xs,
         a.gap_xs,
-        a.z_20,
-        opts.style,
+        !opts.handleBelow && [a.flex_1, a.pb_xs, a.z_20, opts.style],
       ]}>
       {opts.showAvatar && (
         <View style={[a.self_center, a.mr_2xs]}>
@@ -116,9 +116,9 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 a.font_semi_bold,
                 t.atoms.text,
                 a.leading_tight,
-                showHandle
-                  ? [a.flex_shrink_0, {maxWidth: '70%'}]
-                  : a.flex_shrink,
+                opts.handleBelow
+                  ? a.flex_shrink
+                  : [a.flex_shrink_0, {maxWidth: '70%'}],
                 web({direction: 'ltr', unicodeBidi: 'isolate'}),
               ]}>
               {forceLTR(name)}
@@ -136,7 +136,7 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 <AudienceIndicator {...audience} />
               </View>
             )}
-            {showHandle && (
+            {!opts.handleBelow && (
               <MaybeLinkText
                 emoji
                 numberOfLines={1}
@@ -192,6 +192,33 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
             </MaybeLinkText>
           )}
         </TimeElapsed>
+      </View>
+    </View>
+  )
+  if (!opts.handleBelow) return line
+
+  return (
+    <View style={[a.flex_1, a.pb_xs, a.z_20, opts.style]}>
+      {line}
+      <View style={[a.flex_row]}>
+        <ProfileHoverCard did={author.did}>
+          <MaybeLinkText
+            emoji
+            numberOfLines={1}
+            to={profileLink}
+            label={_(msg`View profile`)}
+            disableMismatchWarning
+            disableUnderline
+            onPress={opts.linkDisabled ? undefined : onBeforePressAuthor}
+            style={[
+              a.text_sm,
+              a.leading_snug,
+              a.flex_shrink,
+              t.atoms.text_contrast_medium,
+            ]}>
+            {sanitizeHandle(handle, '@')}
+          </MaybeLinkText>
+        </ProfileHoverCard>
       </View>
     </View>
   )
