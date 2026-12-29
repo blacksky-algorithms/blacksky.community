@@ -532,6 +532,7 @@ export function SelectMediaButton({
         }),
       )}
       style={{padding: 6}}
+      hitSlop={4}
       variant="ghost"
       shape="round"
       color="primary"

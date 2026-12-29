@@ -30,6 +30,7 @@ export function SelectEventBtn({
       })}
       accessibilityHint={l`Attaches an event to this post`}
       style={{padding: 6}}
+      hitSlop={4}
       variant="ghost"
       shape="round"
       color="primary"

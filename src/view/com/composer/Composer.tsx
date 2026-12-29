@@ -2676,6 +2676,7 @@ function ComposerFooter({
                     {({props}) => (
                       <Button
                         style={{padding: 6}}
+                        hitSlop={4}
                         label={props.accessibilityLabel}
                         variant="ghost"
                         shape="round"
@@ -2696,6 +2697,7 @@ function ComposerFooter({
             label={l`Add another post to thread`}
             onPress={onAddPost}
             style={{padding: 6}}
+            hitSlop={4}
             variant="ghost"
             shape="round"
             color="primary">
@@ -3116,7 +3118,8 @@ function VideoUploadToolbar({state}: {state: VideoState}) {
   }
 
   return (
-    <ToolbarWrapper style={[a.flex_row, a.align_center, {paddingVertical: 5}]}>
+    <ToolbarWrapper
+      style={[a.flex_row, a.align_center, a.gap_sm, {paddingVertical: 5}]}>
       {state.status === 'done' ? (
         <Animated.View
           entering={ZoomIn.duration(300)}
@@ -3136,7 +3139,7 @@ function VideoUploadToolbar({state}: {state: VideoState}) {
           progress={wheelProgress}
         />
       )}
-      <Text style={[a.font_semi_bold, a.ml_sm]}>{text}</Text>
+      <Text style={a.font_semi_bold}>{text}</Text>
     </ToolbarWrapper>
   )
 }

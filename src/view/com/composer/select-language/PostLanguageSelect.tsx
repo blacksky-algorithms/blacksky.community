@@ -196,7 +196,7 @@ function LanguageBtn({
         }),
       )}
       accessibilityHint={_(msg`Opens post language settings`)}
-      style={[a.mr_xs, a.overflow_hidden]}
+      style={a.overflow_hidden}
       {...props}
       onPress={e => {
         props.onPress?.(e)

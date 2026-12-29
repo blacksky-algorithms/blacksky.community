@@ -49,6 +49,7 @@ export function SelectGifBtn({onClose, onSelectGif, disabled}: Props) {
           }),
         )}
         style={{padding: 6}}
+        hitSlop={4}
         variant="ghost"
         shape="round"
         color="primary"

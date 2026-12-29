@@ -72,6 +72,7 @@ export function OpenCameraBtn({disabled, onAdd}: OpenCameraBtnProps) {
       label={_(msg`Camera`)}
       accessibilityHint={_(msg`Opens camera on device`)}
       style={{padding: 6}}
+      hitSlop={4}
       variant="ghost"
       shape="round"
       color="primary"

@@ -46,6 +46,7 @@ export function SelectPollBtn({onPress, disabled}: Props) {
             'Accessibility hint announced after the discussion button label, describing what activating it will do.',
         })}
         style={{padding: 6}}
+        hitSlop={4}
         variant="ghost"
         shape="round"
         color="primary"
@@ -59,7 +60,7 @@ export function SelectPollBtn({onPress, disabled}: Props) {
             a.absolute,
             a.rounded_full,
             a.px_xs,
-            {top: -2, right: -10, backgroundColor: t.palette.primary_500},
+            {top: -2, right: -6, backgroundColor: t.palette.primary_500},
           ]}>
           <Text style={[a.text_2xs, a.font_bold, {color: t.palette.white}]}>
             <Trans comment="Short badge marking the discussion button in the composer as a new feature">
