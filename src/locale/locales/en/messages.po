@@ -17550,6 +17550,7 @@ msgstr ""
 #: src/view/com/posts/PostFeedErrorMessage.tsx:181
 #: src/view/com/util/PostMeta.tsx:111
 #: src/view/com/util/PostMeta.tsx:144
+#: src/view/com/util/PostMeta.tsx:209
 msgid "View profile"
 msgstr ""
 
