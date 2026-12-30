@@ -11,7 +11,7 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 
 import {LANG_DROPDOWN_HITSLOP} from '#/lib/constants'
-import {codeToLanguageName} from '#/locale/helpers'
+import {code2ToCode3, codeToLanguageName} from '#/locale/helpers'
 import {
   fromPostLanguages,
   useLanguagePrefs,
@@ -196,7 +196,7 @@ function LanguageBtn({
         }),
       )}
       accessibilityHint={_(msg`Opens post language settings`)}
-      style={[a.mr_xs, a.overflow_hidden]}
+      style={a.overflow_hidden}
       {...props}
       onPress={e => {
         props.onPress?.(e)
@@ -235,7 +235,7 @@ function LanguageBtn({
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.5}>
                 {currentLanguages
-                  .map(lang => codeToLanguageName(lang, langPrefs.appLanguage))
+                  .map(lang => code2ToCode3(lang).toUpperCase())
                   .join(', ')}
               </Text>
             ) : (
