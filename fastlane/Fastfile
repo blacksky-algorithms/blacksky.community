@@ -8,7 +8,9 @@ lane :release_stores do
     app_version: version,
     submit_for_review: true,
     automatic_release: true,
-    release_notes: {'default' => notes},
+    release_notes: {'en-US' => notes},
+    # Setting this path is what makes deliver copy the live version's App Clip card; the folder can be absent.
+    app_clip_default_experience_metadata_path: File.expand_path('app_clip', __dir__),
     force: true,
     skip_screenshots: true,
     run_precheck_before_submit: false,
